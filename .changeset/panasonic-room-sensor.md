@@ -1,5 +1,5 @@
 ---
-'espmatter-studio': minor
+'@bztes/vibes-materia': minor
 ---
 
-The Panasonic heat pump can take its room temperature from a linked Matter sensor, fed in on CN-TH.
+Heat pump room temperature from a linked sensor

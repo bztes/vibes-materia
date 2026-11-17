@@ -329,7 +329,7 @@ export default definePeripheral({
 				path: `/api/v1/peripherals/${uid}`,
 				summary: `${name}: state reported by the unit`,
 				description:
-					'`room.source`: what the unit regulates on – `unit` (its own sensor), `sensor` (the linked Matter sensor) or `manual` (set here). `room.check`: CN-TH reads like the unit (feeding allowed). `room.own`: the unit’s sensor, last read while not feeding. `room.correction`: learned offset in °C. `room.volts` / `room.duty`: CN-TH voltage and feed.',
+					'`running`: `heat`, `cool`, `fan` or `idle`; `watts` (outdoor unit) and `amps` (compressor) are 0 while it is stopped; `coil` and `humidity` only on units that report them. `room.source`: what the unit regulates on – `unit` (its own sensor), `sensor` (the linked Matter sensor) or `manual` (set here). `room.check`: CN-TH reads like the unit (feeding allowed). `room.own`: the unit’s sensor, last read while not feeding. `room.correction`: learned offset in °C. `room.volts` / `room.duty`: CN-TH voltage and feed.',
 				auth: 'token',
 				response: {
 					uid,
@@ -341,6 +341,11 @@ export default definePeripheral({
 					fan: 'auto',
 					inside: 20.0,
 					outside: 3.0,
+					running: 'heat',
+					defrost: false,
+					coil: 38,
+					watts: 840,
+					amps: 3.8,
 					room: {
 						source: 'sensor',
 						sensor: 20.37,

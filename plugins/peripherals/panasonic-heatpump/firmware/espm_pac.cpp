@@ -1,7 +1,7 @@
 // Peripheral "panasonic-heatpump": Panasonic indoor unit on CN-CNT (9600 8E1) as a
 // Matter Room Air Conditioner. On CN-TH a PWM feed shifts the room thermistor's voltage to the
 // temperature of the sensor its Binding names (or REST); with the pin released the unit reads its own.
-// Protocol details from esphome-panasonic-ac (DomiStyle, MIT).
+// Protocol details from esphome-panasonic-ac (DomiStyle, MIT) and ssjoholm/panasonic-cn-cnt.
 #include "espm.h"
 #include "espm_pac.h"
 
@@ -31,6 +31,8 @@ using namespace chip::app::Clusters;
 static const char *TAG = "espm_pac";
 #define PAC_UART UART_NUM_1
 static const uint8_t POLL_HEADER = 0x70, CTRL_HEADER = 0xF0;
+static const uint8_t FULL_LEN = 0x20;     // other lengths shift the bytes after 11
+static const int64_t TX_GAP_US = 250000; // between two frames to the unit
 
 static const int16_t NONE = INT16_MIN; // Matter's null of a nullable int16
 
@@ -59,6 +61,19 @@ struct State {
     int8_t inside, outside;
 };
 static State s_state = {false, false, M_HEAT, 42, 0, -128, -128};
+
+/** Read-only values from the full frame. */
+struct Extra {
+    bool valid;
+    uint8_t status;  // operation state machine
+    bool defrost;
+    int8_t coil;     // indoor coil, -128 none
+    uint8_t humidity; // %, 0 none
+    uint16_t watts;  // outdoor unit, while running
+    float amps;      // compressor, while running
+};
+static Extra s_ext;
+static int64_t s_last_tx;
 static uint8_t s_data[10];
 static int64_t s_last_rx;
 static uint16_t s_ep;
@@ -109,6 +124,20 @@ static void send(uint8_t header, const uint8_t *payload)
     memcpy(p + 2, payload, 10);
     p[12] = checksum(p, 12);
     uart_write_bytes(PAC_UART, p, sizeof(p));
+    s_last_tx = esp_timer_get_time();
+}
+
+static bool can_send() { return esp_timer_get_time() - s_last_tx >= TX_GAP_US; }
+
+/** Compressor on and the side it works on. */
+static bool running() { return s_ext.valid && (s_ext.status & 0x0C) == 0x0C; }
+/** Thermostat RunningState: bit 0 heat, 1 cool, 2 fan. */
+static uint16_t running_state()
+{
+    if (!s_ext.valid) return 0;
+    uint16_t r = s_ext.status & 0x08 ? 0x04 : 0;
+    if (running() && !s_ext.defrost) r |= s_ext.status & 0x40 ? 0x01 : s_ext.status & 0x30 ? 0x02 : 0;
+    return r;
 }
 
 /** The temperature the unit regulates on: the remote one while it's in use. */
@@ -149,6 +178,14 @@ static void publish()
     set(FanControl::Id, FanControl::Attributes::FanMode::Id,
         esp_matter_enum8(s.fan == 0 ? 5 : s.fan <= 2 ? 1 : s.fan <= 4 ? 2 : 3));
     espm_metric_set("heatpump_power", "sensor=" ESPM_PAC_UID, "1", s.power, ESPM_STATE);
+    if (!s_ext.valid) return;
+    set(Thermostat::Id, Thermostat::Attributes::ThermostatRunningState::Id, esp_matter_bitmap16(running_state()));
+    espm_metric_set("heatpump_running", "sensor=" ESPM_PAC_UID, "1", running(), ESPM_STATE);
+    espm_metric_set("heatpump_defrost", "sensor=" ESPM_PAC_UID, "1", s_ext.defrost, ESPM_STATE);
+    espm_metric_set("heatpump_outdoor_power", "sensor=" ESPM_PAC_UID, "W", s_ext.watts);
+    espm_metric_set("heatpump_compressor_current", "sensor=" ESPM_PAC_UID, "A", s_ext.amps);
+    if (s_ext.coil != -128) espm_metric_set("temperature", "sensor=" ESPM_PAC_UID ",side=coil", "Cel", s_ext.coil);
+    if (s_ext.humidity) espm_metric_set("humidity", "sensor=" ESPM_PAC_UID, "%", s_ext.humidity);
 }
 
 static void parse(const uint8_t *rx, size_t len)
@@ -163,9 +200,21 @@ static void parse(const uint8_t *rx, size_t len)
         if (MODE_CODES[m] == d[0] >> 4) s_state.mode = (Mode)m;
     s_state.target_x2 = d[1];
     s_state.fan = d[3] == 0xA0 ? 0 : (d[3] >= 0x30 && d[3] <= 0x70 ? (d[3] >> 4) - 2 : s_state.fan);
-    auto temp = [&](size_t i) -> int8_t { return i < len && rx[i] != 0x80 ? (int8_t)rx[i] : -128; };
+    bool full = rx[1] == FULL_LEN;
+    auto temp = [&](size_t i) -> int8_t { return full && rx[i] != 0x80 ? (int8_t)rx[i] : -128; };
     s_state.inside = temp(18);
     s_state.outside = temp(19);
+    s_ext.valid = full;
+    if (full) {
+        s_ext.status = rx[12];
+        s_ext.defrost = rx[14] & 0x02;
+        s_ext.coil = temp(21);
+        s_ext.humidity = rx[20] > 0 && rx[20] <= 100 ? rx[20] : 0;
+        // Constants while stopped, not measurements.
+        bool run = running();
+        s_ext.watts = run ? (uint16_t)lroundf((rx[28] | rx[29] << 8) * 1.10f) : 0;
+        s_ext.amps = run ? rx[30] / 5.0f : 0;
+    }
     portENTER_CRITICAL(&s_lock);
     bool dirty = s_dirty;
     portEXIT_CRITICAL(&s_lock);
@@ -175,7 +224,7 @@ static void parse(const uint8_t *rx, size_t len)
 static void apply_pending()
 {
     portENTER_CRITICAL(&s_lock);
-    if (!s_dirty || !s_state.valid) {
+    if (!s_dirty || !s_state.valid || !can_send()) {
         portEXIT_CRITICAL(&s_lock);
         return;
     }
@@ -187,6 +236,8 @@ static void apply_pending()
     cmd[0] = (MODE_CODES[w.mode] << 4) | (w.power ? 0x04 : 0x00);
     cmd[1] = w.target_x2;
     cmd[3] = w.fan == 0 ? 0xA0 : (w.fan + 2) << 4;
+    if (w.fan != s_state.fan) cmd[5] &= ~0x06; // a chosen fan ends quiet / powerful
+    cmd[6] = cmd[7] = cmd[9] = 0;
     send(CTRL_HEADER, cmd);
     s_state.power = w.power;
     s_state.mode = w.mode;
@@ -554,7 +605,7 @@ static void task(void *)
     for (;;) {
         esp_task_wdt_reset();
         int64_t now = esp_timer_get_time() / 1000;
-        if (now - last_poll >= ESPM_PAC_POLL_S * 1000) {
+        if (now - last_poll >= ESPM_PAC_POLL_S * 1000 && can_send()) {
             send(POLL_HEADER, poll);
             last_poll = now;
         }
@@ -616,6 +667,16 @@ static esp_err_t get_state(httpd_req_t *req)
     else cJSON_AddStringToObject(json, "fan", "auto");
     if (s.inside != -128) cJSON_AddNumberToObject(json, "inside", s.inside);
     if (s.outside != -128) cJSON_AddNumberToObject(json, "outside", s.outside);
+    Extra e = s_ext;
+    if (e.valid) {
+        uint16_t r = running_state();
+        cJSON_AddStringToObject(json, "running", r & 0x01 ? "heat" : r & 0x02 ? "cool" : r & 0x04 ? "fan" : "idle");
+        cJSON_AddBoolToObject(json, "defrost", e.defrost);
+        if (e.coil != -128) cJSON_AddNumberToObject(json, "coil", e.coil);
+        if (e.humidity) cJSON_AddNumberToObject(json, "humidity", e.humidity);
+        cJSON_AddNumberToObject(json, "watts", e.watts);
+        cJSON_AddNumberToObject(json, "amps", roundf(e.amps * 10) / 10);
+    }
     cJSON *room = cJSON_AddObjectToObject(json, "room");
     cJSON_AddStringToObject(room, "source", !s_active ? "unit" : manual != NONE ? "manual" : "sensor");
     cJSON_AddBoolToObject(room, "check", s_ok);
@@ -675,6 +736,7 @@ void espm_pac_init()
     cluster_t *thermostat = cluster::get(ep, Thermostat::Id);
     cluster::thermostat::attribute::create_outdoor_temperature(thermostat, nullable<int16_t>());
     cluster::thermostat::attribute::create_remote_sensing(thermostat, 0);
+    cluster::thermostat::attribute::create_thermostat_running_state(thermostat, 0);
 
     // The room sensor: a Binding names it, the Temperature Measurement client reads it.
     cluster::binding::config_t binding;
