@@ -1,16 +1,29 @@
 // Peripheral "panasonic-heatpump": Panasonic indoor unit on CN-CNT (9600 8E1) as a
-// Matter Room Air Conditioner. The unit is polled; a command is the last polled state with the
-// changed bytes. Protocol details from esphome-panasonic-ac (DomiStyle, MIT).
+// Matter Room Air Conditioner. On CN-TH a PWM feed shifts the room thermistor's voltage to the
+// temperature of the sensor its Binding names (or REST); with the pin released the unit reads its own.
+// Protocol details from esphome-panasonic-ac (DomiStyle, MIT).
 #include "espm.h"
 #include "espm_pac.h"
 
+#include <cmath>
 #include <math.h>
 #include <string.h>
+#include <driver/gpio.h>
+#include <driver/ledc.h>
 #include <driver/uart.h>
+#include <esp_adc/adc_cali.h>
+#include <esp_adc/adc_cali_scheme.h>
+#include <esp_adc/adc_oneshot.h>
 #include <esp_log.h>
+#include <esp_task_wdt.h>
 #include <esp_timer.h>
+#include <nvs.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+#include <app/InteractionModelEngine.h>
+#include <app/ReadClient.h>
+#include <app/clusters/bindings/binding-table.h>
+#include <app/server/Server.h>
 
 using namespace esp_matter;
 using namespace chip::app::Clusters;
@@ -18,6 +31,19 @@ using namespace chip::app::Clusters;
 static const char *TAG = "espm_pac";
 #define PAC_UART UART_NUM_1
 static const uint8_t POLL_HEADER = 0x70, CTRL_HEADER = 0xF0;
+
+static const int16_t NONE = INT16_MIN; // Matter's null of a nullable int16
+
+// Feed: LEDC PWM, smoothed by the RC on the board and the unit's own filter.
+#define PAC_LEDC_TIMER LEDC_TIMER_0
+#define PAC_LEDC_CH LEDC_CHANNEL_0
+static const int PWM_BITS = 12, PWM_MAX = (1 << PWM_BITS) - 1;
+static const float VCC = 3.3f;   // feed high level
+static const float UNIT_V = 5;   // the unit's sensor supply
+// Range the unit is ever fed: far from the open/short values that raise H14.
+static const float FEED_MIN = 5, FEED_MAX = 35;
+static const float CHECK_K = 3;  // own reading vs the unit's before feeding
+static const float CORR_MAX = 3; // learned correction, °C
 
 enum Mode : uint8_t { M_AUTO, M_COOL, M_HEAT, M_DRY, M_FAN };
 static const char *MODE_NAMES[] = {"auto", "cool", "heat", "dry", "fan"};
@@ -42,6 +68,34 @@ static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
 static State s_want;
 static bool s_dirty;
 
+// Room temperature from elsewhere (0.01 °C), applied by the UART task. A REST value wins while fresh.
+static int16_t s_sensor = NONE; // the bound sensor, while subscribed
+static int16_t s_manual = NONE; // REST
+static int64_t s_manual_at;     // µs
+static bool s_active;           // feeding (UART task only)
+static int16_t s_shown = NONE;  // remote value last published as LocalTemperature
+static int64_t s_timeout_us;
+static float s_r25, s_beta, s_pull;
+static bool s_to_gnd;           // sensor between SIG and GND, resistor to 5 V
+static int64_t s_switched_at;   // µs, last start or stop of the feed
+static adc_oneshot_unit_handle_t s_adc;
+static adc_cali_handle_t s_cali;
+static adc_channel_t s_adc_ch;
+static float s_volts = NAN;     // CN-TH SIG, averaged
+static float s_duty;            // 0–1
+static ledc_channel_config_t s_ch;
+static bool s_ok;               // own reading matched the unit's
+static float s_own = NAN;       // the unit's sensor, last read while not feeding
+static float s_corr;            // unit reads this much more than the curve gives (UART task)
+static float s_corr_saved;
+static int64_t s_corr_saved_at; // µs
+
+/** Own changes: stored and reported without calling the write callback. */
+static void set(uint32_t cluster, uint32_t attribute, esp_matter_attr_val_t val)
+{
+    espm_locked([&] { attribute::report(s_ep, cluster, attribute, &val); });
+}
+
 static uint8_t checksum(const uint8_t *d, size_t n)
 {
     uint8_t s = 0;
@@ -57,24 +111,43 @@ static void send(uint8_t header, const uint8_t *payload)
     uart_write_bytes(PAC_UART, p, sizeof(p));
 }
 
+/** The temperature the unit regulates on: the remote one while it's in use. */
+static int16_t remote_value()
+{
+    portENTER_CRITICAL(&s_lock);
+    int16_t v = s_manual != NONE ? s_manual : s_sensor;
+    portEXIT_CRITICAL(&s_lock);
+    return v;
+}
+
+static void publish_room()
+{
+    int16_t remote = remote_value();
+    if (s_active && remote != NONE) {
+        set(Thermostat::Id, Thermostat::Attributes::LocalTemperature::Id, esp_matter_nullable_int16(remote));
+        espm_metric_set("temperature", "sensor=" ESPM_PAC_UID ",side=remote", "Cel", remote / 100.0);
+    } else if (s_state.inside != -128) {
+        set(Thermostat::Id, Thermostat::Attributes::LocalTemperature::Id, esp_matter_nullable_int16(s_state.inside * 100));
+    }
+}
+
 static void publish()
 {
     State s = s_state;
-    espm_attr_update(s_ep, OnOff::Id, OnOff::Attributes::OnOff::Id, esp_matter_bool(s.power));
-    espm_attr_update(s_ep, Thermostat::Id, Thermostat::Attributes::SystemMode::Id,
-                     esp_matter_enum8(s.power ? MODE_MATTER[s.mode] : 0));
+    set(OnOff::Id, OnOff::Attributes::OnOff::Id, esp_matter_bool(s.power));
+    set(Thermostat::Id, Thermostat::Attributes::SystemMode::Id, esp_matter_enum8(s.power ? MODE_MATTER[s.mode] : 0));
     int16_t target = s.target_x2 * 50;
-    espm_attr_update(s_ep, Thermostat::Id, Thermostat::Attributes::OccupiedHeatingSetpoint::Id, esp_matter_int16(target));
-    espm_attr_update(s_ep, Thermostat::Id, Thermostat::Attributes::OccupiedCoolingSetpoint::Id, esp_matter_int16(target));
-    if (s.inside != -128) {
-        espm_attr_update(s_ep, Thermostat::Id, Thermostat::Attributes::LocalTemperature::Id, esp_matter_nullable_int16(s.inside * 100));
-        espm_metric_set("temperature", "sensor=" ESPM_PAC_UID ",side=inside", "Cel", s.inside);
-    }
+    set(Thermostat::Id, Thermostat::Attributes::OccupiedHeatingSetpoint::Id, esp_matter_int16(target));
+    set(Thermostat::Id, Thermostat::Attributes::OccupiedCoolingSetpoint::Id, esp_matter_int16(target));
+    // While feeding, the unit reports what it reads from the feed.
+    if (s.inside != -128) espm_metric_set("temperature", "sensor=" ESPM_PAC_UID ",side=inside", "Cel", s.inside);
+    publish_room();
     if (s.outside != -128) {
-        espm_attr_update(s_ep, Thermostat::Id, Thermostat::Attributes::OutdoorTemperature::Id, esp_matter_nullable_int16(s.outside * 100));
+        set(Thermostat::Id, Thermostat::Attributes::OutdoorTemperature::Id, esp_matter_nullable_int16(s.outside * 100));
         espm_metric_set("temperature", "sensor=" ESPM_PAC_UID ",side=outside", "Cel", s.outside);
     }
-    espm_attr_update(s_ep, FanControl::Id, FanControl::Attributes::FanMode::Id, esp_matter_enum8(s.fan == 0 ? 5 : s.fan <= 2 ? 1 : s.fan <= 4 ? 2 : 3));
+    set(FanControl::Id, FanControl::Attributes::FanMode::Id,
+        esp_matter_enum8(s.fan == 0 ? 5 : s.fan <= 2 ? 1 : s.fan <= 4 ? 2 : 3));
     espm_metric_set("heatpump_power", "sensor=" ESPM_PAC_UID, "1", s.power, ESPM_STATE);
 }
 
@@ -131,12 +204,355 @@ template <typename F> static void change(F fn)
     portEXIT_CRITICAL(&s_lock);
 }
 
+// ---------------------------------------------------------------------------------------------
+// Remote temperature on CN-TH
+// ---------------------------------------------------------------------------------------------
+
+/** The thermistor's curve and the divider on the unit's PCB. */
+static float ohms_at(float celsius) { return s_r25 * expf(s_beta * (1 / (celsius + 273.15f) - 1 / 298.15f)); }
+static float celsius_at(float ohms) { return 1 / (1 / 298.15f + logf(ohms / s_r25) / s_beta) - 273.15f; }
+static float volts_at(float celsius)
+{
+    float r = ohms_at(celsius);
+    return UNIT_V * (s_to_gnd ? r / (r + s_pull) : s_pull / (s_pull + r));
+}
+/** NAN outside the divider's range (open, shorted or not wired). */
+static float celsius_of(float volts)
+{
+    if (!(volts > 0.05f && volts < UNIT_V - 0.05f)) return NAN;
+    float r = s_to_gnd ? s_pull * volts / (UNIT_V - volts) : s_pull * (UNIT_V - volts) / volts;
+    float c = celsius_at(r);
+    return c > -30 && c < 80 ? c : NAN;
+}
+
+static void feed_duty(float duty)
+{
+    s_duty = duty < 0 ? 0 : duty > 1 ? 1 : duty;
+    if (!s_active) return; // applied by feed_enable()
+    ledc_set_duty(LEDC_LOW_SPEED_MODE, PAC_LEDC_CH, (uint32_t)lroundf(s_duty * PWM_MAX));
+    ledc_update_duty(LEDC_LOW_SPEED_MODE, PAC_LEDC_CH);
+}
+
+/** Output on (PWM) or off (floating, no pull): off, the unit reads its own sensor alone. */
+static void feed_enable(bool on)
+{
+    if (!on) {
+        gpio_set_direction((gpio_num_t)ESPM_PAC_PWM, GPIO_MODE_DISABLE); // also detaches the PWM
+        return;
+    }
+    s_ch.duty = (uint32_t)lroundf(s_duty * PWM_MAX);
+    if (ledc_channel_config(&s_ch) != ESP_OK) ESP_LOGE(TAG, "PWM on GPIO%d failed", ESPM_PAC_PWM);
+}
+
+/** CN-TH SIG in volts, smoothed; NAN without the ADC. */
+static float sense()
+{
+    if (!s_adc) return NAN;
+    int sum = 0, n = 0;
+    for (int i = 0; i < 16; i++) {
+        int raw, mv;
+        if (adc_oneshot_read(s_adc, s_adc_ch, &raw) != ESP_OK) continue;
+        if (s_cali) {
+            if (adc_cali_raw_to_voltage(s_cali, raw, &mv) != ESP_OK) continue;
+        } else {
+            mv = raw * 3100 / 4095; // uncalibrated, 12 dB
+        }
+        sum += mv;
+        n++;
+    }
+    if (!n) return NAN;
+    float v = sum / (n * 1000.0f);
+    s_volts = std::isnan(s_volts) ? v : s_volts + (v - s_volts) * 0.5f;
+    return s_volts;
+}
+
+static void sense_init()
+{
+    adc_unit_t unit;
+    if (adc_oneshot_io_to_channel(ESPM_PAC_SENSE, &unit, &s_adc_ch) != ESP_OK || unit != ADC_UNIT_1) {
+        ESP_LOGE(TAG, "GPIO%d is no ADC1 pin: no remote temperature", ESPM_PAC_SENSE);
+        return;
+    }
+    adc_oneshot_unit_init_cfg_t unit_cfg = {};
+    unit_cfg.unit_id = ADC_UNIT_1;
+    adc_oneshot_chan_cfg_t ch_cfg = {};
+    ch_cfg.atten = ADC_ATTEN_DB_12;
+    ch_cfg.bitwidth = ADC_BITWIDTH_12;
+    if (adc_oneshot_new_unit(&unit_cfg, &s_adc) != ESP_OK ||
+        adc_oneshot_config_channel(s_adc, s_adc_ch, &ch_cfg) != ESP_OK) {
+        ESP_LOGE(TAG, "ADC on GPIO%d failed: no remote temperature", ESPM_PAC_SENSE);
+        s_adc = nullptr;
+        return;
+    }
+#if ADC_CALI_SCHEME_CURVE_FITTING_SUPPORTED
+    adc_cali_curve_fitting_config_t cali = {};
+    cali.unit_id = ADC_UNIT_1;
+    cali.chan = s_adc_ch;
+    cali.atten = ADC_ATTEN_DB_12;
+    cali.bitwidth = ADC_BITWIDTH_12;
+    if (adc_cali_create_scheme_curve_fitting(&cali, &s_cali) != ESP_OK) s_cali = nullptr;
+#elif ADC_CALI_SCHEME_LINE_FITTING_SUPPORTED
+    adc_cali_line_fitting_config_t cali = {};
+    cali.unit_id = ADC_UNIT_1;
+    cali.atten = ADC_ATTEN_DB_12;
+    cali.bitwidth = ADC_BITWIDTH_12;
+    if (adc_cali_create_scheme_line_fitting(&cali, &s_cali) != ESP_OK) s_cali = nullptr;
+#endif
+    if (!s_cali) ESP_LOGW(TAG, "ADC not calibrated: the learned correction takes longer");
+}
+
+static void feed_init()
+{
+    // Floating before anything else: a reset pin may have a pull-up, which would shift the reading.
+    gpio_config_t io = {};
+    io.pin_bit_mask = 1ULL << ESPM_PAC_PWM;
+    io.mode = GPIO_MODE_DISABLE;
+    io.pull_up_en = GPIO_PULLUP_DISABLE;
+    io.pull_down_en = GPIO_PULLDOWN_DISABLE;
+    gpio_config(&io);
+    ledc_timer_config_t timer = {};
+    timer.speed_mode = LEDC_LOW_SPEED_MODE;
+    timer.duty_resolution = (ledc_timer_bit_t)PWM_BITS;
+    timer.timer_num = PAC_LEDC_TIMER;
+    timer.freq_hz = 16000;
+    timer.clk_cfg = LEDC_AUTO_CLK;
+    if (ledc_timer_config(&timer) != ESP_OK) ESP_LOGE(TAG, "PWM timer failed");
+    s_ch.gpio_num = ESPM_PAC_PWM;
+    s_ch.speed_mode = LEDC_LOW_SPEED_MODE;
+    s_ch.channel = PAC_LEDC_CH;
+    s_ch.timer_sel = PAC_LEDC_TIMER;
+}
+
+/** NONE: none (any more); returns the previous value. Any task. */
+static int16_t set_sensor(int16_t value)
+{
+    portENTER_CRITICAL(&s_lock);
+    int16_t was = s_sensor;
+    s_sensor = value;
+    portEXIT_CRITICAL(&s_lock);
+    return was;
+}
+
+static void set_manual(int16_t value)
+{
+    portENTER_CRITICAL(&s_lock);
+    s_manual = value;
+    s_manual_at = esp_timer_get_time();
+    portEXIT_CRITICAL(&s_lock);
+}
+
+static void save_corr()
+{
+    nvs_handle_t h;
+    if (nvs_open("espm_pac", NVS_READWRITE, &h) != ESP_OK) return;
+    if (nvs_set_i32(h, "corr", (int32_t)lroundf(s_corr * 1000)) == ESP_OK && nvs_commit(h) == ESP_OK)
+        s_corr_saved = s_corr;
+    nvs_close(h);
+}
+
+static void load_corr()
+{
+    nvs_handle_t h;
+    int32_t v = 0;
+    if (nvs_open("espm_pac", NVS_READONLY, &h) != ESP_OK) return;
+    if (nvs_get_i32(h, "corr", &v) == ESP_OK && fabsf(v / 1000.0f) <= CORR_MAX) s_corr = s_corr_saved = v / 1000.0f;
+    nvs_close(h);
+}
+
+/**
+ * What the unit reports vs what SIG gives by the curve: before feeding a plausibility check, and
+ * always a slowly learned correction (ADC, 5 V, tolerances). The unit reports whole degrees; as the
+ * temperature drifts, the slow average gets finer than that.
+ */
+static void compare(int64_t now, float own)
+{
+    if (std::isnan(own) || !s_state.valid || s_state.inside == -128) return;
+    if (now - s_switched_at < 120000000) return; // the unit's reading still settling
+    float err = s_state.inside - (own + s_corr);
+    if (!s_active) {
+        bool ok = fabsf(err) <= CHECK_K;
+        if (ok && !s_ok) ESP_LOGI(TAG, "CN-TH reads like the unit: feeding allowed");
+        if (!ok && s_ok)
+            ESP_LOGW(TAG, "CN-TH reads %.1f °C, the unit %d °C: check the wiring and sensor settings", own + s_corr,
+                     s_state.inside);
+        s_ok = ok;
+    } else if (fabsf(err) > CHECK_K + 1) {
+        // Not reading what's fed (a loose wire?): release, check again.
+        ESP_LOGW(TAG, "The unit reads %d °C, fed %.1f °C: feed stopped", s_state.inside, own + s_corr);
+        s_ok = false;
+    }
+    if (fabsf(err) > CHECK_K) return;
+    // Time constant about 30 min.
+    s_corr += err / 1800;
+    s_corr = s_corr < -CORR_MAX ? -CORR_MAX : s_corr > CORR_MAX ? CORR_MAX : s_corr;
+    // To flash at most hourly, and only for a real change.
+    if (now - s_corr_saved_at >= 3600000000LL && fabsf(s_corr - s_corr_saved) > 0.05f) {
+        save_corr();
+        s_corr_saved_at = now;
+        ESP_LOGI(TAG, "CN-TH correction learned: %+.2f °C", s_corr);
+        espm_metric_set("heatpump_feed_correction", "sensor=" ESPM_PAC_UID, "Cel", s_corr);
+    }
+}
+
+/** Feeds the remote temperature while there is one and CN-TH checks out, else releases the line. */
+static void remote_tick()
+{
+    const int64_t now = esp_timer_get_time();
+    portENTER_CRITICAL(&s_lock);
+    bool stale = s_manual != NONE && now - s_manual_at > s_timeout_us;
+    if (stale) s_manual = NONE;
+    portEXIT_CRITICAL(&s_lock);
+    if (stale) ESP_LOGW(TAG, "REST room temperature older than %lld min: dropped", s_timeout_us / 60000000);
+    int16_t remote = remote_value();
+    float own = celsius_of(s_volts);
+    if (!s_active && !std::isnan(own)) s_own = own;
+    bool use = remote != NONE && s_ok && !std::isnan(own);
+    if (use != s_active) {
+        if (use) {
+            // Start from the duty that holds SIG where it is now.
+            feed_duty(s_volts / VCC);
+            feed_enable(true);
+        } else {
+            feed_enable(false);
+        }
+        s_active = use;
+        s_switched_at = now;
+        if (use) ESP_LOGI(TAG, "Room temperature from remote: %.2f °C", remote / 100.0);
+        else ESP_LOGI(TAG, "Room temperature from the unit's sensor");
+        // RemoteSensing bit 0: LocalTemperature is measured elsewhere.
+        set(Thermostat::Id, Thermostat::Attributes::RemoteSensing::Id, esp_matter_bitmap8(use ? 1 : 0));
+        espm_metric_set("heatpump_remote_active", "sensor=" ESPM_PAC_UID, "1", use, ESPM_STATE);
+        publish_room();
+    } else if (use && remote != s_shown) {
+        publish_room();
+    }
+    s_shown = use ? remote : NONE;
+    compare(now, own);
+}
+
+/** Holds SIG at the remote temperature (every 100 ms while feeding). */
+static void regulate()
+{
+    float v = sense();
+    if (!s_active || std::isnan(v)) return;
+    int16_t remote = remote_value();
+    if (remote == NONE) return;
+    float want = remote / 100.0f - s_corr;
+    want = want < FEED_MIN ? FEED_MIN : want > FEED_MAX ? FEED_MAX : want;
+    // SIG follows about half the feed's change (10 kΩ against the divider): integral, settles in ~1 s.
+    feed_duty(s_duty + 0.5f * (volts_at(want) - v) / VCC);
+}
+
+// ---------------------------------------------------------------------------------------------
+// The bound room sensor (Matter task)
+// ---------------------------------------------------------------------------------------------
+
+namespace bindings = chip::app::Clusters::Binding;
+using chip::app::ReadClient;
+
+struct Peer {
+    chip::FabricIndex fabric;
+    chip::NodeId node;
+    chip::EndpointId ep;
+    bool operator==(const Peer &o) const { return fabric == o.fabric && node == o.node && ep == o.ep; }
+};
+static bool s_bound;
+static Peer s_peer;
+static ReadClient *s_client;
+static chip::app::AttributePathParams s_path;
+
+/** Lost or not there yet: the unit's own sensor, until the next report. */
+static void sensor_lost(const char *why)
+{
+    if (set_sensor(NONE) != NONE) ESP_LOGW(TAG, "Room sensor %s", why);
+}
+
+class SensorReports : public ReadClient::Callback {
+    void OnAttributeData(const chip::app::ConcreteDataAttributePath &, chip::TLV::TLVReader *data,
+                         const chip::app::StatusIB &status) override
+    {
+        chip::app::DataModel::Nullable<int16_t> v;
+        if (!status.IsSuccess() || !data || chip::app::DataModel::Decode(*data, v) != CHIP_NO_ERROR) return;
+        set_sensor(v.IsNull() ? NONE : v.Value());
+    }
+    void OnSubscriptionEstablished(chip::SubscriptionId) override
+    {
+        ESP_LOGI(TAG, "Following room sensor 0x%llx/%u", (unsigned long long)s_peer.node, s_peer.ep);
+    }
+    CHIP_ERROR OnResubscriptionNeeded(ReadClient *client, CHIP_ERROR cause) override
+    {
+        sensor_lost("gone");
+        return ReadClient::Callback::OnResubscriptionNeeded(client, cause);
+    }
+    void OnDone(ReadClient *client) override
+    {
+        sensor_lost("given up");
+        if (client == s_client) s_client = nullptr;
+        chip::Platform::Delete(client);
+    }
+};
+static SensorReports s_reports;
+
+static void subscribe()
+{
+    s_path = chip::app::AttributePathParams(s_peer.ep, TemperatureMeasurement::Id,
+                                            TemperatureMeasurement::Attributes::MeasuredValue::Id);
+    s_client = chip::Platform::New<ReadClient>(chip::app::InteractionModelEngine::GetInstance(),
+                                               &chip::Server::GetInstance().GetExchangeManager(), s_reports,
+                                               ReadClient::InteractionType::Subscribe);
+    if (!s_client) return;
+    chip::app::ReadPrepareParams params;
+    params.mpAttributePathParamsList = &s_path;
+    params.mAttributePathParamsListSize = 1;
+    params.mMinIntervalFloorSeconds = 10;
+    params.mMaxIntervalCeilingSeconds = 300;
+    params.mKeepSubscriptions = true;
+    // The client finds the sensor, sets up the session and resubscribes on its own.
+    if (s_client->SendAutoResubscribeRequest(chip::ScopedNodeId(s_peer.node, s_peer.fabric), std::move(params)) !=
+        CHIP_NO_ERROR) {
+        chip::Platform::Delete(s_client);
+        s_client = nullptr;
+    }
+}
+
+/** Follows the endpoint's Binding to a Temperature Measurement: a new one, a changed one or none. */
+static void binding_tick(chip::System::Layer *, void *)
+{
+    bool bound = false;
+    Peer peer = {};
+    for (const auto &e : bindings::Table::GetInstance()) {
+        if (e.type != bindings::MATTER_UNICAST_BINDING || e.local != s_ep) continue;
+        if (e.clusterId && *e.clusterId != TemperatureMeasurement::Id) continue;
+        bound = true;
+        peer = {e.fabricIndex, e.nodeId, e.remote};
+        break;
+    }
+    if (bound != s_bound || (bound && !(peer == s_peer))) {
+        if (s_client) {
+            chip::Platform::Delete(s_client);
+            s_client = nullptr;
+        }
+        sensor_lost(bound ? "changed" : "unlinked");
+        s_bound = bound;
+        s_peer = peer;
+        if (bound) subscribe();
+    } else if (bound && !s_client) {
+        subscribe(); // the last one gave up
+    }
+    chip::DeviceLayer::SystemLayer().StartTimer(chip::System::Clock::Seconds32(5), binding_tick, nullptr);
+}
+
+// ---------------------------------------------------------------------------------------------
+
 static void task(void *)
 {
     static const uint8_t poll[10] = {};
     uint8_t rx[64];
-    int64_t last_poll = 0;
+    int64_t last_poll = 0, last_remote = 0, last_feed = 0;
+    // A hung task resets the chip, which releases the feed (the PWM runs on in hardware otherwise).
+    if (esp_task_wdt_add(nullptr) != ESP_OK) ESP_LOGW(TAG, "Task watchdog not available");
     for (;;) {
+        esp_task_wdt_reset();
         int64_t now = esp_timer_get_time() / 1000;
         if (now - last_poll >= ESPM_PAC_POLL_S * 1000) {
             send(POLL_HEADER, poll);
@@ -146,6 +562,14 @@ static void task(void *)
         int n = uart_read_bytes(PAC_UART, rx, sizeof(rx), pdMS_TO_TICKS(20));
         if (n > 0) parse(rx, n);
         apply_pending();
+        if (now - last_feed >= 100) {
+            regulate();
+            last_feed = now;
+        }
+        if (now - last_remote >= 1000) {
+            remote_tick();
+            last_remote = now;
+        }
         if (s_state.valid && esp_timer_get_time() - s_last_rx > 30000000) s_state.valid = false;
     }
 }
@@ -177,6 +601,10 @@ static esp_err_t on_attr(uint16_t, uint32_t cluster, uint32_t attribute, esp_mat
 static esp_err_t get_state(httpd_req_t *req)
 {
     State s = s_state;
+    portENTER_CRITICAL(&s_lock);
+    int16_t sensor = s_sensor, manual = s_manual;
+    int64_t age = esp_timer_get_time() - s_manual_at;
+    portEXIT_CRITICAL(&s_lock);
     cJSON *json = cJSON_CreateObject();
     cJSON_AddStringToObject(json, "uid", ESPM_PAC_UID);
     cJSON_AddStringToObject(json, "peripheral", "panasonic-heatpump");
@@ -188,6 +616,18 @@ static esp_err_t get_state(httpd_req_t *req)
     else cJSON_AddStringToObject(json, "fan", "auto");
     if (s.inside != -128) cJSON_AddNumberToObject(json, "inside", s.inside);
     if (s.outside != -128) cJSON_AddNumberToObject(json, "outside", s.outside);
+    cJSON *room = cJSON_AddObjectToObject(json, "room");
+    cJSON_AddStringToObject(room, "source", !s_active ? "unit" : manual != NONE ? "manual" : "sensor");
+    cJSON_AddBoolToObject(room, "check", s_ok);
+    if (!std::isnan(s_own)) cJSON_AddNumberToObject(room, "own", roundf((s_own + s_corr) * 10) / 10);
+    cJSON_AddNumberToObject(room, "correction", roundf(s_corr * 100) / 100);
+    if (!std::isnan(s_volts)) cJSON_AddNumberToObject(room, "volts", roundf(s_volts * 1000) / 1000);
+    if (s_active) cJSON_AddNumberToObject(room, "duty", roundf(s_duty * 1000) / 1000);
+    if (sensor != NONE) cJSON_AddNumberToObject(room, "sensor", sensor / 100.0);
+    if (manual != NONE) {
+        cJSON_AddNumberToObject(room, "manual", manual / 100.0);
+        cJSON_AddNumberToObject(room, "age", (double)(age / 1000000));
+    }
     return espm_send_json(req, json);
 }
 
@@ -197,18 +637,25 @@ static esp_err_t post_state(httpd_req_t *req)
     if (!body) return ESP_FAIL;
     cJSON *power = cJSON_GetObjectItem(body, "power"), *mode = cJSON_GetObjectItem(body, "mode");
     cJSON *target = cJSON_GetObjectItem(body, "target"), *fan = cJSON_GetObjectItem(body, "fan");
-    change([&](State &w) {
-        if (cJSON_IsBool(power)) w.power = cJSON_IsTrue(power);
-        if (cJSON_IsString(mode))
-            for (int i = 0; i < 5; i++)
-                if (!strcmp(mode->valuestring, MODE_NAMES[i])) w.mode = (Mode)i;
-        if (cJSON_IsNumber(target)) {
-            int x2 = (int)lround(target->valuedouble * 2);
-            w.target_x2 = x2 < 32 ? 32 : x2 > 60 ? 60 : x2;
-        }
-        if (cJSON_IsNumber(fan) && fan->valuedouble >= 1 && fan->valuedouble <= 5) w.fan = (uint8_t)fan->valuedouble;
-        else if (cJSON_IsString(fan)) w.fan = 0;
-    });
+    cJSON *room = cJSON_GetObjectItem(body, "room");
+    if (room && !(cJSON_IsNull(room) || (cJSON_IsNumber(room) && fabs(room->valuedouble) < 300))) {
+        cJSON_Delete(body);
+        return espm_send_error(req, 400, "room: a temperature in °C, or null to drop it");
+    }
+    if (power || mode || target || fan)
+        change([&](State &w) {
+            if (cJSON_IsBool(power)) w.power = cJSON_IsTrue(power);
+            if (cJSON_IsString(mode))
+                for (int i = 0; i < 5; i++)
+                    if (!strcmp(mode->valuestring, MODE_NAMES[i])) w.mode = (Mode)i;
+            if (cJSON_IsNumber(target)) {
+                int x2 = (int)lround(target->valuedouble * 2);
+                w.target_x2 = x2 < 32 ? 32 : x2 > 60 ? 60 : x2;
+            }
+            if (cJSON_IsNumber(fan) && fan->valuedouble >= 1 && fan->valuedouble <= 5) w.fan = (uint8_t)fan->valuedouble;
+            else if (cJSON_IsString(fan)) w.fan = 0;
+        });
+    if (room) set_manual(cJSON_IsNull(room) ? NONE : (int16_t)lround(room->valuedouble * 100));
     cJSON_Delete(body);
     return espm_send_ok(req);
 }
@@ -216,14 +663,25 @@ static esp_err_t post_state(httpd_req_t *req)
 
 void espm_pac_init()
 {
+    // Released first: the unit keeps its own sensor until a remote value arrives.
+    feed_init();
+
     endpoint::room_air_conditioner::config_t config;
     config.on_off.on_off = false;
     endpoint_t *ep = endpoint::room_air_conditioner::create(espm_node(), &config, ENDPOINT_FLAG_NONE, nullptr);
     s_ep = endpoint::get_id(ep);
     cluster::fan_control::config_t fan;
     cluster::fan_control::create(ep, &fan, CLUSTER_FLAG_SERVER);
-    // Optional in the Thermostat cluster – the hub follows it like every other value.
-    cluster::thermostat::attribute::create_outdoor_temperature(cluster::get(ep, Thermostat::Id), nullable<int16_t>());
+    cluster_t *thermostat = cluster::get(ep, Thermostat::Id);
+    cluster::thermostat::attribute::create_outdoor_temperature(thermostat, nullable<int16_t>());
+    cluster::thermostat::attribute::create_remote_sensing(thermostat, 0);
+
+    // The room sensor: a Binding names it, the Temperature Measurement client reads it.
+    cluster::binding::config_t binding;
+    cluster::binding::create(ep, &binding, CLUSTER_FLAG_SERVER);
+    cluster::temperature_measurement::config_t temperature;
+    cluster::temperature_measurement::create(ep, &temperature, CLUSTER_FLAG_CLIENT);
+
     espm_on_attribute(s_ep, on_attr, nullptr);
 #if ESPM_HTTP
     espm_route(HTTP_GET, "/api/v1/peripherals/" ESPM_PAC_UID, get_state);
@@ -233,6 +691,15 @@ void espm_pac_init()
 
 void espm_pac_start()
 {
+    s_timeout_us = (int64_t)(ESPM_PAC_TIMEOUT_MIN) * 60000000;
+    s_r25 = ESPM_PAC_R25;
+    s_beta = ESPM_PAC_BETA;
+    s_pull = ESPM_PAC_PULL;
+    s_to_gnd = ESPM_PAC_TO_GND;
+    load_corr();
+    ESP_LOGI(TAG, "CN-TH correction %+.2f °C", s_corr);
+    sense_init();
+
     uart_config_t uart = {};
     uart.baud_rate = 9600;
     uart.data_bits = UART_DATA_8_BITS;
@@ -244,5 +711,7 @@ void espm_pac_start()
     uart_param_config(PAC_UART, &uart);
     uart_set_pin(PAC_UART, ESPM_PAC_TX, ESPM_PAC_RX, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
     xTaskCreate(task, "espm_pac", 4096, nullptr, 4, nullptr);
-    ESP_LOGI(TAG, "CN-CNT on RX %d / TX %d", ESPM_PAC_RX, ESPM_PAC_TX);
+    espm_locked([] { binding_tick(nullptr, nullptr); });
+    ESP_LOGI(TAG, "CN-CNT on RX %d / TX %d, CN-TH feed GPIO%d, sense GPIO%d", ESPM_PAC_RX, ESPM_PAC_TX,
+             ESPM_PAC_PWM, ESPM_PAC_SENSE);
 }

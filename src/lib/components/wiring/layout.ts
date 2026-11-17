@@ -260,9 +260,13 @@ export function layout(a: Assembly): Layout {
 				d: `M${from.x} ${from.y} C${from.x + from.dir * k} ${from.y}, ${to.x + to.dir * k} ${to.y}, ${to.x} ${to.y}`
 			};
 		}
+		const ox = from.x + from.dir * (12 + lane * 5);
+		// Both pins on the same edge (stacked parts): a bracket beside them, not over the top.
+		if (from.dir === to.dir && from.x === to.x) {
+			return { ...w, d: `M${from.x} ${from.y} H${ox} V${to.y} H${to.x}` };
+		}
 		// Around the top of the boards it would cross.
 		const top = Math.min(w.fromNode.y, w.toNode.y) - 8 - lane * 6;
-		const ox = from.x + from.dir * (12 + lane * 5);
 		const tx = to.x + to.dir * (12 + lane * 5);
 		return { ...w, d: `M${from.x} ${from.y} H${ox} V${top} H${tx} V${to.y} H${to.x}` };
 	});
