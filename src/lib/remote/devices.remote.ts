@@ -22,16 +22,7 @@ import {
 	usbImage,
 	writeBoard
 } from '#lib/server/devices.ts';
-import {
-	deviceUrl,
-	ensureSubdomain,
-	freeSubdomain,
-	deviceConnection,
-	deviceDomain,
-	deviceFetch,
-	deviceOrigin,
-	validSubdomain
-} from '#lib/server/tunnel/index.ts';
+import { deviceConnection, deviceFetch } from '#lib/server/tunnel/index.ts';
 import { deviceName, devicePassword, deviceSettings, uuid } from './schemas.ts';
 
 export const listDevices = query(async () => {
@@ -55,31 +46,28 @@ export const listDevices = query(async () => {
 			)
 		)
 		.orderBy(desc(build.version));
-	return Promise.all(
-		rows.map(async (row) => {
-			const fw = firmwares.find((f) => f.id === row.firmwareId)!;
-			const config = normalize(fw.config);
-			return {
-				id: row.id,
-				name: row.name,
-				kind: row.kind,
-				firmware: { id: fw.id, name: fw.name },
-				locationId: row.locationId,
-				boards: config.boards,
-				features: Object.keys(config.features),
-				peripherals: config.peripherals.map((s) => ({ peripheral: s.peripheral, name: s.name })),
-				url: await deviceUrl(row.subdomain, deviceOrigin(row)),
-				/** Reachable by the app right now (its own tunnel or its hub's). */
-				connected: !!deviceConnection(row),
-				lastSeenAt: row.lastSeenAt,
-				running: row.reported.main?.running,
-				/** The newest successful build of its firmware. */
-				latest: latest.find((b) => b.firmwareId === fw.id)?.version,
-				hubId: row.hubId,
-				updatedAt: row.updatedAt
-			};
-		})
-	);
+	return rows.map((row) => {
+		const fw = firmwares.find((f) => f.id === row.firmwareId)!;
+		const config = normalize(fw.config);
+		return {
+			id: row.id,
+			name: row.name,
+			kind: row.kind,
+			firmware: { id: fw.id, name: fw.name },
+			locationId: row.locationId,
+			boards: config.boards,
+			features: Object.keys(config.features),
+			peripherals: config.peripherals.map((s) => ({ peripheral: s.peripheral, name: s.name })),
+			/** Reachable by the app right now (its own tunnel or its hub's). */
+			connected: !!deviceConnection(row),
+			lastSeenAt: row.lastSeenAt,
+			running: row.reported.main?.running,
+			/** The newest successful build of its firmware. */
+			latest: latest.find((b) => b.firmwareId === fw.id)?.version,
+			hubId: row.hubId,
+			updatedAt: row.updatedAt
+		};
+	});
 });
 
 export const getDevice = query(uuid, async (id) => {
@@ -92,7 +80,7 @@ export const getDevice = query(uuid, async (id) => {
 					.where(eq(device.id, dev.hubId))
 			)[0]
 		: undefined;
-	const subdomain = await ensureSubdomain(dev);
+	const conn = deviceConnection(dev);
 	return {
 		id: dev.id,
 		name: dev.name,
@@ -107,14 +95,9 @@ export const getDevice = query(uuid, async (id) => {
 		apiToken: dev.apiToken,
 		/** The board still has the token from before a rotation. */
 		tokenPending: !!dev.previousToken,
-		subdomain,
-		/** Its address in the app, passed on through its tunnel or its hub's. */
-		url: await deviceUrl(subdomain, deviceOrigin(dev)),
-		/** What its subdomain goes in front of. */
-		deviceDomain: await deviceDomain(deviceOrigin(dev)),
 		/** Since when the app reaches it, and how (its own tunnel, or its hub's); null: not at all. */
-		connectedSince: deviceConnection(dev)?.since ?? null,
-		connectedVia: deviceConnection(dev)?.via ?? null,
+		connectedSince: conn?.since ?? null,
+		connectedVia: conn?.via ?? null,
 		lastSeenAt: dev.lastSeenAt,
 		reported: dev.reported,
 		publicUrl: await publicUrl(),
@@ -158,8 +141,7 @@ export const createDevice = command(
 				name,
 				kind: fw.kind,
 				locationId: locationId ?? null,
-				apiToken: newApiToken(),
-				subdomain: await freeSubdomain(name)
+				apiToken: newApiToken()
 			})
 			.returning({ id: device.id });
 		void listDevices().refresh();
@@ -273,20 +255,9 @@ export const setDeviceFirmware = command(
 export const updateDeviceSettings = command(
 	v.object({
 		id: uuid,
-		subdomain: v.optional(
-			v.pipe(
-				v.string(),
-				v.trim(),
-				v.toLowerCase(),
-				v.check(
-					validSubdomain,
-					'Letters, digits and dashes (not at the start or end), up to 63 – and not www, app, api, …'
-				)
-			)
-		),
 		hubId: v.optional(v.nullable(uuid))
 	}),
-	async ({ id, subdomain, hubId }) => {
+	async ({ id, hubId }) => {
 		const me = requireUser();
 		const row = await ownedDevice(id);
 		if (hubId) {
@@ -297,17 +268,9 @@ export const updateDeviceSettings = command(
 			if (!hub) error(404, 'Hub not found');
 			if (hub.locationId !== row.locationId) error(400, 'That hub is in another location.');
 		}
-		if (subdomain !== undefined && subdomain !== row.subdomain) {
-			const [taken] = await db
-				.select({ id: device.id })
-				.from(device)
-				.where(eq(device.subdomain, subdomain));
-			if (taken) error(409, 'Another device already has this name.');
-		}
 		await db
 			.update(device)
 			.set({
-				...(subdomain !== undefined && { subdomain }),
 				...(hubId !== undefined && { hubId }),
 				updatedAt: row.updatedAt
 			})

@@ -18,7 +18,6 @@ import {
 } from '#lib/server/builds/runners.ts';
 import { getSetting, setSetting } from '#lib/server/settings.ts';
 import { exportSetup, importSetup } from '#lib/server/setup.ts';
-import { deviceDomain } from '#lib/server/tunnel/index.ts';
 import { getSignUp } from './auth.remote.ts';
 import { email, name, uuid } from './schemas.ts';
 
@@ -110,9 +109,7 @@ export const getServerSettings = query(async () => {
 	requireAdmin();
 	return {
 		signUpEnabled: await getSetting('signUpEnabled'),
-		publicUrl: await getSetting('publicUrl'),
-		/** Where device hostnames live without an app URL of their own (the host of the public URL). */
-		deviceDomain: (await deviceDomain()).domain
+		publicUrl: await getSetting('publicUrl')
 	};
 });
 

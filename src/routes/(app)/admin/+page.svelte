@@ -284,15 +284,6 @@
 				the token isn’t sent in clear text. If this server can reach the devices too, it asks them
 				to check right away after a release. Empty: the address the build was started from.
 			</p>
-			<p class="mt-2 mb-0 text-xs text-muted">
-				Devices the app reaches (their own tunnel or their hub’s) get a subdomain of this URL’s host
-				(with an IP address here, of the host they reach the app at): <Code
-					>&lt;name&gt;.{s.deviceDomain}</Code
-				>{#if s.deviceDomain === 'localhost'}
-					– only on this computer; use a domain (not an IP address) to reach them from elsewhere{/if}.
-				Point a wildcard DNS record (<Code>*.{s.deviceDomain}</Code>) at this app, with a wildcard
-				certificate in your reverse proxy.
-			</p>
 		</Card>
 	{:else if tab === 'runners'}
 		{@const runners = await listRunners()}

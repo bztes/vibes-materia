@@ -3,7 +3,7 @@ import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { pruneSessions, SESSION_COOKIE, sessionUser } from '#lib/server/auth.ts';
 import { initDb } from '#lib/server/db/index.ts';
 import { startBuilder } from '#lib/server/builds/queue.ts';
-import { initTunnels, routeDeviceHost } from '#lib/server/tunnel/index.ts';
+import { initTunnels } from '#lib/server/tunnel/index.ts';
 
 export const init: ServerInit = async () => {
 	await initDb();
@@ -27,9 +27,6 @@ const PUBLIC = [
 const PASSWORD_CHANGE = [/^\/password\/?$/, /^\/login\/?$/, /^\/_app\//, /^\/favicon/];
 
 export const handle: Handle = async ({ event, resolve }) => {
-	// `<device>.<device domain>`: the device's own UI and API, through its tunnel – not the app.
-	const forwarded = await routeDeviceHost(event);
-	if (forwarded) return forwarded;
 	const u = await sessionUser(event.cookies.get(SESSION_COOKIE));
 	const path = event.url.pathname;
 	if (u?.mustChangePassword) {

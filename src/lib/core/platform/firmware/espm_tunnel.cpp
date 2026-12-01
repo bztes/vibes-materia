@@ -1,7 +1,7 @@
 // Tunnel: a WebSocket from the device to the app
-// (`<app>/api/v1/devices/<id>/tunnel`, the device's API token as Bearer). The app sends HTTP
-// requests for `<subdomain>.<device domain>` down it; they are answered by the device's own HTTP
-// server over loopback, so routes, login and web interface work exactly as on the LAN.
+// (`<app>/api/v1/devices/<id>/tunnel`, the device's API token as Bearer). The app sends its HTTP
+// requests to the device down it; they are answered by the device's own HTTP server over
+// loopback, so routes and authentication work exactly as on the LAN.
 //
 // Wire format (protocol 1, see src/lib/server/tunnel/core.ts in the app):
 //   app → device  text   {"t":"req","id":7,"m":"GET","p":"/api/v1/info","h":{…},"n":<body bytes>}

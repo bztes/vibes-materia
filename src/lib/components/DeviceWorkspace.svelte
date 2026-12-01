@@ -341,12 +341,7 @@
 			{/if}
 		</Card>
 	{:else if tab === 'api'}
-		<ApiDocs
-			{assembly}
-			firmwareId={device.firmware.id}
-			address={device.url}
-			token={device.apiToken}
-		/>
+		<ApiDocs {assembly} firmwareId={device.firmware.id} token={device.apiToken} />
 	{:else if tab === 'device'}
 		{#if settings}<DeviceBoardSettings
 				bind:password

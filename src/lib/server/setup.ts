@@ -5,7 +5,6 @@ import { eq, inArray } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.ts';
 import { device, firmware, location } from '#lib/server/db/schema.ts';
 import { deviceName, firmwareConfig, name, uuid } from '#lib/remote/schemas.ts';
-import { validSubdomain } from '#lib/server/tunnel/index.ts';
 
 const FORMAT = 'materia-setup';
 /** exports from before the rename */
@@ -36,8 +35,7 @@ const setupSchema = v.object({
 			locationId: v.nullable(uuid),
 			apiToken: token,
 			previousToken: v.nullable(token),
-			hubId: v.nullable(uuid),
-			subdomain: v.nullable(token)
+			hubId: v.nullable(uuid)
 		})
 	)
 });
@@ -69,8 +67,7 @@ export async function exportSetup(ownerId: string): Promise<Setup & { exportedAt
 				locationId: device.locationId,
 				apiToken: device.apiToken,
 				previousToken: device.previousToken,
-				hubId: device.hubId,
-				subdomain: device.subdomain
+				hubId: device.hubId
 			})
 			.from(device)
 			.where(eq(device.ownerId, ownerId))
@@ -102,26 +99,13 @@ export async function importSetup(ownerId: string, raw: unknown) {
 			.select({ id: table.id })
 			.from(table)
 			.where(inArray(table.id, [...ids]));
-	const subdomains = setup.devices.flatMap((d) => (d.subdomain ? [d.subdomain] : []));
-	const [locationsTaken, firmwaresTaken, devicesTaken, subdomainsTaken] = await Promise.all([
+	const [locationsTaken, firmwaresTaken, devicesTaken] = await Promise.all([
 		taken(location, locationIds),
 		taken(firmware, firmwareIds),
-		taken(device, deviceIds),
-		db
-			.select({ subdomain: device.subdomain })
-			.from(device)
-			.where(inArray(device.subdomain, subdomains))
+		taken(device, deviceIds)
 	]);
 	if (locationsTaken.length || firmwaresTaken.length || devicesTaken.length)
 		error(409, 'This setup (or part of it) is on this server already.');
-
-	const used = new Set(subdomainsTaken.map((r) => r.subdomain));
-	// Taken, invalid or twice in the file: picked again from the name later.
-	const subdomainOf = (label: string | null) => {
-		if (!label || used.has(label) || !validSubdomain(label)) return null;
-		used.add(label);
-		return label;
-	};
 
 	await db.transaction(async (tx) => {
 		if (setup.locations.length)
@@ -134,7 +118,6 @@ export async function importSetup(ownerId: string, raw: unknown) {
 					...d,
 					ownerId,
 					locationId: d.locationId && locationIds.has(d.locationId) ? d.locationId : null,
-					subdomain: subdomainOf(d.subdomain),
 					// One statement: SQLite checks the self-reference at its end.
 					hubId: d.hubId && deviceIds.has(d.hubId) ? d.hubId : null
 				}))

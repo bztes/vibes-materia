@@ -1,8 +1,8 @@
 /**
  * Device tunnels: each device whose firmware opens a tunnel keeps a WebSocket open to the app
- * (`/api/v1/devices/<id>/tunnel`, its API token as Bearer), and the app sends HTTP requests for the
- * device down that socket. The device answers them from its own HTTP server, so its routes, its
- * login and its UI work exactly as on the LAN.
+ * (`/api/v1/devices/<id>/tunnel`, its API token as Bearer), and the app sends its HTTP requests to
+ * the device down that socket. The device answers them from its own HTTP server, so routes and
+ * authentication work exactly as on the LAN.
  *
  * Plain Node (no SvelteKit imports): the production server (`server.ts`) and the dev server (a Vite
  * plugin) hand WebSocket upgrades to it, the app's routes send requests through it. Both load this
@@ -23,7 +23,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 
 export const TUNNEL_PATH = /^\/api\/v1\/devices\/([0-9a-f-]{36})\/tunnel\/?$/;
 /** Largest request body sent to a device (its HTTP server reads JSON bodies of a few KB). */
-export const MAX_BODY = 16 * 1024;
+const MAX_BODY = 16 * 1024;
 const PING_MS = 25_000;
 /** Until the device starts answering. */
 const RESPONSE_TIMEOUT_MS = 30_000;
@@ -69,7 +69,7 @@ const state: State = (g[KEY] ??= {
 	listeners: new Set()
 });
 
-export class TunnelError extends Error {
+class TunnelError extends Error {
 	constructor(
 		message: string,
 		readonly status: number

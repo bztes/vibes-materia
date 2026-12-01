@@ -125,11 +125,6 @@ export const device = sqliteTable(
 		previousToken: text('previous_token'),
 		/** Hub the device reaches the app through (updates, access). */
 		hubId: text('hub_id').references((): AnySQLiteColumn => device.id, { onDelete: 'set null' }),
-		/**
-		 * Its own hostname below the device domain (`matterhub` → matterhub.example.com), where the
-		 * app passes requests on to it through its tunnel or its hub's. Unique across all users.
-		 */
-		subdomain: text('subdomain'),
 		lastSeenAt: integer('last_seen_at', { mode: 'timestamp_ms' }),
 		reported: text('reported', { mode: 'json' })
 			.$type<Record<string, SlotReport>>()
@@ -138,11 +133,7 @@ export const device = sqliteTable(
 		createdAt,
 		updatedAt: updatedAt()
 	},
-	(t) => [
-		index('device_owner_idx').on(t.ownerId),
-		index('device_firmware_idx').on(t.firmwareId),
-		uniqueIndex('device_subdomain_idx').on(t.subdomain)
-	]
+	(t) => [index('device_owner_idx').on(t.ownerId), index('device_firmware_idx').on(t.firmwareId)]
 );
 
 export const build = sqliteTable(

@@ -3,7 +3,6 @@
 	import Eye from '@lucide/svelte/icons/eye';
 	import EyeOff from '@lucide/svelte/icons/eye-off';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
-	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve as path } from '$app/paths';
 	import { resolve as resolveConfig } from '#lib/core/engine.ts';
@@ -28,8 +27,7 @@
 		Input,
 		Notice,
 		relativeTime,
-		Select,
-		UrlInput
+		Select
 	} from '#lib/ui/index.ts';
 	import LinkDiagram from './LinkDiagram.svelte';
 	import ManageAction from './ManageAction.svelte';
@@ -65,23 +63,6 @@
 		}
 	});
 
-	// The subdomain isn't part of the device's configuration: saved on its own, shortly after the
-	// last change, like the rest of the page.
-	let subdomain = $state(untrack(() => device.subdomain));
-	let subdomainError = $state('');
-	$effect(() => {
-		const value = subdomain.trim().toLowerCase();
-		if (value === untrack(() => device.subdomain)) return void (subdomainError = '');
-		const timer = setTimeout(async () => {
-			try {
-				await updateDeviceSettings({ id: device.id, subdomain: value });
-				subdomainError = '';
-			} catch (e) {
-				subdomainError = e instanceof Error ? e.message : String(e);
-			}
-		}, 700);
-		return () => clearTimeout(timer);
-	});
 	let probe = $state<{ online: boolean; info: unknown } | null>(null);
 	let showToken = $state(false);
 	let error = $state('');
@@ -222,60 +203,27 @@
 				{/if}
 
 				{#if reachable}
-					<div class="grid gap-2">
-						<label for="subdomain" class="text-sm font-medium">Subdomain</label>
-						<div class="flex gap-2">
-							<UrlInput
-								id="subdomain"
-								class="flex-1"
-								prefix="{device.deviceDomain.protocol}//"
-								suffix=".{device.deviceDomain.domain}{device.deviceDomain.port
-									? `:${device.deviceDomain.port}`
-									: ''}"
-								invalid={!!subdomainError}
-								maxlength={63}
-								placeholder="name"
-								aria-describedby="subdomain-help"
-								bind:value={subdomain}
-							/>
-							<Button
-								variant="ghost"
-								disabled={!device.connectedSince}
-								onclick={() => run(async () => (probe = await probeDevice(device.id)))}>Test</Button
-							>
-						</div>
-						{#if subdomainError}<p class="m-0 text-xs text-err">{subdomainError}</p>{/if}
-						{#if device.url}
-							<div class="flex flex-wrap items-center gap-2 text-sm">
-								<Badge tone={device.connectedSince ? 'ok' : 'warn'}
-									>{device.connectedSince
-										? device.connectedVia === 'hub'
-											? 'through its hub'
-											: 'connected'
-										: 'offline'}</Badge
-								>
-								{#if probe}<Badge tone={probe.online ? 'ok' : 'err'}
-										>{probe.online ? 'answers' : 'no answer'}</Badge
-									>{/if}
-								<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the device's own host, not an app route -->
-								<a class="font-mono break-all" href={device.url} target="_blank" rel="noreferrer"
-									>{device.url}</a
-								>
-								<CopyButton text={device.url} label="Copy address" />
-							</div>
-							{#if new URL(device.url).hostname.endsWith('.localhost')}
-								<p class="m-0 text-xs text-muted">
-									Only on this computer: the public URL (in the admin settings) is empty or an IP
-									address. Use a domain name to reach it from elsewhere.
-								</p>
-							{/if}
-						{/if}
-						<p id="subdomain-help" class="m-0 text-xs text-muted">
-							Lowercase letters, digits and dashes. Its web interface and REST API, from anywhere;
-							login is its own.{#if device.connectedSince}
-								{device.connectedVia === 'hub' ? 'Its hub connected' : 'Connected'}
-								{relativeTime(device.connectedSince)}.{/if}
-						</p>
+					<div class="flex flex-wrap items-center gap-2 text-sm">
+						<Badge tone={device.connectedSince ? 'ok' : 'warn'}
+							>{device.connectedSince
+								? device.connectedVia === 'hub'
+									? 'through its hub'
+									: 'connected'
+								: 'offline'}</Badge
+						>
+						{#if probe}<Badge tone={probe.online ? 'ok' : 'err'}
+								>{probe.online ? 'answers' : 'no answer'}</Badge
+							>{/if}
+						{#if device.connectedSince}<span class="text-xs text-muted"
+								>{device.connectedVia === 'hub' ? 'Its hub connected' : 'Connected'}
+								{relativeTime(device.connectedSince)}</span
+							>{/if}
+						<Button
+							variant="ghost"
+							class="ml-auto"
+							disabled={!device.connectedSince}
+							onclick={() => run(async () => (probe = await probeDevice(device.id)))}>Test</Button
+						>
 					</div>
 				{:else}
 					<p class="m-0 text-sm text-muted">

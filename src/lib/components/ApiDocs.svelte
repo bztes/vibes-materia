@@ -20,17 +20,14 @@
 	let {
 		assembly,
 		firmwareId,
-		address,
 		token
 	}: {
 		assembly: Assembly;
 		firmwareId: string;
-		/** On a device's page: its URL (remote access) and token for the examples. */
-		address?: string | null;
+		/** On a device's page: its token for the examples. */
 		token?: string;
 	} = $props();
 
-	const base = $derived(address ?? 'http://<device>');
 	const groups = $derived.by(() => {
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local, not reactive state
 		const map = new Map<string, ApiRoute[]>();
@@ -59,7 +56,7 @@
 			);
 			parts.push(`-H "Content-Type: application/json" -d '${JSON.stringify(example)}'`);
 		}
-		parts.push(`${base}${r.path.replace('*', '…')}`);
+		parts.push(`http://<device>${r.path.replace('*', '…')}`);
 		return parts.join(' \\\n  ');
 	}
 </script>
@@ -82,9 +79,7 @@
 				/>{/if}
 			<a
 				class={button({ size: 'sm', class: 'no-underline' })}
-				href="{path('/firmware/[id]/openapi.json', { id: firmwareId })}{address
-					? `?address=${encodeURIComponent(address)}`
-					: ''}"
+				href={path('/firmware/[id]/openapi.json', { id: firmwareId })}
 				data-sveltekit-reload
 				download><Download size={15} />OpenAPI</a
 			>
