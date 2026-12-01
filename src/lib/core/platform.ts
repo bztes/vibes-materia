@@ -7,6 +7,8 @@
 import type { ApiRoute, Contributor } from '#sdk';
 import type { BuildInfo } from './assemble';
 import { platformCfg } from './cfg';
+import { UPDATE_INTERVAL } from './device';
+import { deviceSettingsSchema, editableKeys, secretKeys } from './device-settings';
 import type { Resolved } from './engine';
 import { KINDS } from './kinds';
 import { appLink } from './link';
@@ -65,10 +67,16 @@ export const CORE_API: ApiRoute[] = [
 	{
 		method: 'GET',
 		path: '/api/v1/config',
-		summary: 'Its settings, as the app reads them',
-		description: 'Only with the API token: the app keeps no copy, it reads them here.',
+		summary: 'Its settings',
+		description:
+			'The app (API token) gets all of them – it keeps no copy, it reads them here. Admins of the web interface get the device settings only (plugin settings, hostname, app URL, updates); secrets come back empty, with `set` telling whether there is one.',
 		auth: 'token',
-		response: { values: [{ ns: 'espm', key: 'name', value: 'Living room' }] }
+		response: {
+			values: [
+				{ ns: 'espm', key: 'host', value: 'living-room' },
+				{ ns: 'f.wifi', key: 'password', value: '', set: true }
+			]
+		}
 	},
 	{
 		method: 'PUT',
@@ -81,6 +89,24 @@ export const CORE_API: ApiRoute[] = [
 				name: 'values',
 				type: 'object',
 				description: 'All of them: `[{ns, key, type, value}]`',
+				required: true,
+				in: 'body'
+			}
+		],
+		response: { ok: true }
+	},
+	{
+		method: 'POST',
+		path: '/api/v1/config',
+		summary: 'Change some settings and restart',
+		description:
+			'The others stay. Admins of the web interface only the device settings (as GET returns them).',
+		auth: 'token',
+		params: [
+			{
+				name: 'values',
+				type: 'object',
+				description: 'The changed ones: `[{ns, key, type, value}]`',
 				required: true,
 				in: 'body'
 			}
@@ -320,6 +346,7 @@ export function platform(r: Resolved, out: Contributor, build?: BuildInfo) {
 	const link = appLink(r);
 	// A Matter device also takes its updates over Matter.
 	const matterDevice = matterOta(r);
+	const settingsSchema = deviceSettingsSchema(r, { pull });
 
 	for (const slot of r.slots) {
 		const fw = out.firmware(slot.id);
@@ -367,9 +394,12 @@ export function platform(r: Resolved, out: Contributor, build?: BuildInfo) {
 				ESPM_VIA_HUB: link.viaHub,
 				ESPM_HUB_OVER_THREAD: !r.has('uplink'),
 				ESPM_UPDATE_PULL_ON: platformCfg('pull', true),
-				ESPM_UPDATE_INTERVAL_MIN: platformCfg('interval', 60),
+				ESPM_UPDATE_INTERVAL_MIN: platformCfg('interval', UPDATE_INTERVAL.default),
 				// Boards this one flashes over a wire (wiredSlots).
-				ESPM_SLOTFLASH: false
+				ESPM_SLOTFLASH: false,
+				// What the web interface may read and change in /api/v1/config, and what it gets masked.
+				ESPM_CFG_EDITABLE: editableKeys(settingsSchema),
+				ESPM_CFG_SECRETS: secretKeys(settingsSchema)
 			})
 			.sdkconfig(
 				matterDevice
@@ -444,6 +474,15 @@ export function platform(r: Resolved, out: Contributor, build?: BuildInfo) {
 
 	// System and update widgets, on the settings page (when a feature provides one).
 	out.ui(
+		{
+			page: 'settings',
+			file: 'SettingsWidget.svelte',
+			title: 'Device settings',
+			tab: 'Settings',
+			order: 1,
+			plain: true,
+			props: { groups: settingsSchema }
+		},
 		{
 			page: 'settings',
 			file: 'SystemWidget.svelte',

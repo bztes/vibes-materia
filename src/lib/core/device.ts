@@ -6,7 +6,15 @@
  */
 import type { PerDeviceField, Settings, SettingValue } from '#sdk';
 import { cfgType, nvsNamespace, PLATFORM_KEYS, PLATFORM_NS, type CfgType } from './cfg';
-import { coerceSetting, defaultsOf, fieldDefault, int, isPerDevice, resolve } from './engine';
+import {
+	coerceSetting,
+	defaultsOf,
+	fieldDefault,
+	int,
+	isPerDevice,
+	resolve,
+	type Resolved
+} from './engine';
 import { KINDS } from './kinds';
 import {
 	manualPairingCode,
@@ -33,6 +41,18 @@ export function perDeviceScopes(config: FirmwareConfig) {
 	}
 	return out;
 }
+
+/** The plugin scopes a resolved firmware runs (resolve drops what doesn't fit the kind). */
+export function activePerDeviceScopes(r: Resolved) {
+	const active = new Set([
+		...r.features.map((f) => `feature:${f.def.id}`),
+		...r.peripherals.map((s) => `peripheral:${s.instance.uid}`)
+	]);
+	return perDeviceScopes(r.config).filter(({ scope }) => active.has(scope));
+}
+
+/** How often a device checks the app for updates, in minutes. */
+export const UPDATE_INTERVAL = { default: 60, min: 5, max: 24 * 60 } as const;
 
 /** A hostname: letters, digits and dashes, not at the start or end. */
 export const HOSTNAME = /^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$/;
@@ -77,7 +97,12 @@ export function normalizeDevice(raw: unknown, firmware: FirmwareConfig): DeviceS
 		},
 		updates: {
 			pull: u.pull === undefined ? true : !!u.pull,
-			intervalMin: int(u.intervalMin, 60, 5, 24 * 60)
+			intervalMin: int(
+				u.intervalMin,
+				UPDATE_INTERVAL.default,
+				UPDATE_INTERVAL.min,
+				UPDATE_INTERVAL.max
+			)
 		},
 		hostname: HOSTNAME.test(hostname) ? hostname : '',
 		appUrl: /^https?:\/\/[^\s]+$/.test(appUrl) ? appUrl.replace(/\/$/, '').slice(0, 120) : '',
@@ -148,14 +173,7 @@ export function deviceEntries(
 		type: PLATFORM_KEYS[key as keyof typeof PLATFORM_KEYS],
 		value
 	}));
-	// Only plugins the firmware runs (resolve drops what doesn't fit the kind).
-	const r = resolve(firmware);
-	const active = new Set([
-		...r.features.map((f) => `feature:${f.def.id}`),
-		...r.peripherals.map((s) => `peripheral:${s.instance.uid}`)
-	]);
-	for (const { scope, fields } of perDeviceScopes(firmware)) {
-		if (!active.has(scope)) continue;
+	for (const { scope, fields } of activePerDeviceScopes(resolve(firmware))) {
 		for (const f of fields)
 			entries.push({
 				ns: nvsNamespace(scope),

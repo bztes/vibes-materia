@@ -2,6 +2,7 @@
 #include "espm_cfg.h"
 
 #include <ctype.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <string>
@@ -145,7 +146,9 @@ const char *espm_hostname(void)
 }
 
 // ---------------------------------------------------------------------------------------------
-// The app reads and replaces the configuration (GET/PUT /api/v1/config), with the API token only.
+// GET/PUT/POST /api/v1/config: the app (API token) reads and writes all of it; admins of the web
+// interface read and change the device settings only – identity, token, password and pairing stay
+// the app's, secrets are never sent to them.
 // ---------------------------------------------------------------------------------------------
 #include "espm.h"
 
@@ -153,25 +156,41 @@ const char *espm_hostname(void)
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
-static bool app_caller(httpd_req_t *req)
+/** The caller uses the API token (the app), not a web interface session. */
+static bool app_caller() { return espm_caller_user() == -1; }
+
+/** `ns/key` is in a `;ns/key;…` list (generated from device-settings.ts). */
+static bool listed(const char *list, const char *ns, const char *key)
 {
-    if (espm_caller_user() == -1) return true;
-    espm_send_error(req, 403, "only the app reads and writes the configuration");
-    return false;
+    char id[64];
+    int n = snprintf(id, sizeof id, ";%s/%s;", ns, key);
+    return n > 0 && n < (int)sizeof id && strstr(list, id);
 }
 
-/** `{"values": [{"ns", "key", "value"}]}`: what the device runs (loaded at boot). */
+/** What web interface admins may read and change. */
+static bool editable(const char *ns, const char *key) { return listed(ESPM_CFG_EDITABLE, ns, key); }
+
+static bool secret(const char *ns, const char *key) { return listed(ESPM_CFG_SECRETS, ns, key); }
+
+/**
+ * `{"values": [{"ns", "key", "value", "set"?}]}`: what the device runs (loaded at boot). For web
+ * interface sessions only the editable values, secrets empty with `set` telling whether there is one.
+ */
 static esp_err_t get_config(httpd_req_t *req)
 {
-    if (!app_caller(req)) return ESP_OK;
     espm_cfg_init();
+    bool app = app_caller();
     cJSON *json = cJSON_CreateObject();
     cJSON *list = cJSON_AddArrayToObject(json, "values");
     for (const auto &v : *s_values) {
+        if (!app && !editable(v.ns.c_str(), v.key.c_str())) continue;
         cJSON *item = cJSON_CreateObject();
         cJSON_AddStringToObject(item, "ns", v.ns.c_str());
         cJSON_AddStringToObject(item, "key", v.key.c_str());
-        if (v.is_text) cJSON_AddStringToObject(item, "value", v.text.c_str());
+        if (!app && secret(v.ns.c_str(), v.key.c_str())) {
+            cJSON_AddStringToObject(item, "value", "");
+            cJSON_AddBoolToObject(item, "set", !v.text.empty());
+        } else if (v.is_text) cJSON_AddStringToObject(item, "value", v.text.c_str());
         else cJSON_AddNumberToObject(item, "value", (double)v.number);
         cJSON_AddItemToArray(list, item);
     }
@@ -234,28 +253,41 @@ static void restart_task(void *)
 }
 
 /**
- * Replace the whole configuration with `{"values": [{"ns", "key", "type", "value"}]}` (types as
- * in cfg.ts), then restart: values are read at boot.
+ * Write `{"values": [{"ns", "key", "type", "value"}]}` (types as in cfg.ts) – after erasing
+ * everything when `replace` – then restart: values are read at boot.
  */
-static esp_err_t put_config(httpd_req_t *req)
+static esp_err_t write_config(httpd_req_t *req, bool replace)
 {
-    if (!app_caller(req)) return ESP_OK;
     cJSON *body = espm_read_json(req, 12 * 1024);
     if (!body) return ESP_FAIL;
     cJSON *list = cJSON_GetObjectItem(body, "values");
-    if (!cJSON_IsArray(list) || !cJSON_GetArraySize(list)) {
-        cJSON_Delete(body);
-        return espm_send_error(req, 400, "values required");
-    }
-    const esp_partition_t *p = partition();
-    esp_err_t err = p ? ESP_OK : ESP_ERR_NOT_FOUND;
-    if (err == ESP_OK) {
-        nvs_flash_deinit_partition(PARTITION);
-        err = esp_partition_erase_range(p, 0, p->size);
-    }
-    if (err == ESP_OK) err = nvs_flash_init_partition(PARTITION);
-    Writer w;
+    bool ok = cJSON_IsArray(list) && cJSON_GetArraySize(list);
     cJSON *item;
+    if (ok && !app_caller()) {
+        cJSON_ArrayForEach(item, list)
+        {
+            cJSON *ns = cJSON_GetObjectItem(item, "ns"), *key = cJSON_GetObjectItem(item, "key");
+            if (!cJSON_IsString(ns) || !cJSON_IsString(key) || !editable(ns->valuestring, key->valuestring)) {
+                ok = false;
+                break;
+            }
+        }
+    }
+    if (!ok) {
+        cJSON_Delete(body);
+        return espm_send_error(req, 400, "values required (only editable ones)");
+    }
+    esp_err_t err = ESP_OK;
+    if (replace) {
+        const esp_partition_t *p = partition();
+        err = p ? ESP_OK : ESP_ERR_NOT_FOUND;
+        if (err == ESP_OK) {
+            nvs_flash_deinit_partition(PARTITION);
+            err = esp_partition_erase_range(p, 0, p->size);
+        }
+        if (err == ESP_OK) err = nvs_flash_init_partition(PARTITION);
+    }
+    Writer w;
     cJSON_ArrayForEach(item, list)
     {
         if (err != ESP_OK) break;
@@ -268,17 +300,28 @@ static esp_err_t put_config(httpd_req_t *req)
         ESP_LOGE(TAG, "Writing the configuration failed: %s", esp_err_to_name(err));
         return espm_send_error(req, 500, esp_err_to_name(err));
     }
-    ESP_LOGI(TAG, "New device configuration written – restarting");
+    ESP_LOGI(TAG, "Device configuration written – restarting");
     espm_send_ok(req);
     xTaskCreate(restart_task, "restart", 2048, nullptr, 5, nullptr);
     return ESP_OK;
 }
+
+/** Replace the whole configuration: the app only. */
+static esp_err_t put_config(httpd_req_t *req)
+{
+    if (!app_caller()) return espm_send_error(req, 403, "only the app replaces the configuration");
+    return write_config(req, true);
+}
+
+/** Change the given values. */
+static esp_err_t post_config(httpd_req_t *req) { return write_config(req, false); }
 
 struct CfgRoutes {
     CfgRoutes()
     {
         espm_route(HTTP_GET, "/api/v1/config", get_config);
         espm_route(HTTP_PUT, "/api/v1/config", put_config);
+        espm_route(HTTP_POST, "/api/v1/config", post_config);
     }
 };
 static CfgRoutes s_routes;

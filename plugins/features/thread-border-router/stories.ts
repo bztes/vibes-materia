@@ -18,19 +18,19 @@ const api = {
 };
 
 export default [
-	{ name: 'Network', page: 'settings', component: ThreadWidget, tab: 'Network', api },
+	{ name: 'Network', page: 'settings', component: ThreadWidget, tab: 'System', api },
 	{
 		name: 'Radio starting',
 		page: 'settings',
 		component: ThreadWidget,
-		tab: 'Network',
+		tab: 'System',
 		api: { '/api/v1/thread': { rcp: 'starting' } }
 	},
 	{
 		name: 'Radio offline',
 		page: 'settings',
 		component: ThreadWidget,
-		tab: 'Network',
+		tab: 'System',
 		api: { '/api/v1/thread': { rcp: 'no answer' } }
 	}
 ] satisfies Story[];

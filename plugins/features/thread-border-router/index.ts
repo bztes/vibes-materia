@@ -257,7 +257,7 @@ export default defineFeature({
 			page: 'settings',
 			file: 'ThreadWidget.svelte',
 			title: 'Thread network',
-			tab: 'Network',
+			tab: 'System',
 			order: 25
 		});
 	}

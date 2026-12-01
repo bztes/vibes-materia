@@ -83,48 +83,25 @@ export default defineFeature({
 				CONFIG_ENABLE_MATTER_OVER_THREAD: false
 			})
 			.init('started', 'espm_wifi_start();');
-		out.api(
-			{
-				method: 'GET',
-				path: '/api/v1/wifi',
-				summary: 'Connection and signal',
-				auth: 'token',
-				response: {
-					connected: true,
-					ssid: 'Home',
-					rssi: -58,
-					channel: 6,
-					ip: '192.168.1.42',
-					mac: '34:85:18:00:11:22'
-				}
-			},
-			{
-				method: 'GET',
-				path: '/api/v1/wifi/scan',
-				summary: 'Networks in range',
-				description: 'Takes about 3 seconds.',
-				auth: 'token',
-				response: { networks: [{ ssid: 'Home', rssi: -54, channel: 6, secure: true }] }
-			},
-			{
-				method: 'POST',
-				path: '/api/v1/wifi',
-				summary: 'Switch to another network',
-				description:
-					'Saved and applied right away; the device is unreachable until it got an address in the new network.',
-				auth: 'token',
-				params: [
-					{ name: 'ssid', type: 'string', description: 'Network name', required: true, in: 'body' },
-					{ name: 'password', type: 'string', description: 'Empty for open networks', in: 'body' }
-				],
-				response: { ok: true }
+		out.api({
+			method: 'GET',
+			path: '/api/v1/wifi',
+			summary: 'Connection and signal',
+			auth: 'token',
+			response: {
+				connected: true,
+				ssid: 'Home',
+				rssi: -58,
+				channel: 6,
+				ip: '192.168.1.42',
+				mac: '34:85:18:00:11:22'
 			}
-		);
+		});
 		out.ui({
 			page: 'settings',
 			file: 'WifiWidget.svelte',
 			title: 'Wi-Fi',
-			tab: 'Network',
+			tab: 'System',
 			order: 20
 		});
 	}
