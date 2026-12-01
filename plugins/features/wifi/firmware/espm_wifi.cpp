@@ -24,6 +24,13 @@ void espm_wifi_start()
 {
     esp_netif_t *netif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
     if (netif) esp_netif_set_hostname(netif, espm_hostname());
+    // Station only: the Wi-Fi mode is kept in NVS, so a device once flashed with the Matter SDK's
+    // SoftAP enabled would otherwise keep its open "ESP_XXXXXX" network across updates.
+    wifi_mode_t mode;
+    if (esp_wifi_get_mode(&mode) == ESP_OK && mode != WIFI_MODE_STA) {
+        ESP_LOGI(TAG, "Disabling the access point");
+        esp_wifi_set_mode(WIFI_MODE_STA);
+    }
     esp_wifi_set_ps(ESPM_WIFI_PS_NONE ? WIFI_PS_NONE : WIFI_PS_MIN_MODEM);
 
     wifi_config_t current = {};
