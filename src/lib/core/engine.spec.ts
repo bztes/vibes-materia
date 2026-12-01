@@ -116,6 +116,7 @@ describe('hub', () => {
 		expect(main.files['sdkconfig.defaults']).toContain(
 			'# CONFIG_ESP_MATTER_ENABLE_MATTER_SERVER is not set'
 		);
+		expect(main.files['sdkconfig.defaults']).toContain('# CONFIG_ENABLE_WIFI_AP is not set');
 		expect(main.files['main/espm_config.h']).toContain('#define ESPM_MATTER_SERVER 0');
 		expect(a.widgets.map((w) => w.file)).not.toContain('MatterWidget.svelte');
 		expect(a.api.some((r) => r.path.startsWith('/api/v1/matter'))).toBe(false);

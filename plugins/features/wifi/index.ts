@@ -75,6 +75,9 @@ export default defineFeature({
 			})
 			.sdkconfig({
 				CONFIG_ENABLE_WIFI_STATION: true,
+				// The Matter SDK enables a SoftAP by default (AP+STA mode), which shows up as an
+				// open "ESP_XXXXXX" network. Commissioning runs over BLE, so it is never needed.
+				CONFIG_ENABLE_WIFI_AP: false,
 				// Matter runs over Wi-Fi. OpenThread itself stays untouched: a hub may run a
 				// Thread border router next to Wi-Fi (thread-border-router enables it).
 				CONFIG_ENABLE_MATTER_OVER_THREAD: false
