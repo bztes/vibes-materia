@@ -8,17 +8,15 @@ import {
 	blockedOta,
 	createDeployment,
 	deploymentsOf,
-	firmwareUpdates as updatesOf,
 	otaMethod,
 	OPEN_STATES,
 	release,
-	rollOut as rollOutBuild,
 	setDeploymentState
 } from '#lib/server/deploy.ts';
 import { getBuild } from '#lib/server/builds/queue.ts';
-import { ownedDevice, ownedFirmware } from '#lib/server/devices.ts';
+import { ownedDevice } from '#lib/server/devices.ts';
 import { normalize } from '#lib/core/engine.ts';
-import { getDevice, listDevices } from './devices.remote.ts';
+import { getDevice } from './devices.remote.ts';
 import { uuid } from './schemas.ts';
 
 /**
@@ -47,23 +45,7 @@ export const deploy = command(
 			row = await release(buildId, dev, slot, ota);
 		}
 		void deployments(deviceId).reconnect();
-		void firmwareUpdates(dev.firmwareId).reconnect();
 		return { id: row.id };
-	}
-);
-
-/** Install a build on all (or some) devices of its firmware, each the way it allows. */
-export const rollOut = command(
-	v.object({ buildId: uuid, deviceIds: v.optional(v.array(uuid)) }),
-	async ({ buildId, deviceIds }) => {
-		const b = await getBuild(buildId);
-		if (!b) error(404, 'Build not found');
-		await ownedFirmware(b.firmwareId);
-		const results = await rollOutBuild(buildId, deviceIds);
-		for (const r of results) if (r.method) void deployments(r.deviceId).reconnect();
-		void listDevices().refresh();
-		void firmwareUpdates(b.firmwareId).reconnect();
-		return results;
 	}
 );
 
@@ -109,23 +91,5 @@ export const deployments = query.live(uuid, async function* (deviceId) {
 		await new Promise((r) =>
 			setTimeout(r, rows.some((r) => OPEN_STATES.includes(r.state)) ? 2000 : 8000)
 		);
-	}
-});
-
-/** Update state of a firmware's devices, refreshed every few seconds while an update runs. */
-export const firmwareUpdates = query.live(uuid, async function* (firmwareId) {
-	await ownedFirmware(firmwareId);
-	let last = '';
-	while (true) {
-		const state = await updatesOf(firmwareId);
-		const key = JSON.stringify(state);
-		if (key !== last) {
-			last = key;
-			yield state;
-		}
-		const open = state.devices.some(
-			(d) => d.deployment && OPEN_STATES.includes(d.deployment.state)
-		);
-		await new Promise((r) => setTimeout(r, open ? 2000 : 8000));
 	}
 });

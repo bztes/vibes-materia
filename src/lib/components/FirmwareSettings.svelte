@@ -85,8 +85,8 @@
 				description="Removes it with all its builds."
 				label="Delete firmware…"
 				variant="danger"
-				blocked={firmware.devices.length
-					? `${firmware.devices.length} device${firmware.devices.length > 1 ? 's run' : ' runs'} it – delete them or switch them to another firmware first.`
+				blocked={firmware.devices
+					? `${firmware.devices} device${firmware.devices > 1 ? 's run' : ' runs'} it – delete them or switch them to another firmware first.`
 					: undefined}
 				confirm="Delete “{config.name}” with all its builds? This can’t be undone."
 				onaction={() =>

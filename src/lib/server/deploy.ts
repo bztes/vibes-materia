@@ -14,7 +14,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { error } from '@sveltejs/kit';
 import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
-import { normalize, resolve } from '#lib/core/engine.ts';
+import { resolve } from '#lib/core/engine.ts';
 import type { FirmwareConfig } from '#lib/core/model.ts';
 import { canPull, matterOta } from '#lib/core/platform.ts';
 import { db } from './db/index.ts';
@@ -26,7 +26,7 @@ import {
 	type DeployState,
 	type SlotReport
 } from './db/schema.ts';
-import { withContext, type DeviceContext, type DeviceRow } from './devices.ts';
+import type { DeviceContext, DeviceRow } from './devices.ts';
 import { deviceConnection, deviceFetch } from './tunnel/core.ts';
 
 export const OPEN_STATES: DeployState[] = ['pending', 'downloading', 'installing'];
@@ -162,51 +162,6 @@ export async function release(
 	return row;
 }
 
-/**
- * Roll a build out to devices of its firmware (all, or the given ones): released for them to pull
- * (directly or through their hub). Devices that can only be flashed over USB are skipped. Boards
- * the main board flashes over a wire come along.
- */
-export async function rollOut(buildId: string, deviceIds?: string[]) {
-	const [b] = await db.select().from(build).where(eq(build.id, buildId));
-	if (!b || b.status !== 'success' || !b.slots.main)
-		error(409, 'Only finished builds can be installed.');
-	const config = normalize(b.config);
-	const method = otaMethod(config, 'main');
-	const rows = await db
-		.select()
-		.from(device)
-		.where(
-			deviceIds
-				? and(eq(device.firmwareId, b.firmwareId), inArray(device.id, deviceIds))
-				: eq(device.firmwareId, b.firmwareId)
-		);
-	const results: {
-		deviceId: string;
-		name: string;
-		method?: DeployMethod;
-		slots?: string[];
-		skipped?: string;
-	}[] = [];
-	for (const row of rows) {
-		const dev = await withContext(row);
-		const blocked = method
-			? blockedOta(dev, method)
-			: 'This firmware can only be installed over USB.';
-		if (!method || blocked) {
-			results.push({ deviceId: dev.id, name: dev.name, skipped: blocked });
-			continue;
-		}
-		if (dev.reported.main?.running === b.version) {
-			results.push({ deviceId: dev.id, name: dev.name, skipped: `Runs version ${b.version}.` });
-			continue;
-		}
-		await release(buildId, dev, 'main', method);
-		results.push({ deviceId: dev.id, name: dev.name, method, slots: ['main'] });
-	}
-	return results;
-}
-
 export async function setDeploymentState(id: string, state: DeployState, message?: string | null) {
 	await db
 		.update(deployment)
@@ -333,43 +288,4 @@ export async function deploymentsOf(deviceId: string) {
 		.where(eq(deployment.deviceId, deviceId))
 		.orderBy(desc(deployment.createdAt))
 		.limit(20);
-}
-
-/**
- * Update state of every device of a firmware: what it runs, the newest finished build, its latest
- * deployment and – if it can't get builds over the air – why.
- */
-export async function firmwareUpdates(firmwareId: string) {
-	const [latest] = await db
-		.select({ id: build.id, version: build.version, config: build.config })
-		.from(build)
-		.where(and(eq(build.firmwareId, firmwareId), eq(build.status, 'success')))
-		.orderBy(desc(build.version))
-		.limit(1);
-	const method = latest ? otaMethod(normalize(latest.config), 'main') : undefined;
-	const rows = await db.select().from(device).where(eq(device.firmwareId, firmwareId));
-	const devices = [];
-	for (const row of rows) {
-		const [last] = await db
-			.select({
-				version: deployment.version,
-				state: deployment.state,
-				method: deployment.method,
-				message: deployment.message,
-				updatedAt: deployment.updatedAt
-			})
-			.from(deployment)
-			.where(and(eq(deployment.deviceId, row.id), eq(deployment.slot, 'main')))
-			.orderBy(desc(deployment.createdAt))
-			.limit(1);
-		devices.push({
-			id: row.id,
-			running: row.reported.main?.running,
-			deployment: last,
-			blocked: method
-				? blockedOta(await withContext(row), method)
-				: 'This firmware can only be installed over USB.'
-		});
-	}
-	return { latest: latest && { id: latest.id, version: latest.version }, devices };
 }

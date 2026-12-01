@@ -7,7 +7,6 @@
 	import Cpu from '@lucide/svelte/icons/cpu';
 	import Info from '@lucide/svelte/icons/info';
 	import Router from '@lucide/svelte/icons/router';
-	import Boxes from '@lucide/svelte/icons/boxes';
 	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
 	import Zap from '@lucide/svelte/icons/zap';
 	import { untrack } from 'svelte';
@@ -23,13 +22,12 @@
 	import ApiDocs from './ApiDocs.svelte';
 	import DeviceSetup from './DeviceSetup.svelte';
 	import BuildPanel from './firmware/BuildPanel.svelte';
-	import FirmwareDevices from './FirmwareDevices.svelte';
 	import FirmwareSettings from './FirmwareSettings.svelte';
 	import IssueList from './IssueList.svelte';
 	import WiringDiagram from './wiring/WiringDiagram.svelte';
 
 	type Firmware = Awaited<ReturnType<typeof getFirmware>>;
-	let { firmware, tab }: { firmware: Firmware; tab: string } = $props();
+	let { firmware, tab: requested }: { firmware: Firmware; tab: string } = $props();
 
 	let config = $state<FirmwareConfig>(untrack(() => structuredClone(firmware.config)));
 	let lastSaved = untrack(() => JSON.stringify(firmware.config));
@@ -87,15 +85,10 @@
 			badge: assembly.api.length || undefined
 		},
 		{ id: 'build', label: 'Build', href: href('build'), icon: Zap },
-		{
-			id: 'devices',
-			label: 'Devices',
-			href: href('devices'),
-			icon: Boxes,
-			badge: firmware.devices.length || undefined
-		},
 		{ id: 'general', label: 'General', href: href('general'), icon: Info }
 	]);
+	/** Unknown tabs (old links) show the settings. */
+	const tab = $derived(tabs.some((t) => t.id === requested) ? requested : 'settings');
 
 	const pinsBySlot = $derived(
 		resolved.slots.map((slot) => ({
@@ -129,7 +122,7 @@
 		<a
 			href={path('/(app)')}
 			class="mb-3 inline-flex items-center gap-1 text-xs text-muted no-underline hover:text-fg"
-			><ArrowLeft size={14} />Firmware</a
+			><ArrowLeft size={14} />Overview</a
 		>
 		<div class="flex flex-wrap items-center gap-4">
 			<div
@@ -144,7 +137,7 @@
 				<h1 class="m-0 truncate text-xl font-semibold tracking-tight">{config.name}</h1>
 				<div class="text-xs text-muted">
 					{KINDS[config.kind].name} firmware · {resolved.slots.map((s) => s.board.name).join(' + ')} ·
-					{firmware.devices.length} device{firmware.devices.length === 1 ? '' : 's'}
+					{firmware.devices} device{firmware.devices === 1 ? '' : 's'}
 				</div>
 			</div>
 			<div class="ml-auto flex items-center gap-3 text-xs">
@@ -236,8 +229,6 @@
 			dirty={saving !== 'saved'}
 			nextVersion={firmware.nextVersion}
 		/>
-	{:else if tab === 'devices'}
-		<FirmwareDevices {firmware} />
 	{:else if tab === 'general'}
 		<FirmwareSettings {config} {firmware} />
 	{/if}

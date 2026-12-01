@@ -49,7 +49,7 @@ export async function ownedFirmware(id: string) {
 export type DeviceRow = typeof device.$inferSelect;
 
 /** A device with its firmware (normalized) and location. */
-export async function withContext(row: DeviceRow) {
+async function withContext(row: DeviceRow) {
 	const [fw] = await db.select().from(firmware).where(eq(firmware.id, row.firmwareId));
 	const config = normalize(fw.config);
 	const loc = row.locationId

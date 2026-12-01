@@ -97,7 +97,7 @@
 	<div class="grid min-w-0 grid-cols-1 content-start gap-6">
 		<Card
 			title="Build"
-			description="Compiles the firmware of every board once, with ESP-IDF and esp-matter on a build runner. Devices get their own settings at install time; update them in the Devices tab."
+			description="Compiles the firmware of every board once, with ESP-IDF and esp-matter on a build runner. Devices get their own settings at install time; update each on its Firmware tab."
 		>
 			{#snippet actions()}
 				<div class="flex gap-2">

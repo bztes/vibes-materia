@@ -1,12 +1,5 @@
 import { sql } from 'drizzle-orm';
-import {
-	index,
-	integer,
-	sqliteTable,
-	text,
-	uniqueIndex,
-	type AnySQLiteColumn
-} from 'drizzle-orm/sqlite-core';
+import { index, integer, sqliteTable, text, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 import type { FirmwareConfig } from '#lib/core/model.ts';
 import type { BuildStatus, DeployMethod, DeployState, SlotArtifacts } from '#lib/types.ts';
 

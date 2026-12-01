@@ -105,12 +105,12 @@
 	}
 </script>
 
-<svelte:head><title>Firmware – Materia</title></svelte:head>
+<svelte:head><title>Overview – Materia</title></svelte:head>
 
 <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6">
 	<div class="mb-8 flex flex-wrap items-end justify-between gap-4">
 		<div>
-			<h1 class="m-0 text-2xl font-semibold tracking-tight">Firmware</h1>
+			<h1 class="m-0 text-2xl font-semibold tracking-tight">Overview</h1>
 			<p class="mt-1 mb-0 text-sm text-muted">
 				Build firmware once, install it on any number of devices – each with its own settings.
 			</p>

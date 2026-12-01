@@ -53,19 +53,14 @@ export const listFirmwares = query(async () => {
 	});
 });
 
+/** How many devices run firmware `id`. */
+async function deviceCount(id: string) {
+	const [{ n }] = await db.select({ n: count() }).from(device).where(eq(device.firmwareId, id));
+	return n;
+}
+
 export const getFirmware = query(uuid, async (id) => {
-	const row = await ownedFirmware(id);
-	const devices = await db
-		.select({
-			id: device.id,
-			name: device.name,
-			locationId: device.locationId,
-			lastSeenAt: device.lastSeenAt,
-			reported: device.reported
-		})
-		.from(device)
-		.where(eq(device.firmwareId, id))
-		.orderBy(device.name);
+	const [row, devices] = await Promise.all([ownedFirmware(id), deviceCount(id)]);
 	return {
 		id: row.id,
 		name: row.name,
@@ -73,7 +68,8 @@ export const getFirmware = query(uuid, async (id) => {
 		config: row.config,
 		nextVersion: row.nextVersion,
 		updatedAt: row.updatedAt,
-		devices: devices.map(({ reported, ...d }) => ({ ...d, running: reported.main?.running }))
+		/** How many devices run it. */
+		devices
 	};
 });
 
@@ -119,7 +115,7 @@ export const duplicateFirmware = command(uuid, async (id) => {
 /** Only without devices: move or delete them first. */
 export const deleteFirmware = command(uuid, async (id) => {
 	await ownedFirmware(id);
-	const [{ n }] = await db.select({ n: count() }).from(device).where(eq(device.firmwareId, id));
+	const n = await deviceCount(id);
 	if (n)
 		error(
 			409,
