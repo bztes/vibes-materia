@@ -1,5 +1,11 @@
 # vibes-espmatter
 
+## 0.9.0
+
+### Minor Changes
+
+- [`4a4c696`](https://github.com/bztes/vibes-materia/commit/4a4c696eb6dd02347578c69efdabf2c01e54d5bb) Thanks [@bztes](https://github.com/bztes)! - Rename to Materia
+
 ## 0.8.0
 
 ### Minor Changes
