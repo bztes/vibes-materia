@@ -1,5 +1,17 @@
 # vibes-espmatter
 
+## 0.11.0
+
+### Minor Changes
+
+- [`3238af8`](https://github.com/bztes/vibes-materia/commit/3238af8a96ff7ab5db10becab72431fe17986f30) Thanks [@bztes](https://github.com/bztes)! - Remove device subdomains
+
+- [`698ada9`](https://github.com/bztes/vibes-materia/commit/698ada9ca8611c669e1e7349aac3aced2589ec87) Thanks [@bztes](https://github.com/bztes)! - Remove the firmware's Devices tab
+
+### Patch Changes
+
+- [`325d9b5`](https://github.com/bztes/vibes-materia/commit/325d9b54c4d76b922a2edde87881067f9246d91a) Thanks [@bztes](https://github.com/bztes)! - Wi-Fi access point stays off on devices that had it enabled
+
 ## 0.10.0
 
 ### Minor Changes
