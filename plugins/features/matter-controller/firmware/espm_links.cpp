@@ -1,4 +1,4 @@
-// espmatter studio – Matter controller: links between devices. A device gets Bindings for one of its
+// Matter controller: links between devices. A device gets Bindings for one of its
 // client clusters, its targets grant it access in their ACL; then they talk without the hub.
 // One job at a time on the Matter task: read Bindings, grant new targets, write Bindings, revoke old ones.
 #include "espm.h"

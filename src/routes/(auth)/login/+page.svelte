@@ -9,7 +9,7 @@
 	const { email, _password } = signIn.fields;
 </script>
 
-<svelte:head><title>Sign in – espmatter studio</title></svelte:head>
+<svelte:head><title>Sign in – Materia</title></svelte:head>
 
 {#if signUp.first}
 	<h1 class="mt-0 mb-1 text-lg font-semibold">Welcome</h1>

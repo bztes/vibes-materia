@@ -1,4 +1,4 @@
-// espmatter studio – scenes: named states of several endpoints ("Movie night"), set at once from
+// Scenes: named states of several endpoints ("Movie night"), set at once from
 // the dashboard or by automations. Activate only, like Matter's RecallScene; a scene counts as
 // active while all its members are as it sets them.
 //

@@ -10,7 +10,7 @@
 	const tab = $derived(page.url.searchParams.get('tab') ?? 'settings');
 </script>
 
-<svelte:head><title>{firmware.name} – espmatter studio</title></svelte:head>
+<svelte:head><title>{firmware.name} – Materia</title></svelte:head>
 
 {#key firmware.id}
 	<FirmwareWorkspace {firmware} {tab} />

@@ -1,4 +1,4 @@
-// espmatter studio – Matter: network events for everyone; on a Matter device (not a hub, which is
+// Matter: network events for everyone; on a Matter device (not a hub, which is
 // only a controller) also the root node, onboarding data, attribute dispatch and /api/v1/matter.
 #include "espm.h"
 

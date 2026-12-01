@@ -1,4 +1,4 @@
-// espmatter studio – accounts of the web interface (hubs). Besides the built-in admin (password
+// Accounts of the web interface (hubs). Besides the built-in admin (password
 // from the app, in espm_cfg), admins create accounts on the device itself: admins, or users with
 // read/write grants on resources (`n<node>`, `n<node>.<endpoint>`). Stored as JSON in the default
 // NVS partition, so configuration updates from the app leave them alone. Passwords: PBKDF2-SHA256.

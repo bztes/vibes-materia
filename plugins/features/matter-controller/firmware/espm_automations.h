@@ -1,4 +1,4 @@
-// espmatter studio – shared by automations and scenes (espm_automations.cpp, espm_scenes.cpp).
+// Shared by automations and scenes (espm_automations.cpp, espm_scenes.cpp).
 #pragma once
 #include "espm.h"
 

@@ -1,4 +1,4 @@
-// espmatter studio – status LED: blue blink while not paired, short green flash when online,
+// Status LED: blue blink while not paired, short green flash when online,
 // white blink while a controller identifies the device.
 #include "espm.h"
 #include "espm_led.h"

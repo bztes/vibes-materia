@@ -1,4 +1,4 @@
-// espmatter studio – OpenThread border router on the main board, RCP over UART (Spinel).
+// OpenThread border router on the main board, RCP over UART (Spinel).
 // Based on esp-idf examples/openthread/ot_br.
 #include "espm.h"
 #include "espm_otbr.h"

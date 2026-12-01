@@ -1,4 +1,4 @@
-// espmatter studio – device configuration partition. See espm_cfg.h.
+// Device configuration partition. See espm_cfg.h.
 #include "espm_cfg.h"
 
 #include <ctype.h>

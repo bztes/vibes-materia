@@ -15,12 +15,12 @@ function deviceTunnels(): Plugin {
 			if (!TUNNEL.test(req.url ?? '')) return; // e.g. Vite's HMR
 			const tunnels = (
 				globalThis as Record<symbol, { upgrade?: (...args: unknown[]) => boolean } | undefined>
-			)[Symbol.for('espmatter.tunnels')];
+			)[Symbol.for('app.tunnels')];
 			if (!tunnels?.upgrade?.(req, socket, head))
 				socket.end('HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n');
 		});
 	return {
-		name: 'espmatter-device-tunnels',
+		name: 'device-tunnels',
 		configureServer: (server) => void listen(server.httpServer as import('node:http').Server),
 		configurePreviewServer: (server) => void listen(server.httpServer as import('node:http').Server)
 	};

@@ -8,7 +8,7 @@
 
 <svelte:head>
 	<link rel="icon" href={favicon} />
-	<title>espmatter studio</title>
+	<title>Materia</title>
 </svelte:head>
 
 {@render children()}

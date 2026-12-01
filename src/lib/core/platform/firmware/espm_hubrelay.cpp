@@ -1,4 +1,4 @@
-// espmatter studio – hub relay: devices that can't (or shouldn't) talk to the app themselves report
+// Hub relay: devices that can't (or shouldn't) talk to the app themselves report
 // through the hub, and the app reaches them through the hub's tunnel. (Their updates come from the
 // hub's Matter OTA provider.)
 //   POST /api/v1/relay/devices/<id>/report  → app /api/v1/devices/<id>/report

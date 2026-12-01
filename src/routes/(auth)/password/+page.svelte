@@ -9,7 +9,7 @@
 	const redirectTo = $derived(page.url.searchParams.get('redirectTo') ?? '/');
 </script>
 
-<svelte:head><title>Choose your password – espmatter studio</title></svelte:head>
+<svelte:head><title>Choose your password – Materia</title></svelte:head>
 
 {#if who}
 	<h1 class="mt-0 mb-1 text-lg font-semibold">Choose your password</h1>

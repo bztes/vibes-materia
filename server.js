@@ -4,7 +4,7 @@
 import { createServer } from 'node:http';
 import { handler } from './build/handler.js';
 
-const TUNNELS = Symbol.for('espmatter.tunnels');
+const TUNNELS = Symbol.for('app.tunnels');
 const host = process.env.HOST ?? '0.0.0.0';
 const port = Number(process.env.PORT ?? 3000);
 

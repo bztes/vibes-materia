@@ -1,4 +1,4 @@
-// espmatter studio – HTTP server, REST router, token auth. See espm.h.
+// HTTP server, REST router, token auth. See espm.h.
 #include "espm.h"
 
 #if ESPM_HTTP

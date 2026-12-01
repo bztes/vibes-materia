@@ -35,7 +35,7 @@
 		});
 </script>
 
-<svelte:head><title>Settings – espmatter studio</title></svelte:head>
+<svelte:head><title>Settings – Materia</title></svelte:head>
 
 <div class="border-b border-border bg-surface">
 	<div class="mx-auto max-w-7xl px-4 py-6 sm:px-6">

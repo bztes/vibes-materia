@@ -1,4 +1,4 @@
-// espmatter studio – peripheral "contact-sensor": a contact on a GPIO as Matter Contact Sensor (BooleanState).
+// Peripheral "contact-sensor": a contact on a GPIO as Matter Contact Sensor (BooleanState).
 #include "espm.h"
 #include "espm_contact.h"
 

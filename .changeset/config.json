@@ -1,6 +1,6 @@
 {
 	"$schema": "https://unpkg.com/@changesets/config@4.0.1/schema.json",
-	"changelog": ["@changesets/changelog-github", { "repo": "bztes/vibes-espmatter" }],
+	"changelog": ["@changesets/changelog-github", { "repo": "bztes/vibes-materia" }],
 	"commit": false,
 	"fixed": [],
 	"linked": [],

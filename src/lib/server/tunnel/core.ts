@@ -44,7 +44,7 @@ interface Pending {
 interface Conn {
 	ws: WebSocket;
 	since: Date;
-	/** Where the device reached the app (`https://espmatter.app`): its app URL. */
+	/** Where the device reached the app (`https://example.com`): its app URL. */
 	origin: string;
 	nextId: number;
 	pending: Map<number, Pending>;
@@ -61,7 +61,7 @@ interface State {
 	upgrade?: (req: IncomingMessage, socket: Duplex, head: Buffer) => boolean;
 }
 
-const KEY = Symbol.for('espmatter.tunnels');
+const KEY = Symbol.for('app.tunnels');
 const g = globalThis as unknown as { [KEY]?: State };
 const state: State = (g[KEY] ??= {
 	wss: new WebSocketServer({ noServer: true, maxPayload: 1024 * 1024 }),

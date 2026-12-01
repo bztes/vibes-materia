@@ -63,7 +63,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/${{ github.repository_owner }}/vibes-espmatter
+          images: ghcr.io/${{ github.repository_owner }}/vibes-materia
           tags: |
             type=raw,value=latest
             type=semver,pattern={{version}},value=${{ needs.changesets.outputs.version }}

@@ -1,5 +1,5 @@
 """
-espmatter studio build runner. Runs in the espressif/idf image (its entrypoint sets up ESP-IDF).
+Build runner. Runs in the espressif/idf image (its entrypoint sets up ESP-IDF).
 
 Only calls the app, so it may sit behind NAT. It long-polls `POST /api/v1/runners` with its
 ESP-IDF version, concurrency and running jobs; the answer holds its next commands. A build command brings

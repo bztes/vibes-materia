@@ -1,8 +1,8 @@
 # Settings go into a .env file next to this file, see .env.example.
 
 services:
-  espmatter:
-    image: ghcr.io/bztes/vibes-espmatter:latest
+  materia:
+    image: ghcr.io/bztes/vibes-materia:latest
     restart: unless-stopped
     environment:
       - ORIGIN
@@ -11,5 +11,5 @@ services:
     ports:
       - '3000:3000'
     volumes:
-      # Persistent Espmatter state: the SQLite database (app.db) and firmware artifacts
+      # Persistent Materia state: the SQLite database (app.db) and firmware artifacts
       - ${DATA_DIR:-./data}:/data

@@ -1,4 +1,4 @@
-// espmatter studio – workarounds for BLE commissioning with CHIP's NimBLE manager (central side).
+// Workarounds for BLE commissioning with CHIP's NimBLE manager (central side).
 //
 // On every BLE connect, CHIP's BLEManagerImpl::HandleGAPConnect starts an MTU exchange and treats
 // any error as fatal: it logs "Disabling CHIPoBLE service due to error: ac", drops the link and

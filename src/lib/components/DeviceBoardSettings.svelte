@@ -98,7 +98,7 @@
 							id="hostname"
 							mono
 							maxlength={32}
-							placeholder={slug(name, 'espmatter')}
+							placeholder={slug(name, 'materia')}
 							bind:value={settings.hostname}
 						/>
 					</Field>

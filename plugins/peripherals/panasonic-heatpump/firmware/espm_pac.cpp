@@ -1,4 +1,4 @@
-// espmatter studio – peripheral "panasonic-heatpump": Panasonic indoor unit on CN-CNT (9600 8E1) as a
+// Peripheral "panasonic-heatpump": Panasonic indoor unit on CN-CNT (9600 8E1) as a
 // Matter Room Air Conditioner. The unit is polled; a command is the last polled state with the
 // changed bytes. Protocol details from esphome-panasonic-ac (DomiStyle, MIT).
 #include "espm.h"

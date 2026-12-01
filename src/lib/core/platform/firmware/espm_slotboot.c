@@ -1,4 +1,4 @@
-// espmatter studio – on a board the main board flashes over a wire: switch to download mode on request.
+// On a board the main board flashes over a wire: switch to download mode on request.
 //
 // No reset or boot pin needed: the firmware itself sets the chip's "force download boot" flag and
 // restarts, the ROM then waits on UART0 for the main board (espm_slotflash.cpp), which clears the

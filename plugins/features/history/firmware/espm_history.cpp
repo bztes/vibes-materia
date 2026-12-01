@@ -1,4 +1,4 @@
-// espmatter studio – history: past values of this device and its paired devices, read from the
+// History: past values of this device and its paired devices, read from the
 // database behind the OpenTelemetry collector. The firmware runs a fixed query per source and
 // passes the answer through unchanged; the web interface reads it.
 //   GET /api/v1/history/series  what can be asked for (and the source)

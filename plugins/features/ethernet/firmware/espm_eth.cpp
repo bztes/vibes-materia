@@ -1,4 +1,4 @@
-// espmatter studio – Ethernet with the ESP32's EMAC and an RMII PHY.
+// Ethernet with the ESP32's EMAC and an RMII PHY.
 #include "espm.h"
 #include "espm_eth.h"
 

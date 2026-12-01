@@ -1,4 +1,4 @@
-// espmatter studio – on a board the main board flashes over a wire (SlotDef.flashOverWire).
+// On a board the main board flashes over a wire (SlotDef.flashOverWire).
 #pragma once
 
 #ifdef __cplusplus

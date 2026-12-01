@@ -1,4 +1,4 @@
-// espmatter studio – the main board flashes boards wired to it (SlotDef.flashOverWire).
+// The main board flashes boards wired to it (SlotDef.flashOverWire).
 //
 // The main board's firmware carries each board's app (embedded at build time, espm_slots.c). At
 // boot, before any plugin uses the wires (espm_slot_wait), it compares the embedded app with what it

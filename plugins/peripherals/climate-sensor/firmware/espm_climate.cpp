@@ -1,4 +1,4 @@
-// espmatter studio – peripheral "climate-sensor": SHT4x/SHT3x on I²C as Matter temperature + humidity sensor.
+// Peripheral "climate-sensor": SHT4x/SHT3x on I²C as Matter temperature + humidity sensor.
 #include "espm.h"
 #include "espm_climate.h"
 

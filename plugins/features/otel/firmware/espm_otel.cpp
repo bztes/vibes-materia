@@ -1,4 +1,4 @@
-// espmatter studio – OpenTelemetry exporter (OTLP/HTTP, JSON encoding).
+// OpenTelemetry exporter (OTLP/HTTP, JSON encoding).
 // Metrics: this device and every device a metric source reports (on a hub: the paired Matter
 // nodes), each as a resource of its own, in batches over one keep-alive connection.
 // Logs: this device's own log output (ESP_LOGx), captured by a vprintf hook into a ring buffer
@@ -93,7 +93,7 @@ static void batch_device(Batch &b, const char *id, const char *name, const char 
     resource_attrs(rm, id, name, matter_node_id);
     cJSON *sm = cJSON_CreateObject();
     cJSON_AddItemToArray(cJSON_AddArrayToObject(rm, "scopeMetrics"), sm);
-    cJSON_AddStringToObject(cJSON_AddObjectToObject(sm, "scope"), "name", "espmatter");
+    cJSON_AddStringToObject(cJSON_AddObjectToObject(sm, "scope"), "name", "materia");
     b.metrics = cJSON_AddArrayToObject(sm, "metrics");
     b.count++;
 }
@@ -316,7 +316,7 @@ static bool export_logs_once()
     resource_attrs(rl, ESPM_DEVICE_ID, ESPM_DEVICE_NAME, nullptr);
     cJSON *sl = cJSON_CreateObject();
     cJSON_AddItemToArray(cJSON_AddArrayToObject(rl, "scopeLogs"), sl);
-    cJSON_AddStringToObject(cJSON_AddObjectToObject(sl, "scope"), "name", "espmatter");
+    cJSON_AddStringToObject(cJSON_AddObjectToObject(sl, "scope"), "name", "materia");
     cJSON *records = cJSON_AddArrayToObject(sl, "logRecords");
     int n = 0;
     while (item) {

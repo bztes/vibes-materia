@@ -1,4 +1,4 @@
-// espmatter studio – the wall clock: SNTP, shared by every plugin that needs the real time.
+// The wall clock: SNTP, shared by every plugin that needs the real time.
 #include "espm.h"
 
 #include <stdlib.h>

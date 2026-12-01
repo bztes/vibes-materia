@@ -1,4 +1,4 @@
-// espmatter studio – Matter controller automations: a trigger (a button of a Matter switch, a time
+// Matter controller automations: a trigger (a button of a Matter switch, a time
 // of day, once at a set time, a value crossing a threshold) runs actions (commands and attribute writes to endpoints, scenes).
 //
 // Every account makes its own; they run with the owner's current access, so a lost grant stops

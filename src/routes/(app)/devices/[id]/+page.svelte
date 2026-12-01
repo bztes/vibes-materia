@@ -10,7 +10,7 @@
 	const tab = $derived(page.url.searchParams.get('tab') ?? 'general');
 </script>
 
-<svelte:head><title>{device.name} – espmatter studio</title></svelte:head>
+<svelte:head><title>{device.name} – Materia</title></svelte:head>
 
 {#key device.id}
 	<DeviceWorkspace {device} {tab} />

@@ -1,4 +1,4 @@
-// espmatter studio – firmware updates and the rollback guard.
+// Firmware updates and the rollback guard.
 // A Matter device gets its updates over Matter (OTA Requestor): from its hub, the OTA provider of
 // the hub's fabric. A hub pulls its own from the app every ESPM_UPDATE_INTERVAL_MIN minutes, or at
 // once when the app calls POST /api/v1/ota/check (its own switch: ESPM_UPDATE_PULL_ON). Both tell

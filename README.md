@@ -1,4 +1,4 @@
-# espmatter studio
+# Materia
 
 Configure, build and flash ESP32 firmware for Matter hubs and devices from the browser.
 

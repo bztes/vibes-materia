@@ -14,7 +14,7 @@ export default definePeripheral({
 	icon: 'heater',
 	category: 'climate',
 	version: '1.0.0',
-	author: 'espmatter',
+	author: 'Materia',
 	matter: {
 		endpoints: [
 			{

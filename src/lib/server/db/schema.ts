@@ -126,7 +126,7 @@ export const device = sqliteTable(
 		/** Hub the device reaches the app through (updates, access). */
 		hubId: text('hub_id').references((): AnySQLiteColumn => device.id, { onDelete: 'set null' }),
 		/**
-		 * Its own hostname below the device domain (`matterhub` → matterhub.espmatter.app), where the
+		 * Its own hostname below the device domain (`matterhub` → matterhub.example.com), where the
 		 * app passes requests on to it through its tunnel or its hub's. Unique across all users.
 		 */
 		subdomain: text('subdomain'),

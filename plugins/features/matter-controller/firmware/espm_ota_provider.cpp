@@ -1,4 +1,4 @@
-// espmatter studio – Matter controller: firmware updates of paired devices (Matter OTA). The hub is
+// Matter controller: firmware updates of paired devices (Matter OTA). The hub is
 // the OTA provider of its fabric (root endpoint, served by esp-matter's controller):
 //   - a device of the app (BasicInformation UniqueID = its id in the app) gets the build released
 //     for it, asked for at the app with the hub's token,

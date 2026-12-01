@@ -7,7 +7,7 @@
 	const { name, email, _password } = signUp.fields;
 </script>
 
-<svelte:head><title>Create account – espmatter studio</title></svelte:head>
+<svelte:head><title>Create account – Materia</title></svelte:head>
 
 <h1 class="mt-0 mb-1 text-lg font-semibold">
 	{status.first ? 'Create the admin account' : 'Create an account'}

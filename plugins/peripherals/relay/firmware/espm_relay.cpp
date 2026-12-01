@@ -1,4 +1,4 @@
-// espmatter studio – peripheral "relay": Matter On/Off Plug-in Unit on a GPIO, optional button.
+// Peripheral "relay": Matter On/Off Plug-in Unit on a GPIO, optional button.
 #include "espm.h"
 #include "espm_relay.h"
 

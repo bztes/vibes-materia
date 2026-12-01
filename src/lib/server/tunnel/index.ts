@@ -108,7 +108,7 @@ type DeviceDomain = { domain: string; protocol: string; port: string };
 
 /**
  * The host a subdomain goes below, with its scheme and
- * port (`https://espmatter.app` → `matterhub.espmatter.app`). Without an app URL, or with an IP
+ * port (`https://example.com` → `matterhub.example.com`). Without an app URL, or with an IP
  * address, `localhost` with the port of the URL – in development `matterhub.localhost:5173`.
  */
 function domainOf(appUrl: string): DeviceDomain {
@@ -130,7 +130,7 @@ export async function deviceDomain(appUrl?: string | null): Promise<DeviceDomain
 	return pub.domain !== 'localhost' || !appUrl ? pub : domainOf(appUrl);
 }
 
-/** `https://matterhub.espmatter.app` – in development `http://matterhub.localhost:5173`. */
+/** `https://matterhub.example.com` – in development `http://matterhub.localhost:5173`. */
 export async function deviceUrl(subdomain: string | null, appUrl?: string | null) {
 	if (!subdomain) return null;
 	const d = await deviceDomain(appUrl);
@@ -184,7 +184,7 @@ function hostOf(event: RequestEvent) {
 }
 
 /**
- * A request for a device's hostname (`matterhub.espmatter.app`): passed on to the device, as it
+ * A request for a device's hostname (`matterhub.example.com`): passed on to the device, as it
  * is. Undefined: the request is for the app.
  */
 export async function routeDeviceHost(event: RequestEvent): Promise<Response | undefined> {

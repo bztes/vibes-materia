@@ -1,4 +1,4 @@
-// espmatter studio – the device configuration: identity, network and per-device settings, read
+// The device configuration: identity, network and per-device settings, read
 // from the `espm_cfg` NVS partition the app writes (USB flashing, or PUT /api/v1/config). One firmware
 // serves many devices; everything that differs between them is in here.
 #pragma once

@@ -33,7 +33,7 @@ export const KINDS: Record<DeviceKind, KindDef> = {
 	hub: {
 		id: 'hub',
 		name: 'Matter hub',
-		defaultName: 'ESPMatter Hub',
+		defaultName: 'Matter Hub',
 		description:
 			'Controls your Matter devices, runs the Thread network and links other devices to the app.',
 		// The Matter controller alone needs ~130 KB of RAM (put in PSRAM, see espm_psram.lf in generate.ts).

@@ -1,4 +1,4 @@
-// espmatter studio – platform API for plugin firmware. Part of every Matter firmware.
+// Platform API for plugin firmware. Part of every Matter firmware.
 #pragma once
 
 #include <stdint.h>

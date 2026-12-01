@@ -105,7 +105,7 @@
 	}
 </script>
 
-<svelte:head><title>Firmware – espmatter studio</title></svelte:head>
+<svelte:head><title>Firmware – Materia</title></svelte:head>
 
 <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6">
 	<div class="mb-8 flex flex-wrap items-end justify-between gap-4">

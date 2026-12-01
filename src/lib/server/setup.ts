@@ -7,13 +7,15 @@ import { device, firmware, location } from '#lib/server/db/schema.ts';
 import { deviceName, firmwareConfig, name, uuid } from '#lib/remote/schemas.ts';
 import { validSubdomain } from '#lib/server/tunnel/index.ts';
 
-const FORMAT = 'espmatter-setup';
+const FORMAT = 'materia-setup';
+/** exports from before the rename */
+const LEGACY_FORMAT = 'espmatter-setup';
 
 const kind = v.picklist(['hub', 'device']);
 const token = v.pipe(v.string(), v.maxLength(200));
 
 const setupSchema = v.object({
-	format: v.literal(FORMAT),
+	format: v.picklist([FORMAT, LEGACY_FORMAT]),
 	version: v.literal(1),
 	locations: v.array(v.object({ id: uuid, name })),
 	firmwares: v.array(

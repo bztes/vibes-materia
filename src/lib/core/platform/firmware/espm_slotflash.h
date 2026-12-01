@@ -1,4 +1,4 @@
-// espmatter studio – the main board flashes boards wired to it (SlotDef.flashOverWire).
+// The main board flashes boards wired to it (SlotDef.flashOverWire).
 #pragma once
 
 #include <stdint.h>

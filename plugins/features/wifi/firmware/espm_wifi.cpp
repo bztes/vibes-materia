@@ -1,4 +1,4 @@
-// espmatter studio – Wi-Fi station: credentials from the device configuration, REST status/scan/switch.
+// Wi-Fi station: credentials from the device configuration, REST status/scan/switch.
 #include "espm.h"
 
 #include <string.h>

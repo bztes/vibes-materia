@@ -1,4 +1,4 @@
-// espmatter studio – /api/v1/info, /api/v1/system routes.
+// /api/v1/info, /api/v1/system routes.
 #include "espm.h"
 
 #if ESPM_HTTP

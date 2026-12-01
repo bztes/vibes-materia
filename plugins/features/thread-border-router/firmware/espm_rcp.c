@@ -1,4 +1,4 @@
-// espmatter studio – OpenThread radio co-processor (Spinel over UART) for the hub's border router.
+// OpenThread radio co-processor (Spinel over UART) for the hub's border router.
 // Based on esp-idf examples/openthread/ot_rcp.
 #include "espm_config.h"
 #include "espm_rcp.h"

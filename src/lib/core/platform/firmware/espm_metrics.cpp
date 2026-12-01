@@ -1,4 +1,4 @@
-// espmatter studio – metric registry (GET /api/v1/metrics). Peripherals set values, exporters read them.
+// Metric registry (GET /api/v1/metrics). Peripherals set values, exporters read them.
 #include "espm.h"
 
 #include <stdlib.h>

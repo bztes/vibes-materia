@@ -1,4 +1,4 @@
-// espmatter studio – tunnel: a WebSocket from the device to the app
+// Tunnel: a WebSocket from the device to the app
 // (`<app>/api/v1/devices/<id>/tunnel`, the device's API token as Bearer). The app sends HTTP
 // requests for `<subdomain>.<device domain>` down it; they are answered by the device's own HTTP
 // server over loopback, so routes, login and web interface work exactly as on the LAN.

@@ -1,4 +1,4 @@
-// espmatter studio – Matter controller: commissioning, a small node registry (NVS), discovery of
+// Matter controller: commissioning, a small node registry (NVS), discovery of
 // what every node is (Descriptor), a live subscription to the attributes the dashboard shows,
 // commands and attribute writes. Also the metric source for exporters (OpenTelemetry): every
 // followed value plus each node's diagnostics, so devices need no exporter of their own.
