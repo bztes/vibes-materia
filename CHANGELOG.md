@@ -1,5 +1,17 @@
 # vibes-espmatter
 
+## 0.10.0
+
+### Minor Changes
+
+- [`4a78043`](https://github.com/bztes/vibes-materia/commit/4a7804339d48633ba3b5ae918380cf9c0581f7e4) Thanks [@bztes](https://github.com/bztes)! - Device settings in the web interface
+
+- [`4a78043`](https://github.com/bztes/vibes-materia/commit/4a7804339d48633ba3b5ae918380cf9c0581f7e4) Thanks [@bztes](https://github.com/bztes)! - Wi-Fi network set in device settings
+
+### Patch Changes
+
+- [`c19e236`](https://github.com/bztes/vibes-materia/commit/c19e236f9f4fd1f565fd4ed0c5b6159b1adca6a6) Thanks [@bztes](https://github.com/bztes)! - No open Wi-Fi access point
+
 ## 0.9.0
 
 ### Minor Changes
