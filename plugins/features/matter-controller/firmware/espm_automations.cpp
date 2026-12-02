@@ -32,6 +32,8 @@ static constexpr size_t MAX_RULES = 32;
 static constexpr size_t MAX_ACTIONS = 12;
 static constexpr size_t MAX_STORED = 4000; // NVS string limit, with the terminator
 static constexpr int NAME_LEN = 32;
+static constexpr size_t MAX_TAGS = 4;
+static_assert(MAX_TAGS == 4 && ESPM_MAX_TAG_LEN == 24, "update parse_tags' error texts");
 
 enum TriggerType : uint8_t { T_UNKNOWN, T_BUTTON, T_TIME, T_ONCE, T_VALUE };
 enum : uint8_t { CMP_BELOW = 1, CMP_ABOVE };
@@ -92,6 +94,8 @@ struct Rule {
     int owner;
     bool enabled;
     char name[NAME_LEN];
+    char tags[MAX_TAGS][ESPM_MAX_TAG_LEN + 1]; // for grouping in the app
+    uint8_t ntags;
     Trigger trigger;
     std::vector<Action> actions; // only what's used
     uint8_t vstate;
@@ -175,6 +179,33 @@ static bool owner_exists(int owner)
     return owner == 0;
 #endif
 }
+
+#if ESPM_HTTP
+void espm_auto_owner_json(cJSON *o, int owner, int me)
+{
+    cJSON_DeleteItemFromObject(o, "owner");
+#if ESPM_USERS
+    cJSON_AddStringToObject(o, "owner", owner ? espm_users_name(owner) : "admin");
+#else
+    cJSON_AddStringToObject(o, "owner", "admin");
+#endif
+    cJSON_AddNumberToObject(o, "ownerId", owner);
+    cJSON_AddBoolToObject(o, "mine", owner == me);
+}
+
+const char *espm_auto_set_owner(cJSON *body, int &owner, int &status)
+{
+    cJSON *o = cJSON_GetObjectItem(body, "owner");
+    if (!o) return nullptr;
+    if (!espm_caller_admin()) {
+        status = 403;
+        return "only admins can change the owner";
+    }
+    if (!cJSON_IsNumber(o) || !owner_exists(o->valueint)) return "owner: no such account";
+    owner = o->valueint;
+    return nullptr;
+}
+#endif
 
 /** Why the action can't run (its owner's access), or null. */
 static const char *action_problem(int owner, const Action &a)
@@ -286,6 +317,10 @@ static cJSON *rule_json(const Rule &r)
     cJSON *o = cJSON_CreateObject();
     cJSON_AddNumberToObject(o, "id", r.id);
     cJSON_AddStringToObject(o, "name", r.name);
+    if (r.ntags) {
+        cJSON *tags = cJSON_AddArrayToObject(o, "tags");
+        for (int i = 0; i < r.ntags; i++) cJSON_AddItemToArray(tags, cJSON_CreateString(r.tags[i]));
+    }
     cJSON_AddBoolToObject(o, "enabled", r.enabled);
     cJSON_AddNumberToObject(o, "owner", r.owner);
     cJSON_AddItemToObject(o, "trigger", trigger_json(r.trigger));
@@ -457,24 +492,45 @@ static const char *parse_actions(cJSON *list, Rule &r, bool strict)
 /** `r`: the rule, `l`: its last run (apart: a run doesn't rewrite the JSON). */
 static void key_of(uint16_t id, char *key, char kind = 'r') { snprintf(key, 8, "%c%u", kind, id); }
 
-static bool save(const Rule &r)
+/** All of them in one commit, or none if one is too large. Null, or why not (`status`: 400 too large, 500 failed). */
+static const char *save(const std::vector<const Rule *> &rules, int *status = nullptr)
 {
-    cJSON *json = rule_json(r);
-    char *text = cJSON_PrintUnformatted(json), key[8];
-    cJSON_Delete(json);
-    if (!text) return false;
-    key_of(r.id, key);
-    nvs_handle_t h;
-    esp_err_t err = nvs_open(NS, NVS_READWRITE, &h);
-    if (err == ESP_OK) {
-        err = nvs_set_str(h, key, text);
-        if (err == ESP_OK) err = nvs_set_u16(h, "next", s_next_id);
-        if (err == ESP_OK) err = nvs_commit(h);
-        nvs_close(h);
+    std::vector<char *> texts;
+    const char *problem = nullptr;
+    int code = 500;
+    for (const Rule *r : rules) {
+        cJSON *json = rule_json(*r);
+        char *text = cJSON_PrintUnformatted(json);
+        cJSON_Delete(json);
+        texts.push_back(text);
+        if (!text) problem = "saving failed";
+        else if (strlen(text) >= MAX_STORED) {
+            code = 400;
+            problem = "too much to store: use fewer actions or a scene";
+        }
+        if (problem) break;
     }
-    cJSON_free(text);
-    if (err != ESP_OK) ESP_LOGE(TAG, "Saving rule %u failed: %s", r.id, esp_err_to_name(err));
-    return err == ESP_OK;
+    nvs_handle_t h;
+    if (!problem) {
+        esp_err_t err = nvs_open(NS, NVS_READWRITE, &h);
+        if (err == ESP_OK) {
+            for (size_t i = 0; err == ESP_OK && i < texts.size(); i++) {
+                char key[8];
+                key_of(rules[i]->id, key);
+                err = nvs_set_str(h, key, texts[i]);
+            }
+            if (err == ESP_OK) err = nvs_set_u16(h, "next", s_next_id);
+            if (err == ESP_OK) err = nvs_commit(h);
+            nvs_close(h);
+        }
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "Saving rules failed: %s", esp_err_to_name(err));
+            problem = "saving failed";
+        }
+    }
+    for (char *t : texts) cJSON_free(t);
+    if (problem && status) *status = code;
+    return problem;
 }
 
 static void erase(uint16_t id)
@@ -490,6 +546,27 @@ static void erase(uint16_t id)
     nvs_close(h);
 }
 
+/** 1–`MAX_TAGS` distinct tags of 1–`ESPM_MAX_TAG_LEN` characters (`strict`: else an error, for requests). */
+static const char *parse_tags(cJSON *list, Rule &r, bool strict)
+{
+    r.ntags = 0;
+    if (!list) return nullptr;
+    if (!cJSON_IsArray(list)) return strict ? "tags must be a list" : nullptr;
+    cJSON *t;
+    cJSON_ArrayForEach(t, list)
+    {
+        const char *s = cJSON_GetStringValue(t);
+        if (!s || !*s || strlen(s) > ESPM_MAX_TAG_LEN) {
+            if (strict) return "tags need 1–24 characters";
+            continue;
+        }
+        if (std::any_of(r.tags, r.tags + r.ntags, [s](const char *t) { return !strcmp(t, s); })) continue;
+        if (r.ntags >= MAX_TAGS) return strict ? "up to 4 tags" : nullptr;
+        strlcpy(r.tags[r.ntags++], s, sizeof(r.tags[0]));
+    }
+    return nullptr;
+}
+
 static bool parse_rule(const char *text, Rule &r)
 {
     cJSON *o = cJSON_Parse(text);
@@ -502,6 +579,7 @@ static bool parse_rule(const char *text, Rule &r)
     r.owner = cJSON_IsNumber(owner) ? owner->valueint : 0;
     r.enabled = !cJSON_IsFalse(cJSON_GetObjectItem(o, "enabled"));
     strlcpy(r.name, cJSON_GetStringValue(cJSON_GetObjectItem(o, "name")) ?: "", sizeof(r.name));
+    parse_tags(cJSON_GetObjectItem(o, "tags"), r, false);
     ok = ok && !parse_trigger(cJSON_GetObjectItem(o, "trigger"), r.trigger, false) &&
          !parse_actions(cJSON_GetObjectItem(o, "actions"), r, false);
     cJSON_Delete(o);
@@ -757,7 +835,7 @@ static void run_minute(int64_t minute)
             run(r);
             // Done: kept, switched off – it can be set to a new time.
             r.enabled = false;
-            save(r);
+            save({&r});
             continue;
         }
         if (t.type != T_TIME || t.minute != of_day || !(t.days & (1 << local.tm_wday))) continue;
@@ -795,7 +873,7 @@ void espm_automations_node_removed(uint64_t node)
             erase(r.id);
             s_rules.erase(s_rules.begin() + i);
         } else {
-            save(r);
+            save({&r});
         }
     }
     espm_scenes_node_removed(node);
@@ -848,13 +926,7 @@ static esp_err_t list(httpd_req_t *req)
         for (const Rule &r : s_rules) {
             if (!admin && r.owner != me) continue;
             cJSON *o = rule_json(r);
-            cJSON_DeleteItemFromObject(o, "owner");
-#if ESPM_USERS
-            cJSON_AddStringToObject(o, "owner", r.owner ? espm_users_name(r.owner) : "admin");
-#else
-            cJSON_AddStringToObject(o, "owner", "admin");
-#endif
-            cJSON_AddBoolToObject(o, "mine", r.owner == me);
+            espm_auto_owner_json(o, r.owner, me);
             const char *p = problem(r);
             cJSON_AddBoolToObject(o, "active", r.enabled && !p);
             if (p) cJSON_AddStringToObject(o, "problem", p);
@@ -871,10 +943,13 @@ static const char *apply(cJSON *body, Rule &r, bool create)
 {
     cJSON *name = cJSON_GetObjectItem(body, "name"), *enabled = cJSON_GetObjectItem(body, "enabled");
     cJSON *trigger = cJSON_GetObjectItem(body, "trigger"), *actions = cJSON_GetObjectItem(body, "actions");
+    cJSON *tags = cJSON_GetObjectItem(body, "tags");
     if (name) {
         if (!cJSON_IsString(name) || strlen(name->valuestring) >= NAME_LEN) return "name: up to 31 characters";
         strlcpy(r.name, name->valuestring, sizeof(r.name));
     }
+    if (tags)
+        if (const char *err = parse_tags(tags, r, true)) return err;
     if (enabled) {
         if (!cJSON_IsBool(enabled)) return "enabled: true or false";
         r.enabled = cJSON_IsTrue(enabled);
@@ -887,14 +962,6 @@ static const char *apply(cJSON *body, Rule &r, bool create)
         if (is_continuous(a.command) && a.type == A_ENDPOINT &&
             !(r.trigger.type == T_BUTTON && r.trigger.gesture == ESPM_BUTTON_HOLD))
             return "this command only works while a button is held";
-    if (actions || create) {
-        cJSON *json = rule_json(r);
-        char *text = cJSON_PrintUnformatted(json);
-        cJSON_Delete(json);
-        const size_t len = text ? strlen(text) : 0;
-        cJSON_free(text);
-        if (len >= MAX_STORED) return "too much to store: use fewer actions or a scene";
-    }
     return nullptr;
 }
 
@@ -939,11 +1006,7 @@ static esp_err_t add(httpd_req_t *req)
         } else {
             r.id = s_next_id++;
             if (!s_next_id) s_next_id = 1;
-            if (save(r)) s_rules.push_back(r);
-            else {
-                status = 500;
-                err = "saving failed";
-            }
+            if (!(err = save({&r}, &status))) s_rules.push_back(r);
         }
     });
     return err ? espm_send_error(req, status, err) : send_id(req, r.id);
@@ -963,7 +1026,7 @@ static esp_err_t change(httpd_req_t *req)
             return;
         }
         Rule changed = *r;
-        if ((err = apply(body, changed, false))) return;
+        if ((err = apply(body, changed, false)) || (err = espm_auto_set_owner(body, changed.owner, status))) return;
         changed.vstate = V_UNKNOWN;
         // What's new needs the caller's access (a rule only toggled keeps its old references).
         if (cJSON_GetObjectItem(body, "trigger") || cJSON_GetObjectItem(body, "actions"))
@@ -971,13 +1034,39 @@ static esp_err_t change(httpd_req_t *req)
                 status = 403;
                 return;
             }
-        if (!save(changed)) {
-            status = 500;
-            err = "saving failed";
-            return;
-        }
+        if ((err = save({&changed}, &status))) return;
         *r = changed;
     });
+    cJSON_Delete(body);
+    return err ? espm_send_error(req, status, err) : espm_send_ok(req);
+}
+
+/** `{"ids": [...], "enabled": bool}`: switch several of the caller's at once, in one save. */
+static esp_err_t set_enabled(httpd_req_t *req)
+{
+    cJSON *body = espm_read_json(req);
+    if (!body) return ESP_FAIL;
+    cJSON *ids = cJSON_GetObjectItem(body, "ids"), *enabled = cJSON_GetObjectItem(body, "enabled");
+    const char *err = nullptr;
+    int status = 400;
+    if (!cJSON_IsArray(ids) || !cJSON_IsBool(enabled)) err = "ids: a list, enabled: true or false";
+    else
+        espm_locked([&] {
+            const bool on = cJSON_IsTrue(enabled), admin = espm_caller_admin();
+            const int me = espm_auto_caller();
+            std::vector<Rule *> hit;
+            for (Rule &r : s_rules) {
+                if (r.enabled == on || !(admin || r.owner == me)) continue;
+                cJSON *id;
+                cJSON_ArrayForEach(id, ids) if (cJSON_IsNumber(id) && id->valueint == r.id) hit.push_back(&r);
+            }
+            if (hit.empty()) return;
+            for (Rule *r : hit) r->enabled = on;
+            if ((err = save({hit.begin(), hit.end()}, &status)))
+                for (Rule *r : hit) r->enabled = !on;
+            else
+                for (Rule *r : hit) r->vstate = V_UNKNOWN;
+        });
     cJSON_Delete(body);
     return err ? espm_send_error(req, status, err) : espm_send_ok(req);
 }
@@ -999,6 +1088,7 @@ struct AutomationRoutes {
     {
         espm_route(HTTP_GET, "/api/v1/controller/automations", list, ESPM_ACCOUNT);
         espm_route(HTTP_POST, "/api/v1/controller/automations", add, ESPM_ACCOUNT);
+        espm_route(HTTP_PUT, "/api/v1/controller/automations", set_enabled, ESPM_ACCOUNT);
         espm_route(HTTP_PUT, "/api/v1/controller/automations/*", change, ESPM_ACCOUNT);
         espm_route(HTTP_DELETE, "/api/v1/controller/automations/*", remove, ESPM_ACCOUNT);
     }

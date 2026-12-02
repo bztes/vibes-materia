@@ -317,13 +317,7 @@ static esp_err_t list(httpd_req_t *req)
             const espm_perm_t access = espm_scene_access(me, s.id);
             if (!access) continue;
             cJSON *o = scene_json(s);
-            cJSON_DeleteItemFromObject(o, "owner");
-#if ESPM_USERS
-            cJSON_AddStringToObject(o, "owner", s.owner ? espm_users_name(s.owner) : "admin");
-#else
-            cJSON_AddStringToObject(o, "owner", "admin");
-#endif
-            cJSON_AddBoolToObject(o, "mine", s.owner == me);
+            espm_auto_owner_json(o, s.owner, me);
             cJSON_AddStringToObject(o, "access", access == ESPM_PERM_WRITE ? "write" : "read");
             cJSON_AddBoolToObject(o, "active", is_active(s));
             cJSON_AddItemToArray(scenes, o);
@@ -402,7 +396,7 @@ static esp_err_t change(httpd_req_t *req)
             return;
         }
         Scene changed = *s;
-        if ((err = apply_body(body, changed, false))) return;
+        if ((err = apply_body(body, changed, false)) || (err = espm_auto_set_owner(body, changed.owner, status))) return;
         if (cJSON_GetObjectItem(body, "members")) {
             if ((err = forbidden(changed, espm_auto_caller()))) {
                 status = 403;

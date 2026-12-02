@@ -7,6 +7,9 @@ void espm_controller_start();
 /** What a button of a Generic Switch did. Stored in automation rules – keep the values. */
 enum espm_button_t : uint8_t { ESPM_BUTTON_PRESS = 1, ESPM_BUTTON_DOUBLE = 2, ESPM_BUTTON_HOLD = 3 };
 
+/** Longest tag of a device or an automation. */
+static constexpr int ESPM_MAX_TAG_LEN = 24;
+
 // Lookups of paired nodes – Matter task (stack lock held).
 /** The Switch cluster's FeatureMap of a node's endpoint, 0 if unknown. */
 uint32_t espm_controller_switch_features(uint64_t node, uint16_t endpoint);

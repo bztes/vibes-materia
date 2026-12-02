@@ -162,7 +162,6 @@ struct Node {
 static const char *UPDATE_STATES[] = {"unknown",  "idle",          "querying",    "delayedOnQuery", "downloading",
                                       "applying", "delayedOnApply", "rollingBack", "delayedOnUserConsent"};
 static const char *CHARGE_NAMES[] = {"ok", "warning", "critical"};
-static constexpr int MAX_TAG_LEN = 24;
 
 static std::vector<Node> s_nodes;
 static uint64_t s_next_id = 16;
@@ -1239,8 +1238,9 @@ static esp_err_t update(httpd_req_t *req)
         cJSON *t;
         cJSON_ArrayForEach(t, tags)
         {
-            if (!cJSON_IsString(t) || !t->valuestring[0] || strlen(t->valuestring) > MAX_TAG_LEN ||
+            if (!cJSON_IsString(t) || !t->valuestring[0] || strlen(t->valuestring) > ESPM_MAX_TAG_LEN ||
                 strchr(t->valuestring, ',')) {
+                static_assert(ESPM_MAX_TAG_LEN == 24, "update the error text");
                 error = "tags need 1–24 characters, no commas";
                 break;
             }

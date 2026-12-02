@@ -483,6 +483,7 @@ export default defineFeature({
 							{
 								id: 2,
 								name: 'Morning',
+								tags: ['Bedroom'],
 								enabled: true,
 								owner: 'anna',
 								mine: true,
@@ -502,6 +503,13 @@ export default defineFeature({
 					auth: 'token',
 					params: [
 						{ name: 'name', type: 'string', description: 'Up to 31 characters', in: 'body' },
+						{
+							name: 'tags',
+							type: 'object',
+							description:
+								'List of up to 4 tags (1–24 characters each) to group them by, e.g. `["Bedroom"]`',
+							in: 'body'
+						},
 						{
 							name: 'enabled',
 							type: 'boolean',
@@ -528,10 +536,28 @@ export default defineFeature({
 				},
 				{
 					method: 'PUT',
+					path: '/api/v1/controller/automations',
+					summary: 'Enable or disable several automations',
+					description:
+						'Those of the given ones the caller may change (its own; admins: all), saved together.',
+					auth: 'token',
+					params: [
+						{
+							name: 'ids',
+							type: 'object',
+							description: 'List of automation ids, e.g. `[2, 3]`',
+							in: 'body'
+						},
+						{ name: 'enabled', type: 'boolean', description: 'On or off', in: 'body' }
+					],
+					response: { ok: true }
+				},
+				{
+					method: 'PUT',
 					path: '/api/v1/controller/automations/*',
 					summary: 'Change an automation (`/api/v1/controller/automations/<id>`)',
 					description:
-						'Its owner or an admin: the fields given (`name`, `enabled`, `trigger`, `actions`) replace the old ones.',
+						'Its owner or an admin: the fields given (`name`, `tags`, `enabled`, `trigger`, `actions`) replace the old ones. Admins may also give it to another account with `owner` (its id, `ownerId` in the list; 0: the built-in admin).',
 					auth: 'token',
 					response: { ok: true }
 				},
@@ -598,7 +624,7 @@ export default defineFeature({
 					path: '/api/v1/controller/scenes/*',
 					summary: 'Change a scene (`/api/v1/controller/scenes/<id>`)',
 					description:
-						'Its owner, an admin or an account with write access: `name` and/or `members`.',
+						'Its owner, an admin or an account with write access: `name` and/or `members`. Admins may also give it to another account with `owner` (its id, `ownerId` in the list; 0: the built-in admin).',
 					auth: 'token',
 					response: { ok: true }
 				},
@@ -633,6 +659,7 @@ export default defineFeature({
 					page: 'automations',
 					file: 'AutomationsWidget.svelte',
 					title: 'Automations',
+					tab: 'Automations',
 					wide: true,
 					order: 1,
 					access: 'account'
@@ -641,6 +668,7 @@ export default defineFeature({
 					page: 'automations',
 					file: 'ScenesWidget.svelte',
 					title: 'Scenes',
+					tab: 'Scenes',
 					wide: true,
 					order: 2,
 					access: 'account'

@@ -20,6 +20,7 @@
 	import { ago, allTags, typeName, updateNode, type Node } from './matter';
 	import LinksEditor from './LinksEditor.svelte';
 	import PairDialog from './PairDialog.svelte';
+	import TagsInput from './TagsInput.svelte';
 
 	/** The hub sends devices their firmware updates (Matter OTA provider). */
 	let { deviceUpdates = false }: { deviceUpdates?: boolean } = $props();
@@ -30,7 +31,6 @@
 		id: number;
 		name: string;
 		tags: string[];
-		tag: string;
 	}
 	let draft = $state<Draft>();
 	let editOpen = $state(false);
@@ -52,17 +52,10 @@
 	});
 
 	function edit(n: Node) {
-		draft = { id: n.id, name: n.name, tags: [...(n.tags ?? [])], tag: '' };
+		draft = { id: n.id, name: n.name, tags: [...(n.tags ?? [])] };
 		editOpen = true;
 		confirmDelete = undefined;
 		status = undefined;
-	}
-
-	function addTag() {
-		if (!draft) return;
-		const tag = draft.tag.trim().replaceAll(',', ' ').slice(0, 24);
-		if (tag && !draft.tags.some((t) => t.toLowerCase() === tag.toLowerCase())) draft.tags.push(tag);
-		draft.tag = '';
 	}
 
 	async function run(fn: () => Promise<unknown>, done: string) {
@@ -84,7 +77,6 @@
 	function save() {
 		const d = draft;
 		if (!d) return;
-		if (d.tag.trim()) addTag();
 		const name = d.name.trim();
 		void run(() => updateNode(d.id, { name, tags: d.tags }), `${name} saved.`);
 	}
@@ -259,41 +251,7 @@
 			</label>
 			<div class="grid gap-1 text-sm">
 				<span class="text-muted">Tags – the dashboard can group devices by them</span>
-				<div class="flex flex-wrap items-center gap-1.5">
-					{#each draft.tags as tag, i (tag)}
-						<span
-							class="inline-flex items-center gap-1 rounded-full bg-accent-soft py-0.5 pr-1 pl-2.5 text-xs font-medium text-accent"
-						>
-							{tag}
-							<button
-								type="button"
-								class="grid size-4 place-items-center rounded-full hover:bg-accent/15"
-								aria-label="Remove tag {tag}"
-								onclick={() => draft?.tags.splice(i, 1)}>×</button
-							>
-						</span>
-					{/each}
-					<Input
-						size="sm"
-						class="w-40"
-						list="espm-tags"
-						maxlength={24}
-						placeholder="Add tag…"
-						aria-label="New tag"
-						bind:value={draft.tag}
-						onkeydown={(e) => {
-							if (e.key === 'Enter' || e.key === ',') {
-								e.preventDefault();
-								addTag();
-							}
-						}}
-					/>
-					<datalist id="espm-tags">
-						{#each known.filter((t) => !draft?.tags.includes(t)) as t (t)}
-							<option value={t}></option>
-						{/each}
-					</datalist>
-				</div>
+				<TagsInput bind:tags={draft.tags} {known} id="espm-tags" />
 			</div>
 			{#if editing && editOpen}<LinksEditor node={editing} nodes={list} />{/if}
 			{#if status?.tone === 'err'}<Notice tone="err">{status.text}</Notice>{/if}

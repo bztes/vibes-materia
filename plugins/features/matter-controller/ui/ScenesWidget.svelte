@@ -19,6 +19,7 @@
 		Toggle
 	} from '#sdk/device-ui';
 	import { CLUSTER, hasCluster, type Node } from './matter';
+	import OwnerSelect from './OwnerSelect.svelte';
 	import {
 		endpointName,
 		levelToPercent,
@@ -47,6 +48,7 @@
 	let editing = $state<Scene>();
 	let confirmDelete = $state(false);
 	let name = $state('');
+	let owner = $state<number>();
 	let rows = $state<Row[]>([]);
 	let adding = $state('');
 	let busy = $state(false);
@@ -59,6 +61,7 @@
 	function edit(scene?: Scene) {
 		editing = scene;
 		name = scene?.name ?? '';
+		owner = scene?.ownerId;
 		rows = (scene?.members ?? []).map((m) => ({
 			key: `${m.node}:${m.endpoint}`,
 			on: m.on,
@@ -115,7 +118,11 @@
 
 	function save() {
 		const id = editing?.id;
-		const body = { name: name.trim(), members: members() };
+		const body = {
+			name: name.trim(),
+			members: members(),
+			owner: owner !== editing?.ownerId ? owner : undefined
+		};
 		void run(
 			async () => {
 				if (id) await api(`/api/v1/controller/scenes/${id}`, { method: 'PUT', body });
@@ -185,6 +192,7 @@
 			<span class="text-muted">Name</span>
 			<Input maxlength={31} bind:value={name} placeholder="e.g. Movie night" required />
 		</label>
+		{#if editing && open}<OwnerSelect bind:value={owner} />{/if}
 		{#if editing && !editing.mine}
 			<p class="m-0 text-xs text-muted">Belongs to <Badge>{editing.owner}</Badge></p>
 		{/if}

@@ -12,11 +12,14 @@
 	import { untrack } from 'svelte';
 	import ActionEditor from './ActionEditor.svelte';
 	import Dial from './Dial.svelte';
+	import OwnerSelect from './OwnerSelect.svelte';
+	import TagsInput from './TagsInput.svelte';
 	import { MAX_ACTIONS, draftOf, editable, resolve, type Draft } from './drafts';
 	import { choice, panel, side, withUnit } from './styles';
 	import { STATE_THRESHOLD, watchesFor, type Cmp } from './watches';
 	import {
 		EVERY_DAY,
+		MAX_RULE_TAGS,
 		WEEKDAYS,
 		WEEKEND,
 		WORKDAYS,
@@ -36,6 +39,8 @@
 	let {
 		rule,
 		lists,
+		tags: tags0 = [],
+		knownTags = [],
 		now: hubNow,
 		onclose,
 		onsaved
@@ -43,6 +48,10 @@
 		/** Missing: a new automation. */
 		rule?: Rule;
 		lists: Lists;
+		/** A new automation's tags to start with. */
+		tags?: string[];
+		/** Tags of the other automations, suggested. */
+		knownTags?: string[];
 		/** The hub's Unix time. */
 		now?: number;
 		onclose: () => void;
@@ -77,6 +86,8 @@
 	let step = $state<1 | 2>(start ? 2 : 1);
 	let confirmDelete = $state(false);
 	let name = $state(start?.name ?? '');
+	let owner = $state(start?.ownerId);
+	let tags = $state([...(start?.tags ?? untrack(() => tags0))]);
 	let kind = $state<Kind>(t0 && t0.type !== 'unknown' ? t0.type : 'time');
 
 	let minute = $state(t0?.type === 'time' ? t0.minute : 7 * 60);
@@ -219,7 +230,14 @@
 		const actions = [...resolved.map((r) => r.action!), ...hidden];
 		// A new time for a one-off: it runs again.
 		const enabled = kind === 'once' ? true : undefined;
-		const body = { name: name.trim(), enabled, trigger: trigger(), actions };
+		const body = {
+			name: name.trim(),
+			tags,
+			enabled,
+			trigger: trigger(),
+			actions,
+			owner: owner !== start?.ownerId ? owner : undefined
+		};
 		void run(
 			() =>
 				start
@@ -298,6 +316,11 @@
 				bind:value={name}
 				placeholder="Name (optional), e.g. Morning"
 			/>
+			<div class="grid gap-1 text-sm">
+				<span class="text-muted">Tags (optional) – the list can group automations by them</span>
+				<TagsInput bind:tags known={knownTags} max={MAX_RULE_TAGS} id="espm-rule-tags" />
+			</div>
+			{#if start}<OwnerSelect bind:value={owner} />{/if}
 			<section class={card} aria-label="When">
 				<header class={cardHead}>
 					<span class={cardTitle}><kindDef.icon size={14} /> When · {kindDef.title}</span>

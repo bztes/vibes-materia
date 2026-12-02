@@ -82,6 +82,7 @@ const SCENES = {
 			id: 1,
 			name: 'Morning',
 			owner: 'admin',
+			ownerId: 0,
 			mine: true,
 			access: 'write',
 			active: true,
@@ -91,6 +92,7 @@ const SCENES = {
 			id: 2,
 			name: 'Movie night',
 			owner: 'admin',
+			ownerId: 0,
 			mine: true,
 			access: 'write',
 			active: false,
@@ -103,11 +105,19 @@ const SCENES = {
 			id: 3,
 			name: 'Balcony',
 			owner: 'anna',
+			ownerId: 2,
 			mine: false,
 			access: 'write',
 			active: false,
 			members: [{ node: 19, endpoint: 1, on: true }]
 		}
+	]
+};
+
+const ACCOUNTS = {
+	accounts: [
+		{ id: 0, name: 'admin', admin: true, builtin: true },
+		{ id: 2, name: 'anna', admin: false }
 	]
 };
 
@@ -423,6 +433,7 @@ export default [
 		wide: true,
 		api: {
 			'POST /api/v1/controller/automations': { ok: true, id: 4 },
+			'/api/v1/auth/accounts': ACCOUNTS,
 			'/api/v1/controller/automations': {
 				clock: { synced: true, minute: 452, weekday: 5, zone: 'CET', now: STORY_NOW },
 				max: 32,
@@ -432,6 +443,7 @@ export default [
 						name: 'Tea',
 						enabled: true,
 						owner: 'admin',
+						ownerId: 0,
 						mine: true,
 						active: true,
 						trigger: { type: 'once', at: STORY_NOW + 8 * 60 },
@@ -443,6 +455,7 @@ export default [
 						name: '',
 						enabled: true,
 						owner: 'admin',
+						ownerId: 0,
 						mine: true,
 						active: true,
 						trigger: { type: 'button', node: 22, endpoint: 1, gesture: 'press' },
@@ -452,8 +465,10 @@ export default [
 						id: 2,
 						lastRun: STORY_NOW - 32 * 60,
 						name: 'Morning',
+						tags: ['Bedroom'],
 						enabled: true,
 						owner: 'admin',
+						ownerId: 0,
 						mine: true,
 						active: true,
 						trigger: { type: 'time', minute: 420, days: 0x3e },
@@ -463,8 +478,10 @@ export default [
 						id: 3,
 						lastRun: STORY_NOW - 3 * 86400,
 						name: 'Night light',
+						tags: ['Bedroom', 'Lights'],
 						enabled: false,
 						owner: 'admin',
+						ownerId: 0,
 						mine: true,
 						active: false,
 						trigger: { type: 'time', minute: 1350, days: 0x7f },
@@ -476,6 +493,7 @@ export default [
 						name: '',
 						enabled: true,
 						owner: 'anna',
+						ownerId: 2,
 						mine: false,
 						active: false,
 						problem: 'no access to the device any more',
@@ -486,8 +504,10 @@ export default [
 						id: 6,
 						lastRun: STORY_NOW - 4 * 3600,
 						name: 'Airing',
+						tags: ['Living room'],
 						enabled: true,
 						owner: 'admin',
+						ownerId: 0,
 						mine: true,
 						active: true,
 						trigger: {
@@ -517,6 +537,7 @@ export default [
 						name: '',
 						enabled: true,
 						owner: 'admin',
+						ownerId: 0,
 						mine: true,
 						active: true,
 						trigger: {
@@ -572,9 +593,11 @@ export default [
 		name: 'Scenes',
 		component: ScenesWidget,
 		page: 'automations',
+		tab: 'Scenes',
 		wide: true,
 		api: {
 			'POST /api/v1/controller/scenes': { ok: true, id: 3 },
+			'/api/v1/auth/accounts': ACCOUNTS,
 			'/api/v1/controller/scenes': SCENES,
 			'/api/v1/controller/nodes': { nodes: AUTOMATION_NODES }
 		}

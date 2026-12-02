@@ -115,9 +115,29 @@ export function ago(seconds: number): string {
 	return `${d} day${d === 1 ? '' : 's'} ago`;
 }
 
-/** All tags of the given devices, sorted. */
-export const allTags = (nodes: Node[]) =>
-	[...new Set(nodes.flatMap((n) => n.tags ?? []))].sort((a, b) => a.localeCompare(b));
+/** `{"n<node>": level, "n<node>.<endpoint>": level, "s<scene>": level}`, level 0 none, 1 read, 2 write. */
+export type Grants = Record<string, number>;
+
+/** An account of the hub (`/api/v1/auth/accounts`). */
+export interface Account {
+	id: number;
+	name: string;
+	admin: boolean;
+	/** The admin whose password is set in the app. */
+	builtin?: boolean;
+	/** Still has a generated password. */
+	mustChange?: boolean;
+	grants?: Grants;
+	/** Only in the answer to creating it or resetting its password. */
+	password?: string;
+}
+
+/** Longest tag of a device or an automation (the hub's `ESPM_MAX_TAG_LEN`). */
+export const MAX_TAG_LEN = 24;
+
+/** All tags of the given devices or automations, sorted. */
+export const allTags = (items: { tags?: string[] }[]) =>
+	[...new Set(items.flatMap((n) => n.tags ?? []))].sort((a, b) => a.localeCompare(b));
 
 /** Rename a device and/or replace its tags (admins). */
 export function updateNode(id: number, changes: { name?: string; tags?: string[] }) {

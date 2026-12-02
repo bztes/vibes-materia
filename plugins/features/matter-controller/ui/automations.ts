@@ -80,8 +80,12 @@ export function presetOf(a: Action): { id: ActionId; arg?: number } | undefined 
 export interface Rule {
 	id: number;
 	name: string;
+	/** For grouping the list; up to `MAX_RULE_TAGS`. */
+	tags?: string[];
 	enabled: boolean;
 	owner: string;
+	/** The owner's account id, 0: the built-in admin. */
+	ownerId?: number;
 	mine: boolean;
 	active: boolean;
 	problem?: string;
@@ -90,6 +94,9 @@ export interface Rule {
 	/** Unix time, missing: never ran since the hub's clock was set. */
 	lastRun?: number;
 }
+
+/** As many as the hub keeps per automation. */
+export const MAX_RULE_TAGS = 4;
 
 export interface Clock {
 	synced: boolean;
@@ -112,6 +119,8 @@ export interface Scene {
 	id: number;
 	name: string;
 	owner: string;
+	/** The owner's account id, 0: the built-in admin. */
+	ownerId?: number;
 	mine: boolean;
 	/** `read`: may only run it (granted by an admin). */
 	access: 'read' | 'write';

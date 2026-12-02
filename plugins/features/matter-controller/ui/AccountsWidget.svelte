@@ -20,23 +20,7 @@
 	} from '#sdk/device-ui';
 	import { visibleEndpoints } from './clusters';
 	import type { Scene } from './automations';
-	import { typeName, type Node } from './matter';
-
-	/** `{"n<node>": level, "n<node>.<endpoint>": level, "s<scene>": level}`, level 0 none, 1 read, 2 write. */
-	type Grants = Record<string, number>;
-
-	interface Account {
-		id: number;
-		name: string;
-		admin: boolean;
-		/** The admin whose password is set in the app. */
-		builtin?: boolean;
-		/** Still has a generated password. */
-		mustChange?: boolean;
-		grants?: Grants;
-		/** Only in the answer to creating it or resetting its password. */
-		password?: string;
-	}
+	import { typeName, type Account, type Grants, type Node } from './matter';
 
 	interface Draft {
 		/** Missing: a new account. */
