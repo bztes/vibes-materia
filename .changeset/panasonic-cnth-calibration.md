@@ -1,5 +1,5 @@
 ---
-'espmatter-studio': minor
+'@bztes/vibes-materia': minor
 ---
 
-The Panasonic heat pump calibrates CN-TH itself, so the thermistor settings are gone; clearer setting names.
+Heat pump calibrates its CN-TH feed on its own
