@@ -1,5 +1,15 @@
 # vibes-espmatter
 
+## 0.13.0
+
+### Minor Changes
+
+- [`7d16ff6`](https://github.com/bztes/vibes-materia/commit/7d16ff6f84c7749325332dd390d799b30882674c) Thanks [@bztes](https://github.com/bztes)! - Heat pump reports running state and power draw
+
+- [`6922582`](https://github.com/bztes/vibes-materia/commit/692258216a93ccb61a38d88bdbfa69f1f0ef09af) Thanks [@bztes](https://github.com/bztes)! - Heat pump calibrates its CN-TH feed on its own
+
+- [`027821e`](https://github.com/bztes/vibes-materia/commit/027821e8d564199be1cd080b8d3b35bc82ba3a0f) Thanks [@bztes](https://github.com/bztes)! - Heat pump room temperature from a linked sensor
+
 ## 0.12.0
 
 ### Minor Changes
