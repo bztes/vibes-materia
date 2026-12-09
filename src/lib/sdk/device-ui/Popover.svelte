@@ -136,7 +136,7 @@
 		aria-label={title}
 		class={[
 			'fixed inset-auto m-0 max-h-[calc(100dvh-1rem)] max-w-[calc(100vw-1rem)] overflow-auto rounded-card border border-border bg-surface p-3 text-fg shadow-popover',
-			centered && 'backdrop:bg-black/40',
+			centered && 'backdrop:bg-black/40 backdrop:backdrop-blur-sm',
 			className
 		]}
 		style:left="{pos?.left ?? 0}px"

@@ -32,7 +32,7 @@
 	onclose={() => (open = false)}
 	onclick={(e) => e.target === dialog && (open = false)}
 	class={[
-		'm-auto w-[calc(100%-2rem)] rounded-card border border-border bg-surface p-0 text-fg shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-[2px]',
+		'm-auto w-[calc(100%-2rem)] rounded-card border border-border bg-surface p-0 text-fg shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-sm',
 		wide ? 'max-w-3xl' : 'max-w-lg'
 	]}
 >
