@@ -1,5 +1,17 @@
 # vibes-espmatter
 
+## 0.12.0
+
+### Minor Changes
+
+- [`827d219`](https://github.com/bztes/vibes-materia/commit/827d219dc3957ba3c1c0fbe6b0a0ac829edcdd7b) Thanks [@bztes](https://github.com/bztes)! - Admins can change the owner of automations and scenes
+
+- [`827d219`](https://github.com/bztes/vibes-materia/commit/827d219dc3957ba3c1c0fbe6b0a0ac829edcdd7b) Thanks [@bztes](https://github.com/bztes)! - Tags for grouping automations
+
+### Patch Changes
+
+- [`0fb1f92`](https://github.com/bztes/vibes-materia/commit/0fb1f92f9eb4b9ba0f1293cd9cd090434210fd5e) Thanks [@bztes](https://github.com/bztes)! - Blurred dialog backdrops
+
 ## 0.11.0
 
 ### Minor Changes
