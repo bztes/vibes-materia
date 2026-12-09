@@ -1,19 +1,9 @@
 import { CLUSTER, DEVICE_TYPE, definePeripheral, type Issue } from '#sdk';
 
-/** Feed resistance into SIG (R1 + R2). */
-const FEED_OHMS = 9400;
-
-/** Room sensor resistance at a temperature (°C). */
-const ntc = (r25: number, beta: number, c: number) =>
-	r25 * Math.exp(beta * (1 / (c + 273.15) - 1 / 298.15));
-
-/** Voltage on CN-TH SIG for a room sensor resistance. */
-const sig = (r: number, pull: number, toGnd: boolean) =>
-	5 * (toGnd ? r / (r + pull) : pull / (pull + r));
-
 /**
  * Panasonic indoor units with CN-CNT (control) and CN-TH (sensors). A PWM feed through an RC shifts
- * the room thermistor's voltage on CN-TH; released, the unit reads its own sensor.
+ * the room thermistor's voltage on CN-TH; released, the unit reads its own sensor. The firmware
+ * measures which voltage the unit reads as which temperature itself, with the unit off.
  */
 export default definePeripheral({
 	type: 'peripheral',
@@ -37,7 +27,7 @@ export default definePeripheral({
 		{
 			type: 'gpio',
 			key: 'rx',
-			label: 'UART RX (from the unit’s TX)',
+			label: 'CN-CNT RX (from the unit’s TX)',
 			use: 'input',
 			role: 'uart-rx',
 			default: -1
@@ -45,7 +35,7 @@ export default definePeripheral({
 		{
 			type: 'gpio',
 			key: 'tx',
-			label: 'UART TX (to the unit’s RX)',
+			label: 'CN-CNT TX (to the unit’s RX)',
 			use: 'output',
 			role: 'uart-tx',
 			default: -1
@@ -53,22 +43,24 @@ export default definePeripheral({
 		{
 			type: 'gpio',
 			key: 'pwm',
-			label: 'Feed to CN-TH (PWM)',
-			help: 'Floats while the unit reads its own sensor: no strapping pin.',
+			label: 'Room temperature feed to CN-TH (PWM)',
+			help: 'Drives CN-TH only while a linked sensor or REST supplies the room temperature, floats otherwise: no strapping pin.',
 			use: 'output',
 			default: -1
 		},
 		{
 			type: 'gpio',
 			key: 'sense',
-			label: 'CN-TH voltage (ADC1)',
+			label: 'CN-TH voltage readback (ADC1)',
+			help: 'Calibrates the feed with the unit off, checks the wiring before feeding and holds the fed temperature.',
 			use: 'analog',
 			default: -1
 		},
 		{
 			type: 'number',
 			key: 'poll',
-			label: 'Poll every',
+			label: 'Read the unit’s state every',
+			help: 'Power, mode, setpoint and temperatures over CN-CNT. A linked sensor isn’t polled: it reports changes itself.',
 			unit: 's',
 			default: 5,
 			min: 2,
@@ -80,60 +72,13 @@ export default definePeripheral({
 		{
 			type: 'number',
 			key: 'timeout',
-			label: 'Room temperature set over REST valid for',
-			help: 'Then the unit’s own sensor (or the linked Matter sensor) takes over again.',
+			label: 'Keep a room temperature sent over REST for',
+			help: 'Without a new value it’s dropped: then the linked sensor, or the unit’s own thermistor, is used again.',
 			unit: 'min',
 			default: 15,
 			min: 1,
 			max: 1440,
 			integer: true,
-			advanced: true,
-			perDevice: true
-		},
-		{
-			type: 'number',
-			key: 'r25',
-			label: 'Room sensor resistance at 25 °C',
-			help: 'From the thermistor chart in the unit’s service manual.',
-			unit: 'Ω',
-			default: 15000,
-			min: 1000,
-			max: 100000,
-			integer: true,
-			advanced: true,
-			perDevice: true
-		},
-		{
-			type: 'number',
-			key: 'beta',
-			label: 'Room sensor B value',
-			unit: 'K',
-			default: 3950,
-			min: 2500,
-			max: 5000,
-			integer: true,
-			advanced: true,
-			perDevice: true
-		},
-		{
-			type: 'number',
-			key: 'pull',
-			label: 'Room sensor resistor on the PCB',
-			help: 'The resistor from SIG to GND (or 5 V) in the service manual’s circuit diagram.',
-			unit: 'Ω',
-			default: 15000,
-			min: 1000,
-			max: 100000,
-			integer: true,
-			advanced: true,
-			perDevice: true
-		},
-		{
-			type: 'boolean',
-			key: 'toGnd',
-			label: 'Room sensor between SIG and GND',
-			help: 'Off: sensor from 5 V to SIG, resistor to GND (CS-HZ25ZKE).',
-			default: false,
 			advanced: true,
 			perDevice: true
 		}
@@ -152,37 +97,6 @@ export default definePeripheral({
 				});
 			else seen.set(pin, key);
 		}
-		// Per-device values: only when a device is checked.
-		const r25 = Number(settings.r25),
-			beta = Number(settings.beta),
-			pull = Number(settings.pull);
-		if (r25 && beta && pull) {
-			const toGnd = !!settings.toGnd;
-			const r = ntc(r25, beta, 20);
-			const v = sig(r, pull, toGnd);
-			if (v > 3.0)
-				issues.push({
-					severity: 'warning',
-					field: 'pull',
-					message: `CN-TH at ${v.toFixed(1)} V at 20 °C: the 3.3 V feed can hardly shift it up.`
-				});
-			// What the feed reaches at 20 °C, by its high and low level.
-			const th = (r * pull) / (r + pull);
-			const k = th / (th + FEED_OHMS);
-			const temp = (volts: number) => {
-				const rs = toGnd ? (pull * volts) / (5 - volts) : (pull * (5 - volts)) / volts;
-				return 1 / (1 / 298.15 + Math.log(rs / r25) / beta) - 273.15;
-			};
-			const lo = temp(v * (1 - k)) - 20,
-				hi = temp(v + (3.3 - v) * k) - 20;
-			const [down, up] = toGnd ? [hi, lo] : [lo, hi];
-			if (Math.abs(down) < 5 || up < 3)
-				issues.push({
-					severity: 'warning',
-					field: 'pull',
-					message: `The feed shifts only ${down.toFixed(0)} / +${up.toFixed(0)} °C at 20 °C.`
-				});
-		}
 		return issues;
 	},
 	contribute({ settings, instance, cfg }, out) {
@@ -198,10 +112,6 @@ export default definePeripheral({
 				ESPM_PAC_SENSE: Number(settings.sense),
 				ESPM_PAC_POLL_S: cfg('poll'),
 				ESPM_PAC_TIMEOUT_MIN: cfg('timeout'),
-				ESPM_PAC_R25: cfg('r25'),
-				ESPM_PAC_BETA: cfg('beta'),
-				ESPM_PAC_PULL: cfg('pull'),
-				ESPM_PAC_TO_GND: cfg('toGnd'),
 				ESPM_PAC_UID: uid
 			})
 			// A hung firmware resets instead of feeding on: the reset releases CN-TH.
@@ -276,7 +186,7 @@ export default definePeripheral({
 				{ label: '5V', kind: 'nc', reserved: 'room sensor supply, don’t connect' },
 				{ label: 'other', kind: 'nc', reserved: 'other sensors' }
 			],
-			note: 'CS-HZ25ZKE: pin 1 SIG, pin 2 5 V (circuit diagram in the service manual). Solder to the back of pin 1 or to its pad, nothing is cut. Before connecting: pin 1 to GND reads about 2.2 V at 20 °C, pin 2 5 V. The firmware feeds only after its own reading matches the unit’s.'
+			note: 'CS-HZ25ZKE: pin 1 SIG, pin 2 5 V (circuit diagram in the service manual). Solder to the back of pin 1 or to its pad, nothing is cut. Before connecting: pin 1 to GND reads about 2.2 V at 20 °C, pin 2 5 V. Once the unit has been off for 10 min, the firmware calibrates the feed (about 40 min, leave it off); then it feeds only after its own reading matches the unit’s.'
 		});
 		const esp = (pin: string) => ({ node: 'slot:main', pin });
 		const lvl = (pin: string) => ({ node: `part:${conv}`, pin });
@@ -329,7 +239,7 @@ export default definePeripheral({
 				path: `/api/v1/peripherals/${uid}`,
 				summary: `${name}: state reported by the unit`,
 				description:
-					'`running`: `heat`, `cool`, `fan` or `idle`; `watts` (outdoor unit) and `amps` (compressor) are 0 while it is stopped; `coil` and `humidity` only on units that report them. `room.source`: what the unit regulates on – `unit` (its own sensor), `sensor` (the linked Matter sensor) or `manual` (set here). `room.check`: CN-TH reads like the unit (feeding allowed). `room.own`: the unit’s sensor, last read while not feeding. `room.correction`: learned offset in °C. `room.volts` / `room.duty`: CN-TH voltage and feed.',
+					'`running`: `heat`, `cool`, `fan` or `idle`; `watts` (outdoor unit) and `amps` (compressor) are 0 while it is stopped; `coil` and `humidity` only on units that report them. `room.source`: what the unit regulates on – `unit` (its own sensor), `sensor` (the linked Matter sensor) or `manual` (set here). `room.calibration.state`: `none`, `running` (with `phase`) or `done` (with `points` and the range `from` / `to` in °C); `error` after a failed one. `room.check`: CN-TH reads like the unit (feeding allowed). `room.own`: the unit’s sensor, last read while not feeding. `room.correction`: learned offset in °C. `room.volts` / `room.duty`: CN-TH voltage and feed.',
 				auth: 'token',
 				response: {
 					uid,
@@ -348,6 +258,7 @@ export default definePeripheral({
 					amps: 3.8,
 					room: {
 						source: 'sensor',
+						calibration: { state: 'done', points: 31, from: 4.5, to: 34.5 },
 						sensor: 20.37,
 						check: true,
 						own: 23.4,
@@ -379,13 +290,20 @@ export default definePeripheral({
 						description:
 							'Room temperature in °C, used instead of the linked sensor until it is older than the set time; `null` drops it',
 						in: 'body'
+					},
+					{
+						name: 'calibrate',
+						type: 'boolean',
+						description:
+							'`true` calibrates CN-TH again (about 40 min; the unit must be off, else 409), `false` stops it. The first one starts on its own once the unit has been off for 10 min',
+						in: 'body'
 					}
 				],
 				response: { ok: true }
 			}
 		);
 		out.note(
-			'Heat pump: unplug the CZ-TACG1 adapter if one is connected – only one device may talk on CN-CNT. Link the room sensor in the hub (Settings → Devices → edit the heat pump).'
+			'Heat pump: unplug the CZ-TACG1 adapter if one is connected – only one device may talk on CN-CNT. Link the room sensor in the hub (Settings → Devices → edit the heat pump). Leave the unit off for about 50 min after installing: it calibrates CN-TH.'
 		);
 	}
 });

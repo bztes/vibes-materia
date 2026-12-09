@@ -1,11 +1,14 @@
 // Peripheral "panasonic-heatpump": Panasonic indoor unit on CN-CNT (9600 8E1) as a
 // Matter Room Air Conditioner. On CN-TH a PWM feed shifts the room thermistor's voltage to the
 // temperature of the sensor its Binding names (or REST); with the pin released the unit reads its own.
+// Which voltage the unit reads as which temperature is measured, not configured: with the unit off
+// the feed sweeps CN-TH up and down while the unit reports what it reads.
 // Protocol details from esphome-panasonic-ac (DomiStyle, MIT) and ssjoholm/panasonic-cn-cnt.
 #include "espm.h"
 #include "espm_pac.h"
 
 #include <cmath>
+#include <cstdlib>
 #include <math.h>
 #include <string.h>
 #include <driver/gpio.h>
@@ -41,11 +44,20 @@ static const int16_t NONE = INT16_MIN; // Matter's null of a nullable int16
 #define PAC_LEDC_CH LEDC_CHANNEL_0
 static const int PWM_BITS = 12, PWM_MAX = (1 << PWM_BITS) - 1;
 static const float VCC = 3.3f;   // feed high level
-static const float UNIT_V = 5;   // the unit's sensor supply
 // Range the unit is ever fed: far from the open/short values that raise H14.
 static const float FEED_MIN = 5, FEED_MAX = 35;
 static const float CHECK_K = 3;  // own reading vs the unit's before feeding
 static const float CORR_MAX = 3; // learned correction, °C
+
+// Calibration: duty range and speed of the sweeps, and what ends one early.
+static const float D_MIN = 0.05f, D_MAX = 0.95f;
+static const float RAMP = 0.001f;                     // duty per second: 15 min per sweep
+static const int CAL_T_MIN = 3, CAL_T_MAX = 37;       // °C the unit reports
+static const float ADC_MAX = 2.9f, ADC_MIN = 0.1f;    // V, the ADC's usable range
+static const int64_t CAL_HOLD_US = 120000000;         // at the low end, before sweeping up
+static const int64_t CAL_TOP_US = 60000000;           // at the high end
+static const int64_t CAL_OFF_US = 600000000;          // unit off this long: calibrate on its own
+static const int64_t CAL_RETRY_US = 86400000000LL;    // after a failed one
 
 enum Mode : uint8_t { M_AUTO, M_COOL, M_HEAT, M_DRY, M_FAN };
 static const char *MODE_NAMES[] = {"auto", "cool", "heat", "dry", "fan"};
@@ -90,8 +102,6 @@ static int64_t s_manual_at;     // µs
 static bool s_active;           // feeding (UART task only)
 static int16_t s_shown = NONE;  // remote value last published as LocalTemperature
 static int64_t s_timeout_us;
-static float s_r25, s_beta, s_pull;
-static bool s_to_gnd;           // sensor between SIG and GND, resistor to 5 V
 static int64_t s_switched_at;   // µs, last start or stop of the feed
 static adc_oneshot_unit_handle_t s_adc;
 static adc_cali_handle_t s_cali;
@@ -104,6 +114,32 @@ static float s_own = NAN;       // the unit's sensor, last read while not feedin
 static float s_corr;            // unit reads this much more than the curve gives (UART task)
 static float s_corr_saved;
 static int64_t s_corr_saved_at; // µs
+
+/** Measured: the unit reads c[i] °C at v[i] V on SIG. c ascending, v monotonic either way. */
+static const int MAXP = 48;
+struct Table {
+    uint8_t n;
+    float v[MAXP], c[MAXP];
+};
+static Table s_tab;
+
+enum CalPhase : uint8_t { CAL_IDLE, CAL_TO_LOW, CAL_HOLD_LOW, CAL_UP, CAL_HOLD_HIGH, CAL_DOWN };
+static const char *CAL_PHASES[] = {"", "to the low end", "settling", "sweeping up", "settling", "sweeping down"};
+static CalPhase s_cal;            // UART task
+static int64_t s_cal_at;          // µs, phase start
+static int8_t s_cal_t0;           // unit's reading at the phase start
+static int64_t s_cal_rx;          // last frame sampled
+static float s_cal_lo;            // duty of the low end
+static int8_t s_cal_request;      // REST: 1 start, -1 stop (s_lock)
+static const char *s_cal_error;   // last failure
+static int64_t s_off_since, s_cal_retry_at;
+struct Sample {
+    uint16_t mv;
+    int8_t t;
+};
+static const int MAXS = 480; // a sweep at a 2 s poll
+static Sample s_up[MAXS], s_down[MAXS];
+static int s_nup, s_ndown;
 
 /** Own changes: stored and reported without calling the write callback. */
 static void set(uint32_t cluster, uint32_t attribute, esp_matter_attr_val_t val)
@@ -151,6 +187,7 @@ static int16_t remote_value()
 
 static void publish_room()
 {
+    if (s_cal != CAL_IDLE) return; // the unit reports what the sweep feeds
     int16_t remote = remote_value();
     if (s_active && remote != NONE) {
         set(Thermostat::Id, Thermostat::Attributes::LocalTemperature::Id, esp_matter_nullable_int16(remote));
@@ -169,7 +206,8 @@ static void publish()
     set(Thermostat::Id, Thermostat::Attributes::OccupiedHeatingSetpoint::Id, esp_matter_int16(target));
     set(Thermostat::Id, Thermostat::Attributes::OccupiedCoolingSetpoint::Id, esp_matter_int16(target));
     // While feeding, the unit reports what it reads from the feed.
-    if (s.inside != -128) espm_metric_set("temperature", "sensor=" ESPM_PAC_UID ",side=inside", "Cel", s.inside);
+    if (s.inside != -128 && s_cal == CAL_IDLE)
+        espm_metric_set("temperature", "sensor=" ESPM_PAC_UID ",side=inside", "Cel", s.inside);
     publish_room();
     if (s.outside != -128) {
         set(Thermostat::Id, Thermostat::Attributes::OutdoorTemperature::Id, esp_matter_nullable_int16(s.outside * 100));
@@ -259,27 +297,28 @@ template <typename F> static void change(F fn)
 // Remote temperature on CN-TH
 // ---------------------------------------------------------------------------------------------
 
-/** The thermistor's curve and the divider on the unit's PCB. */
-static float ohms_at(float celsius) { return s_r25 * expf(s_beta * (1 / (celsius + 273.15f) - 1 / 298.15f)); }
-static float celsius_at(float ohms) { return 1 / (1 / 298.15f + logf(ohms / s_r25) / s_beta) - 273.15f; }
+/** y at x, linear between the points; NAN outside them. x monotonic either way. */
+static float interp(const float *x, const float *y, int n, float at)
+{
+    for (int i = 0; i + 1 < n; i++)
+        if ((at - x[i]) * (at - x[i + 1]) <= 0 && x[i] != x[i + 1])
+            return y[i] + (y[i + 1] - y[i]) * (at - x[i]) / (x[i + 1] - x[i]);
+    return NAN;
+}
+/** NAN outside the calibrated range (or not calibrated, or not wired). */
+static float celsius_of(float volts) { return interp(s_tab.v, s_tab.c, s_tab.n, volts); }
+/** Clamped to the calibrated range. */
 static float volts_at(float celsius)
 {
-    float r = ohms_at(celsius);
-    return UNIT_V * (s_to_gnd ? r / (r + s_pull) : s_pull / (s_pull + r));
-}
-/** NAN outside the divider's range (open, shorted or not wired). */
-static float celsius_of(float volts)
-{
-    if (!(volts > 0.05f && volts < UNIT_V - 0.05f)) return NAN;
-    float r = s_to_gnd ? s_pull * volts / (UNIT_V - volts) : s_pull * (UNIT_V - volts) / volts;
-    float c = celsius_at(r);
-    return c > -30 && c < 80 ? c : NAN;
+    const int n = s_tab.n;
+    celsius = celsius < s_tab.c[0] ? s_tab.c[0] : celsius > s_tab.c[n - 1] ? s_tab.c[n - 1] : celsius;
+    return interp(s_tab.c, s_tab.v, n, celsius);
 }
 
 static void feed_duty(float duty)
 {
     s_duty = duty < 0 ? 0 : duty > 1 ? 1 : duty;
-    if (!s_active) return; // applied by feed_enable()
+    if (!s_active && s_cal == CAL_IDLE) return; // applied by feed_enable()
     ledc_set_duty(LEDC_LOW_SPEED_MODE, PAC_LEDC_CH, (uint32_t)lroundf(s_duty * PWM_MAX));
     ledc_update_duty(LEDC_LOW_SPEED_MODE, PAC_LEDC_CH);
 }
@@ -349,7 +388,7 @@ static void sense_init()
     cali.bitwidth = ADC_BITWIDTH_12;
     if (adc_cali_create_scheme_line_fitting(&cali, &s_cali) != ESP_OK) s_cali = nullptr;
 #endif
-    if (!s_cali) ESP_LOGW(TAG, "ADC not calibrated: the learned correction takes longer");
+    if (!s_cali) ESP_LOGW(TAG, "ADC not calibrated: readings drift more with the chip's temperature");
 }
 
 static void feed_init()
@@ -410,6 +449,25 @@ static void load_corr()
     nvs_close(h);
 }
 
+static void save_table()
+{
+    nvs_handle_t h;
+    if (nvs_open("espm_pac", NVS_READWRITE, &h) != ESP_OK) return;
+    if (nvs_set_blob(h, "cal", &s_tab, sizeof(s_tab)) != ESP_OK || nvs_commit(h) != ESP_OK)
+        ESP_LOGE(TAG, "Calibration not saved");
+    nvs_close(h);
+}
+
+static void load_table()
+{
+    nvs_handle_t h;
+    Table t;
+    size_t len = sizeof(t);
+    if (nvs_open("espm_pac", NVS_READONLY, &h) != ESP_OK) return;
+    if (nvs_get_blob(h, "cal", &t, &len) == ESP_OK && len == sizeof(t) && t.n >= 2 && t.n <= MAXP) s_tab = t;
+    nvs_close(h);
+}
+
 /**
  * What the unit reports vs what SIG gives by the curve: before feeding a plausibility check, and
  * always a slowly learned correction (ADC, 5 V, tolerances). The unit reports whole degrees; as the
@@ -424,7 +482,7 @@ static void compare(int64_t now, float own)
         bool ok = fabsf(err) <= CHECK_K;
         if (ok && !s_ok) ESP_LOGI(TAG, "CN-TH reads like the unit: feeding allowed");
         if (!ok && s_ok)
-            ESP_LOGW(TAG, "CN-TH reads %.1f °C, the unit %d °C: check the wiring and sensor settings", own + s_corr,
+            ESP_LOGW(TAG, "CN-TH reads %.1f °C, the unit %d °C: check the wiring, or calibrate again", own + s_corr,
                      s_state.inside);
         s_ok = ok;
     } else if (fabsf(err) > CHECK_K + 1) {
@@ -454,6 +512,7 @@ static void remote_tick()
     if (stale) s_manual = NONE;
     portEXIT_CRITICAL(&s_lock);
     if (stale) ESP_LOGW(TAG, "REST room temperature older than %lld min: dropped", s_timeout_us / 60000000);
+    if (s_cal != CAL_IDLE) return; // the sweep has the feed
     int16_t remote = remote_value();
     float own = celsius_of(s_volts);
     if (!s_active && !std::isnan(own)) s_own = own;
@@ -485,13 +544,185 @@ static void remote_tick()
 static void regulate()
 {
     float v = sense();
-    if (!s_active || std::isnan(v)) return;
+    if (!s_active || std::isnan(v) || !s_tab.n) return;
     int16_t remote = remote_value();
     if (remote == NONE) return;
     float want = remote / 100.0f - s_corr;
     want = want < FEED_MIN ? FEED_MIN : want > FEED_MAX ? FEED_MAX : want;
     // SIG follows about half the feed's change (10 kΩ against the divider): integral, settles in ~1 s.
     feed_duty(s_duty + 0.5f * (volts_at(want) - v) / VCC);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Calibration (UART task)
+//
+// With the unit off, the feed sweeps CN-TH slowly up and back down while the unit is polled. Each
+// change of its whole-degree reading marks the voltage of a half degree (rounding assumed; the
+// learned correction takes up the rest). The unit's filter lags the same both ways: the mean of the
+// up and the down sweep cancels it.
+// ---------------------------------------------------------------------------------------------
+
+static const int KOFS = 20, KN = 80; // half degrees k + 0.5 for k -20 … 59
+
+static void cal_phase(CalPhase p, int64_t now)
+{
+    s_cal = p;
+    s_cal_at = now;
+    s_cal_t0 = s_state.inside;
+    ESP_LOGI(TAG, "Calibration: %s", CAL_PHASES[p]);
+}
+
+static void cal_end(int64_t now)
+{
+    feed_enable(false);
+    s_cal = CAL_IDLE;
+    s_switched_at = now; // the check waits for the unit's reading to settle
+    s_ok = false;
+    espm_metric_set("heatpump_calibrating", "sensor=" ESPM_PAC_UID, "1", 0, ESPM_STATE);
+    publish_room();
+}
+
+/** retry: wait a day before calibrating on its own again. */
+static void cal_fail(int64_t now, const char *why, bool retry)
+{
+    cal_end(now);
+    s_cal_error = why;
+    if (retry) s_cal_retry_at = now + CAL_RETRY_US;
+    ESP_LOGW(TAG, "Calibration stopped: %s", why);
+}
+
+/** Where the reading crossed each half degree, going dir (+1 up, -1 down). The first crossing counts. */
+static void crossings(const Sample *s, int n, int dir, float *at)
+{
+    if (!n) return;
+    int last = s[0].t;
+    float prev = s[0].mv / 1000.0f;
+    for (int i = 1; i < n; i++) {
+        float v = s[i].mv / 1000.0f;
+        int steps = (s[i].t - last) * dir;
+        for (int j = 1; j <= steps; j++) {
+            int k = (dir > 0 ? last + j - 1 : last - j) + KOFS; // between k and k + 1
+            // Between this poll and the one before; several at once spread over that span.
+            if (k >= 0 && k < KN && std::isnan(at[k])) at[k] = prev + (v - prev) * (j - 0.5f) / steps;
+        }
+        if (steps > 0) last = s[i].t;
+        prev = v;
+    }
+}
+
+static void cal_finish(int64_t now)
+{
+    if (s_nup < 2) return cal_fail(now, "no readings from the unit", true);
+    int net = s_up[s_nup - 1].t - s_up[0].t;
+    if (abs(net) < 4)
+        return cal_fail(now, "the unit's reading didn't follow CN-TH: check the wiring (or the unit reports no room "
+                             "temperature while off)", true);
+    int dir = net > 0 ? 1 : -1;
+    static float up[KN], down[KN];
+    for (int k = 0; k < KN; k++) up[k] = down[k] = NAN;
+    crossings(s_up, s_nup, dir, up);
+    crossings(s_down, s_ndown, -dir, down);
+    Table t = {};
+    float lag = 0;
+    for (int k = 0; k < KN && t.n < MAXP; k++) {
+        if (std::isnan(up[k]) || std::isnan(down[k])) continue;
+        t.c[t.n] = k - KOFS + 0.5f;
+        t.v[t.n] = (up[k] + down[k]) / 2;
+        lag = fmaxf(lag, fabsf(up[k] - down[k]));
+        t.n++;
+    }
+    if (t.n < 6 || t.c[t.n - 1] - t.c[0] < 8) return cal_fail(now, "too few points: the feed shifts CN-TH too little", true);
+    for (int i = 2; i < t.n; i++)
+        if ((t.v[i] - t.v[i - 1]) * (t.v[1] - t.v[0]) <= 0)
+            return cal_fail(now, "the readings don't rise steadily: check the wiring, then calibrate again", true);
+    s_tab = t;
+    save_table();
+    s_corr = 0;
+    save_corr();
+    s_cal_error = nullptr;
+    ESP_LOGI(TAG, "Calibrated: %d points, %.1f to %.1f °C, %.3f to %.3f V (sweep lag up to %.0f mV)", t.n, t.c[0],
+             t.c[t.n - 1], t.v[0], t.v[t.n - 1], lag * 1000);
+    cal_end(now);
+}
+
+/** The sweep has reached a limit in the direction it moves (duty up: SIG up). */
+static bool cal_limit(int dir)
+{
+    int8_t t = s_state.inside;
+    if (dir > 0 ? s_volts > ADC_MAX : s_volts < ADC_MIN) return true;
+    return (t >= CAL_T_MAX && t > s_cal_t0) || (t <= CAL_T_MIN && t < s_cal_t0);
+}
+
+static void sample(Sample *s, int &n)
+{
+    if (n < MAXS) s[n++] = {(uint16_t)lroundf(s_volts * 1000), s_state.inside};
+}
+
+/** Every second: starts a calibration when due, runs it. */
+static void cal_tick(int64_t now)
+{
+    bool off = s_state.valid && !s_state.power && s_state.inside != -128;
+    if (!off) s_off_since = now;
+    portENTER_CRITICAL(&s_lock);
+    int8_t request = s_cal_request;
+    s_cal_request = 0;
+    portEXIT_CRITICAL(&s_lock);
+
+    if (s_cal == CAL_IDLE) {
+        // On its own only until there is a table; again on request.
+        bool due = request > 0 || (!s_tab.n && now - s_off_since >= CAL_OFF_US && now >= s_cal_retry_at);
+        if (!due || !off || !s_adc || std::isnan(s_volts)) return;
+        if (s_active) {
+            s_active = false;
+            set(Thermostat::Id, Thermostat::Attributes::RemoteSensing::Id, esp_matter_bitmap8(0));
+            espm_metric_set("heatpump_remote_active", "sensor=" ESPM_PAC_UID, "1", 0, ESPM_STATE);
+        } else {
+            feed_duty(s_volts / VCC); // holds SIG where it is
+        }
+        s_nup = s_ndown = 0;
+        s_cal_error = nullptr;
+        s_cal_rx = s_last_rx;
+        feed_enable(true);
+        cal_phase(CAL_TO_LOW, now);
+        ESP_LOGI(TAG, "Calibrating CN-TH, about 40 min: leave the unit off");
+        espm_metric_set("heatpump_calibrating", "sensor=" ESPM_PAC_UID, "1", 1, ESPM_STATE);
+        return;
+    }
+    if (request < 0) return cal_fail(now, "stopped over REST", false);
+    if (!off)
+        return cal_fail(now, s_state.valid && s_state.power ? "the unit was switched on" : "the unit went quiet", false);
+    if (std::isnan(s_volts)) return cal_fail(now, "no CN-TH voltage", true);
+    bool fresh = s_last_rx != s_cal_rx;
+    s_cal_rx = s_last_rx;
+
+    switch (s_cal) {
+    case CAL_TO_LOW:
+        if (s_duty <= D_MIN || cal_limit(-1)) {
+            s_cal_lo = s_duty;
+            cal_phase(CAL_HOLD_LOW, now);
+        } else {
+            feed_duty(s_duty - 3 * RAMP);
+        }
+        break;
+    case CAL_HOLD_LOW:
+        if (now - s_cal_at >= CAL_HOLD_US) cal_phase(CAL_UP, now);
+        break;
+    case CAL_UP:
+        if (fresh) sample(s_up, s_nup);
+        if (s_duty >= D_MAX || cal_limit(1)) cal_phase(CAL_HOLD_HIGH, now);
+        else feed_duty(s_duty + RAMP);
+        break;
+    case CAL_HOLD_HIGH:
+        if (now - s_cal_at >= CAL_TOP_US) cal_phase(CAL_DOWN, now);
+        break;
+    case CAL_DOWN:
+        if (fresh) sample(s_down, s_ndown);
+        if (s_duty <= s_cal_lo + 1e-4f || cal_limit(-1)) cal_finish(now);
+        else feed_duty(s_duty - RAMP);
+        break;
+    default:
+        break;
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -605,7 +836,9 @@ static void task(void *)
     for (;;) {
         esp_task_wdt_reset();
         int64_t now = esp_timer_get_time() / 1000;
-        if (now - last_poll >= ESPM_PAC_POLL_S * 1000 && can_send()) {
+        // Faster while calibrating: finer steps of the unit's reading.
+        int64_t every = s_cal != CAL_IDLE && ESPM_PAC_POLL_S > 2 ? 2000 : ESPM_PAC_POLL_S * 1000;
+        if (now - last_poll >= every && can_send()) {
             send(POLL_HEADER, poll);
             last_poll = now;
         }
@@ -618,6 +851,7 @@ static void task(void *)
             last_feed = now;
         }
         if (now - last_remote >= 1000) {
+            cal_tick(esp_timer_get_time());
             remote_tick();
             last_remote = now;
         }
@@ -679,6 +913,18 @@ static esp_err_t get_state(httpd_req_t *req)
     }
     cJSON *room = cJSON_AddObjectToObject(json, "room");
     cJSON_AddStringToObject(room, "source", !s_active ? "unit" : manual != NONE ? "manual" : "sensor");
+    cJSON *cal = cJSON_AddObjectToObject(room, "calibration");
+    CalPhase phase = s_cal;
+    const char *error = s_cal_error;
+    uint8_t n = s_tab.n;
+    cJSON_AddStringToObject(cal, "state", phase != CAL_IDLE ? "running" : n ? "done" : "none");
+    if (phase != CAL_IDLE) cJSON_AddStringToObject(cal, "phase", CAL_PHASES[phase]);
+    if (n) {
+        cJSON_AddNumberToObject(cal, "points", n);
+        cJSON_AddNumberToObject(cal, "from", s_tab.c[0]);
+        cJSON_AddNumberToObject(cal, "to", s_tab.c[n - 1]);
+    }
+    if (error) cJSON_AddStringToObject(cal, "error", error);
     cJSON_AddBoolToObject(room, "check", s_ok);
     if (!std::isnan(s_own)) cJSON_AddNumberToObject(room, "own", roundf((s_own + s_corr) * 10) / 10);
     cJSON_AddNumberToObject(room, "correction", roundf(s_corr * 100) / 100);
@@ -698,10 +944,23 @@ static esp_err_t post_state(httpd_req_t *req)
     if (!body) return ESP_FAIL;
     cJSON *power = cJSON_GetObjectItem(body, "power"), *mode = cJSON_GetObjectItem(body, "mode");
     cJSON *target = cJSON_GetObjectItem(body, "target"), *fan = cJSON_GetObjectItem(body, "fan");
-    cJSON *room = cJSON_GetObjectItem(body, "room");
+    cJSON *room = cJSON_GetObjectItem(body, "room"), *calibrate = cJSON_GetObjectItem(body, "calibrate");
     if (room && !(cJSON_IsNull(room) || (cJSON_IsNumber(room) && fabs(room->valuedouble) < 300))) {
         cJSON_Delete(body);
         return espm_send_error(req, 400, "room: a temperature in °C, or null to drop it");
+    }
+    if (calibrate && !cJSON_IsBool(calibrate)) {
+        cJSON_Delete(body);
+        return espm_send_error(req, 400, "calibrate: true to start, false to stop");
+    }
+    if (cJSON_IsTrue(calibrate) && (!s_state.valid || s_state.power || s_state.inside == -128)) {
+        cJSON_Delete(body);
+        return espm_send_error(req, 409, "calibrate: the unit must be online and off");
+    }
+    if (calibrate) {
+        portENTER_CRITICAL(&s_lock);
+        s_cal_request = cJSON_IsTrue(calibrate) ? 1 : -1;
+        portEXIT_CRITICAL(&s_lock);
     }
     if (power || mode || target || fan)
         change([&](State &w) {
@@ -754,12 +1013,12 @@ void espm_pac_init()
 void espm_pac_start()
 {
     s_timeout_us = (int64_t)(ESPM_PAC_TIMEOUT_MIN) * 60000000;
-    s_r25 = ESPM_PAC_R25;
-    s_beta = ESPM_PAC_BETA;
-    s_pull = ESPM_PAC_PULL;
-    s_to_gnd = ESPM_PAC_TO_GND;
     load_corr();
-    ESP_LOGI(TAG, "CN-TH correction %+.2f °C", s_corr);
+    load_table();
+    if (s_tab.n)
+        ESP_LOGI(TAG, "CN-TH calibrated %.1f to %.1f °C, correction %+.2f °C", s_tab.c[0], s_tab.c[s_tab.n - 1], s_corr);
+    else
+        ESP_LOGI(TAG, "CN-TH not calibrated yet: starts once the unit has been off for 10 min");
     sense_init();
 
     uart_config_t uart = {};
