@@ -10,6 +10,7 @@
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import { onMount, untrack } from 'svelte';
 	import {
+		ApiError,
 		Button,
 		MenuItem,
 		Notice,
@@ -29,6 +30,8 @@
 	let { device, pages, widgets, preview = false }: ShellProps = $props();
 
 	let authed = $state<boolean | undefined>(untrack(() => (preview ? true : undefined)));
+	/** The session check couldn't reach the device (rebooting, Wi-Fi): retrying, still logged in. */
+	let unreachable = $state(false);
 	// The firmware's name until the device tells its own (one firmware, many devices).
 	let name = $state(untrack(() => device.name));
 	let user = $state('');
@@ -129,16 +132,28 @@
 				})
 				.catch(() => {});
 			if (!getToken()) authed = false;
-			else
-				api<Identity>('/api/v1/auth/me').then(
-					(who) => {
-						identify(who);
-						authed = true;
-					},
-					() => (authed = false)
-				);
+			else checkSession();
 		}
+		return () => clearTimeout(retry);
 	});
+
+	let retry: ReturnType<typeof setTimeout> | undefined;
+	/** Only the device turning the token down logs out; not reaching it for a moment doesn't. */
+	function checkSession() {
+		api<Identity>('/api/v1/auth/me').then(
+			(who) => {
+				identify(who);
+				authed = true;
+			},
+			(err) => {
+				if (err instanceof ApiError && err.status < 500) authed = false;
+				else {
+					unreachable = true;
+					retry = setTimeout(checkSession, 3000);
+				}
+			}
+		);
+	}
 
 	async function login(e: SubmitEvent) {
 		e.preventDefault();
@@ -263,7 +278,11 @@
 	</header>
 
 	<main class="mx-auto max-w-5xl px-4 py-6">
-		{#if authed === false}
+		{#if authed === undefined && unreachable}
+			<div class="mx-auto mt-12 max-w-xs">
+				<Notice tone="warn">Can’t reach the device – trying again…</Notice>
+			</div>
+		{:else if authed === false}
 			<form
 				class="mx-auto mt-12 grid max-w-xs gap-3 rounded-card border border-border bg-surface p-6 shadow-card"
 				onsubmit={login}

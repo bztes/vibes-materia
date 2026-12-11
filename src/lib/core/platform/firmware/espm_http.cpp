@@ -33,9 +33,11 @@ struct Session {
     char token[33];
     int user;
 };
-static constexpr int MAX_SESSIONS = 16;
+static constexpr int MAX_SESSIONS = 32;
 static Session s_sessions[MAX_SESSIONS];
-static int s_next_session;
+/** When each session was last used (a counter): a new login replaces the least recently used. */
+static uint32_t s_used[MAX_SESSIONS];
+static uint32_t s_clock;
 
 /** The caller of the request being handled (the server runs one request at a time, in its task). */
 struct Caller {
@@ -86,7 +88,8 @@ bool espm_password_check(const char *stored, const char *password)
 }
 
 // Sessions are kept in the default NVS partition too, so a reboot doesn't log everybody out (a
-// session table of fixed layout; written on login, logout and password changes only).
+// session table of fixed layout; written on login, logout and password changes only). Last use is
+// tracked in memory and saved along with them. An older, shorter table is taken as it is.
 static const char *SESSION_NS = "espm_http";
 static bool s_sessions_loaded;
 
@@ -96,14 +99,16 @@ static void load_sessions()
     s_sessions_loaded = true;
     nvs_handle_t h;
     if (nvs_open(SESSION_NS, NVS_READONLY, &h) != ESP_OK) return;
-    Session stored[MAX_SESSIONS];
-    size_t len = sizeof(stored);
-    int32_t next = 0;
-    if (nvs_get_blob(h, "sessions", stored, &len) == ESP_OK && len == sizeof(stored) &&
-        nvs_get_i32(h, "next", &next) == ESP_OK && next >= 0 && next < MAX_SESSIONS) {
-        for (auto &s : stored) s.token[sizeof(s.token) - 1] = 0;
-        memcpy(s_sessions, stored, sizeof(stored));
-        s_next_session = next;
+    // A buffer bigger than the stored blob is fine: the read sets len to what was stored.
+    size_t len = sizeof(s_sessions);
+    if (nvs_get_blob(h, "sessions", s_sessions, &len) == ESP_OK) {
+        if (len % sizeof(Session)) memset(s_sessions, 0, sizeof(s_sessions));
+        for (auto &s : s_sessions) s.token[sizeof(s.token) - 1] = 0;
+        len = sizeof(s_used);
+        if (nvs_get_blob(h, "used", s_used, &len) == ESP_OK && len % sizeof(uint32_t))
+            memset(s_used, 0, sizeof(s_used));
+        for (uint32_t u : s_used)
+            if (u > s_clock) s_clock = u;
     }
     nvs_close(h);
 }
@@ -114,7 +119,7 @@ static void save_sessions()
     esp_err_t err = nvs_open(SESSION_NS, NVS_READWRITE, &h);
     if (err == ESP_OK) {
         err = nvs_set_blob(h, "sessions", s_sessions, sizeof(s_sessions));
-        if (err == ESP_OK) err = nvs_set_i32(h, "next", s_next_session);
+        if (err == ESP_OK) err = nvs_set_blob(h, "used", s_used, sizeof(s_used));
         if (err == ESP_OK) err = nvs_commit(h);
         nvs_close(h);
     }
@@ -124,8 +129,17 @@ static void save_sessions()
 const char *espm_session_create(int user)
 {
     load_sessions();
-    Session &s = s_sessions[s_next_session];
-    s_next_session = (s_next_session + 1) % MAX_SESSIONS;
+    // A free slot, else the session unused for longest (not one somebody is still using).
+    int slot = 0;
+    for (int i = 0; i < MAX_SESSIONS; i++) {
+        if (!s_sessions[i].token[0]) {
+            slot = i;
+            break;
+        }
+        if (s_used[i] < s_used[slot]) slot = i;
+    }
+    Session &s = s_sessions[slot];
+    s_used[slot] = ++s_clock;
     for (int i = 0; i < 32; i += 8) snprintf(s.token + i, 9, "%08lx", (unsigned long)esp_random());
     s.user = user;
     save_sessions();
@@ -166,6 +180,7 @@ static Caller identify(httpd_req_t *req)
     load_sessions();
     for (auto &s : s_sessions) {
         if (!s.token[0] || !secret_eq(token, s.token)) continue;
+        s_used[&s - s_sessions] = ++s_clock;
         int role = role_of(s.user);
         if (role < 0) return {};
         return {true, role == 1, s.user};
