@@ -1,5 +1,17 @@
 # vibes-espmatter
 
+## 0.14.0
+
+### Minor Changes
+
+- [`f1f5b53`](https://github.com/bztes/vibes-materia/commit/f1f5b5399ba0803af39d441926273353138c129c) Thanks [@bztes](https://github.com/bztes)! - Automations get an Upcoming tab and a tab per kind
+
+### Patch Changes
+
+- [`618761e`](https://github.com/bztes/vibes-materia/commit/618761e503059dedafb2710d69ac0c438f2276dc) Thanks [@bztes](https://github.com/bztes)! - Keep device web UI sessions when the device is briefly unreachable or others log in
+
+- [`c40a18c`](https://github.com/bztes/vibes-materia/commit/c40a18c624b58f97232d403236b41c894383d38b) Thanks [@bztes](https://github.com/bztes)! - Page no longer scrolls behind an open dialog
+
 ## 0.13.0
 
 ### Minor Changes
