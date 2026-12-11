@@ -53,3 +53,10 @@
 			</footer>{/if}
 	{/if}
 </dialog>
+
+<style>
+	/* The page behind a modal dialog doesn't scroll. */
+	:global(html:has(dialog:modal)) {
+		overflow: hidden;
+	}
+</style>
