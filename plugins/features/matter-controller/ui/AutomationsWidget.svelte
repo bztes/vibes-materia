@@ -1,53 +1,23 @@
 <!--
   Automations of the account (admins: everyone's), run by the hub (espm_automations.cpp): a button
   of a Matter switch, a time of day, a one-off time or a sensor value controls devices or scenes.
-  Made and edited in AutomationDialog. Only what the account may use is offered.
+  One kind per list (a tab each). Made and edited in AutomationDialog. Only what the account may use
+  is offered.
 -->
 <script lang="ts">
 	import Plus from '@lucide/svelte/icons/plus';
-	import {
-		api,
-		Badge,
-		Button,
-		errorText,
-		Input,
-		Notice,
-		Poll,
-		Select,
-		Toggle
-	} from '#sdk/device-ui';
+	import { api, Badge, Button, errorText, Input, Notice, Toggle } from '#sdk/device-ui';
 	import AutomationDialog from './AutomationDialog.svelte';
-	import { CLUSTER, allTags, type Node } from './matter';
-	import { sensors } from './watches';
-	import {
-		WEEKDAYS,
-		agoText,
-		controllables,
-		endpointsWith,
-		timeText,
-		type Action,
-		type Clock,
-		type Rule,
-		type Scene
-	} from './automations';
-	import { KINDS, actionText, whenText, type Kind, type Lists } from './describe';
+	import { AutomationData } from './data.svelte';
+	import { allTags } from './matter';
+	import { WEEKDAYS, agoText, timeText, type Action, type Rule } from './automations';
+	import { KINDS, actionText, whenText, type Kind } from './describe';
 
-	const rules = new Poll<{ rules: Rule[]; clock: Clock; max: number }>(
-		'/api/v1/controller/automations',
-		30000
-	);
-	const nodes = new Poll<{ nodes: Node[] }>('/api/v1/controller/nodes', 30000);
-	const scenes = new Poll<{ scenes: Scene[] }>('/api/v1/controller/scenes', 30000);
+	let { kind }: { kind: Kind } = $props();
 
-	const all = $derived(nodes.current?.nodes ?? []);
-	const lists: Lists = $derived({
-		buttons: endpointsWith(all, CLUSTER.switch, 'button'),
-		targets: controllables(all),
-		sensors: sensors(all),
-		scenes: scenes.current?.scenes ?? []
-	});
-	const targets = $derived(lists.targets);
-	const sceneList = $derived(lists.scenes);
+	const data = new AutomationData();
+	const { rules, nodes } = data;
+	const lists = $derived(data.lists);
 
 	/** The open dialog: for a new automation (with these tags), or the edited one. */
 	let dialog = $state<{ rule?: Rule; tags?: string[] }>();
@@ -90,11 +60,10 @@
 		whenText(rule.trigger, lists, rule.enabled ? rules.current?.clock.now : undefined);
 	const then = (a: Action) => actionText(a, lists);
 
-	// The list: grouped by tag, sorted by kind and time, narrowed by search and kind.
+	// The list: grouped by tag, sorted by time, narrowed by search.
 	let query = $state('');
-	let shownKind = $state<Kind | 'all' | 'problem'>('all');
-	const ruleList = $derived(rules.current?.rules ?? []);
-	const kindOf = (rule: Rule) => (rule.trigger.type === 'unknown' ? undefined : rule.trigger.type);
+	const ruleList = $derived((rules.current?.rules ?? []).filter((r) => r.trigger.type === kind));
+	const timed = $derived(kind === 'time' || kind === 'once');
 	const failing = (rule: Rule) => rule.enabled && !!rule.problem;
 	const sortKey = (rule: Rule) => {
 		const t = rule.trigger;
@@ -106,40 +75,14 @@
 		[rule.name, when(rule), ...rule.actions.map(then), rule.owner, ...(rule.tags ?? [])].some((s) =>
 			s.toLowerCase().includes(q)
 		);
-	const filterOptions = $derived([
-		{ value: 'all', label: `All kinds (${ruleList.length})` },
-		...KINDS.map((k) => ({ ...k, n: ruleList.filter((r) => kindOf(r) === k.id).length }))
-			.filter((k) => k.n)
-			.map((k) => ({ value: k.id, label: `${k.title} (${k.n})` })),
-		...(ruleList.some(failing)
-			? [{ value: 'problem', label: `Not running (${ruleList.filter(failing).length})` }]
-			: [])
-	]);
-	/** The picked filter, or all when it has nothing left. */
-	const only = $derived(
-		filterOptions.length > 2 && filterOptions.some((o) => o.value === shownKind) ? shownKind : 'all'
-	);
 	const tags = $derived(allTags(ruleList));
-	const kindDef = (rule: Rule) => KINDS.find((k) => k.id === kindOf(rule));
-	/** Unknown kinds last. */
-	const kindRank = (rule: Rule) => {
-		const i = KINDS.findIndex((k) => k.id === kindOf(rule));
-		return i < 0 ? KINDS.length : i;
-	};
 	const groups = $derived.by(() => {
 		const q = query.trim().toLowerCase();
 		const shown = ruleList
-			.filter(
-				(r) =>
-					(only === 'all' || (only === 'problem' ? failing(r) : kindOf(r) === only)) &&
-					(!q || matches(r, q))
-			)
+			.filter((r) => !q || matches(r, q))
 			.sort(
 				(a, b) =>
-					kindRank(a) - kindRank(b) ||
-					sortKey(a) - sortKey(b) ||
-					when(a).localeCompare(when(b)) ||
-					a.name.localeCompare(b.name)
+					sortKey(a) - sortKey(b) || when(a).localeCompare(when(b)) || a.name.localeCompare(b.name)
 			);
 		if (!tags.length) return shown.length ? [{ key: 'all', title: '', rules: shown }] : [];
 		/** One with several tags shows in each of their groups. */
@@ -155,8 +98,18 @@
 		return groups.filter((g) => g.rules.length);
 	});
 
-	/** Something to control: automations can be added. */
-	const canControl = $derived(targets.length > 0 || sceneList.length > 0);
+	const hasTargets = $derived(lists.targets.length > 0 || lists.scenes.length > 0);
+	/** For buttons and sensors: what to pair first to start one. */
+	const missing = $derived(
+		kind === 'button' && !lists.buttons.length
+			? 'Pair a switch or remote (a device with buttons) first.'
+			: kind === 'value' && !lists.sensors.length
+				? 'Pair a sensor first.'
+				: undefined
+	);
+	/** Something to control, and for buttons and sensors something to start them: they can be added. */
+	const canControl = $derived(hasTargets && !missing);
+	const kindDef = $derived(KINDS.find((k) => k.id === kind)!);
 	const full = $derived((rules.current?.rules.length ?? 0) >= (rules.current?.max ?? 0));
 
 	const clockText = $derived.by(() => {
@@ -168,7 +121,9 @@
 
 {#if rules.current && nodes.current}
 	<div class="mb-3 flex flex-wrap items-center gap-2">
-		{#if rules.current.clock.synced}
+		{#if !timed}
+			<p class="m-0 flex-1 text-xs text-muted">{kindDef.text}</p>
+		{:else if rules.current.clock.synced}
 			<p class="m-0 flex-1 text-xs text-muted">Hub time: {clockText}</p>
 		{:else}
 			<div class="flex-1">
@@ -195,16 +150,6 @@
 						bind:value={query}
 					/>
 				</div>
-				{#if filterOptions.length > 2}
-					<div class="w-48">
-						<Select
-							aria-label="Show"
-							value={only}
-							groups={[{ label: '', options: filterOptions }]}
-							onchange={({ currentTarget: { value: v } }) => (shownKind = v as typeof shownKind)}
-						/>
-					</div>
-				{/if}
 			</div>
 		{/if}
 		{#each groups as group (group.key)}
@@ -235,7 +180,6 @@
 				{/if}
 				<ul class="grid gap-1.5">
 					{#each group.rules as rule (rule.id)}
-						{@const kind = kindDef(rule)}
 						<li
 							class="flex items-center gap-3 rounded-lg border border-border bg-surface-2/50 px-3 py-2"
 						>
@@ -245,18 +189,11 @@
 								disabled={busy}
 								onchange={(on) => setEnabled(rule, on)}
 							/>
-							<span
-								class="grid size-8 shrink-0 place-items-center rounded-full bg-accent-soft text-accent"
-								class:opacity-50={!rule.enabled}
-								title={kind?.title ?? 'Unknown trigger'}
-							>
-								{#if kind}<kind.icon size={16} aria-label={kind.title} />{:else}?{/if}
-							</span>
 							<div class="grid min-w-0 flex-1 gap-0.5 text-sm" class:text-muted={!rule.enabled}>
 								<span class="flex min-w-0 flex-wrap items-center gap-1.5">
 									<span class="truncate font-semibold">{rule.name || when(rule)}</span>
 									{#each (rule.tags ?? []).filter((t) => t !== group.tag) as tag (tag)}
-										<Badge tone="accent" class="py-px text-[0.6875rem]">{tag}</Badge>
+										<Badge tone="accent" class="py-px text-xs">{tag}</Badge>
 									{/each}
 								</span>
 								<span class="text-xs text-muted">
@@ -283,8 +220,10 @@
 		{:else}
 			<p class="text-sm text-muted">No automation matches.</p>
 		{/each}
-	{:else if targets.length || sceneList.length}
-		<p class="text-sm text-muted">No automations yet.</p>
+	{:else if canControl}
+		<p class="text-sm text-muted">No {kindDef.title.toLowerCase()} automations yet.</p>
+	{:else if hasTargets}
+		<p class="text-sm text-muted">{missing}</p>
 	{:else}
 		<p class="text-sm text-muted">There are no devices you may control yet.</p>
 	{/if}
@@ -299,6 +238,7 @@
 	<AutomationDialog
 		rule={dialog.rule}
 		tags={dialog.tags}
+		{kind}
 		{lists}
 		knownTags={tags}
 		now={rules.current?.clock.now}

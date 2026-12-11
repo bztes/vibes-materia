@@ -1,4 +1,6 @@
-/** Classes shared by the automation dialog's parts. */
+/** Classes and dial formats shared by the automation dialog's parts. */
+import { timeText } from './automations';
+
 export const panel = 'flex flex-wrap items-center justify-center gap-x-4 gap-y-3';
 export const side = 'grid min-w-48 flex-1 content-center gap-2';
 export const choice = (on: boolean) =>
@@ -10,3 +12,24 @@ export const choice = (on: boolean) =>
 	].join(' ');
 export const withUnit = (unit?: string) => (v: number) =>
 	[String(v), unit ?? ''] as [string, string];
+
+/** Dial settings: a time of day, a duration in minutes (spread with their own min, max, label). */
+export const clockDial = {
+	min: 0,
+	max: 1439,
+	step: 5,
+	turn: 720,
+	wrap: 1440,
+	label: 'Time',
+	format: (v: number): [string, string] => [timeText(v), '']
+};
+export const durationDial = {
+	step: (v: number) => (v < 60 ? 1 : 5),
+	turn: 60,
+	format: (v: number): [string, string] => {
+		if (v < 60) return [String(v), 'min'];
+		const m = v % 60;
+		return [`${Math.floor(v / 60)} h`, m ? `${m} min` : ''];
+	}
+};
+export const hint = 'm-0 text-xs text-muted';

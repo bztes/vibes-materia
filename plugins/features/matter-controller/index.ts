@@ -657,20 +657,38 @@ export default defineFeature({
 			out.ui(
 				{
 					page: 'automations',
-					file: 'AutomationsWidget.svelte',
-					title: 'Automations',
-					tab: 'Automations',
+					file: 'UpcomingWidget.svelte',
+					title: 'Upcoming',
+					tab: 'Upcoming',
 					wide: true,
 					order: 1,
 					access: 'account'
 				},
+				// One tab per kind of automation.
+				...(
+					[
+						['time', 'Repeating'],
+						['once', 'Once'],
+						['button', 'Buttons'],
+						['value', 'Sensors']
+					] as const
+				).map(([kind, tab], i) => ({
+					page: 'automations',
+					file: 'AutomationsWidget.svelte',
+					title: tab,
+					tab,
+					wide: true,
+					order: 2 + i,
+					access: 'account' as const,
+					props: { kind }
+				})),
 				{
 					page: 'automations',
 					file: 'ScenesWidget.svelte',
 					title: 'Scenes',
 					tab: 'Scenes',
 					wide: true,
-					order: 2,
+					order: 6,
 					access: 'account'
 				}
 			);

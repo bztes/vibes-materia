@@ -1,6 +1,7 @@
 import type { Story } from '#sdk/device-ui';
 import AccountsWidget from './ui/AccountsWidget.svelte';
 import AutomationsWidget from './ui/AutomationsWidget.svelte';
+import UpcomingWidget from './ui/UpcomingWidget.svelte';
 import DevicesWidget from './ui/DevicesWidget.svelte';
 import NodesWidget from './ui/NodesWidget.svelte';
 import ScenesBar from './ui/ScenesBar.svelte';
@@ -119,6 +120,144 @@ const ACCOUNTS = {
 		{ id: 0, name: 'admin', admin: true, builtin: true },
 		{ id: 2, name: 'anna', admin: false }
 	]
+};
+
+/** A hub with automations of every kind. */
+const AUTOMATIONS_API = {
+	'POST /api/v1/controller/automations': { ok: true, id: 4 },
+	'/api/v1/auth/accounts': ACCOUNTS,
+	'/api/v1/controller/automations': {
+		clock: { synced: true, minute: 452, weekday: 5, zone: 'CET', now: STORY_NOW },
+		max: 32,
+		rules: [
+			{
+				id: 5,
+				name: 'Tea',
+				enabled: true,
+				owner: 'admin',
+				ownerId: 0,
+				mine: true,
+				active: true,
+				trigger: { type: 'once', at: STORY_NOW + 8 * 60 },
+				actions: [{ type: 'endpoint', node: 19, endpoint: 1, command: 'off' }]
+			},
+			{
+				id: 1,
+				lastRun: STORY_NOW - 5 * 60,
+				name: '',
+				enabled: true,
+				owner: 'admin',
+				ownerId: 0,
+				mine: true,
+				active: true,
+				trigger: { type: 'button', node: 22, endpoint: 1, gesture: 'press' },
+				actions: [{ type: 'endpoint', node: 16, endpoint: 1, command: 'toggle' }]
+			},
+			{
+				id: 2,
+				lastRun: STORY_NOW - 32 * 60,
+				name: 'Morning',
+				tags: ['Bedroom'],
+				enabled: true,
+				owner: 'admin',
+				ownerId: 0,
+				mine: true,
+				active: true,
+				trigger: { type: 'time', minute: 420, days: 0x3e },
+				actions: [{ type: 'scene', scene: 1, command: 'activate' }]
+			},
+			{
+				id: 3,
+				lastRun: STORY_NOW - 3 * 86400,
+				name: 'Night light',
+				tags: ['Bedroom', 'Lights'],
+				enabled: false,
+				owner: 'admin',
+				ownerId: 0,
+				mine: true,
+				active: false,
+				trigger: { type: 'time', minute: 1350, days: 0x7f },
+				actions: [{ type: 'endpoint', node: 16, endpoint: 1, command: 'level', level: 25 }]
+			},
+			{
+				id: 4,
+				lastRun: STORY_NOW - 2 * 86400,
+				name: '',
+				enabled: true,
+				owner: 'anna',
+				ownerId: 2,
+				mine: false,
+				active: false,
+				problem: 'no access to the device any more',
+				trigger: { type: 'button', node: 22, endpoint: 2, gesture: 'double' },
+				actions: [{ type: 'endpoint', node: 19, endpoint: 2, command: 'off' }]
+			},
+			{
+				id: 6,
+				lastRun: STORY_NOW - 4 * 3600,
+				name: 'Airing',
+				tags: ['Living room'],
+				enabled: true,
+				owner: 'admin',
+				ownerId: 0,
+				mine: true,
+				active: true,
+				trigger: {
+					type: 'value',
+					node: 25,
+					endpoint: 1,
+					key: 'stateValue',
+					below: 0.5,
+					for: 120
+				},
+				actions: [
+					{
+						type: 'write',
+						node: 26,
+						endpoint: 1,
+						cluster: 0x0201,
+						attribute: 0x1c,
+						valueType: 'U8',
+						value: 0,
+						preset: 'systemMode',
+						arg: 0
+					}
+				]
+			},
+			{
+				id: 7,
+				name: '',
+				enabled: true,
+				owner: 'admin',
+				ownerId: 0,
+				mine: true,
+				active: true,
+				trigger: {
+					type: 'value',
+					node: 26,
+					endpoint: 1,
+					key: 'localTemperature',
+					below: 18,
+					hysteresis: 0.5
+				},
+				actions: [
+					{
+						type: 'write',
+						node: 26,
+						endpoint: 1,
+						cluster: 0x0201,
+						attribute: 0x12,
+						valueType: 'I16',
+						value: 2200,
+						preset: 'heatingSetpoint',
+						arg: 22
+					}
+				]
+			}
+		]
+	},
+	'/api/v1/controller/scenes': SCENES,
+	'/api/v1/controller/nodes': { nodes: AUTOMATION_NODES }
 };
 
 export default [
@@ -426,18 +565,41 @@ export default [
 		}
 	},
 	{
-		name: 'Automations',
+		name: 'Upcoming',
 		page: 'automations',
-		component: AutomationsWidget,
-		tab: 'Automations',
+		component: UpcomingWidget,
+		tab: 'Upcoming',
 		wide: true,
 		api: {
-			'POST /api/v1/controller/automations': { ok: true, id: 4 },
 			'/api/v1/auth/accounts': ACCOUNTS,
 			'/api/v1/controller/automations': {
 				clock: { synced: true, minute: 452, weekday: 5, zone: 'CET', now: STORY_NOW },
 				max: 32,
 				rules: [
+					{
+						id: 2,
+						lastRun: STORY_NOW - 32 * 60,
+						name: 'Morning',
+						enabled: true,
+						owner: 'admin',
+						ownerId: 0,
+						mine: true,
+						active: true,
+						trigger: { type: 'time', minute: 420, days: 0x3e },
+						actions: [{ type: 'scene', scene: 1, command: 'activate' }]
+					},
+					{
+						id: 8,
+						lastRun: STORY_NOW - 86400 - 22 * 60,
+						name: 'Coffee',
+						enabled: true,
+						owner: 'admin',
+						ownerId: 0,
+						mine: true,
+						active: true,
+						trigger: { type: 'time', minute: 430, days: 0x7f },
+						actions: [{ type: 'endpoint', node: 19, endpoint: 1, command: 'on' }]
+					},
 					{
 						id: 5,
 						name: 'Tea',
@@ -450,117 +612,26 @@ export default [
 						actions: [{ type: 'endpoint', node: 19, endpoint: 1, command: 'off' }]
 					},
 					{
-						id: 1,
-						lastRun: STORY_NOW - 5 * 60,
-						name: '',
+						id: 9,
+						name: 'Reading',
 						enabled: true,
 						owner: 'admin',
 						ownerId: 0,
 						mine: true,
 						active: true,
-						trigger: { type: 'button', node: 22, endpoint: 1, gesture: 'press' },
-						actions: [{ type: 'endpoint', node: 16, endpoint: 1, command: 'toggle' }]
-					},
-					{
-						id: 2,
-						lastRun: STORY_NOW - 32 * 60,
-						name: 'Morning',
-						tags: ['Bedroom'],
-						enabled: true,
-						owner: 'admin',
-						ownerId: 0,
-						mine: true,
-						active: true,
-						trigger: { type: 'time', minute: 420, days: 0x3e },
-						actions: [{ type: 'scene', scene: 1, command: 'activate' }]
-					},
-					{
-						id: 3,
-						lastRun: STORY_NOW - 3 * 86400,
-						name: 'Night light',
-						tags: ['Bedroom', 'Lights'],
-						enabled: false,
-						owner: 'admin',
-						ownerId: 0,
-						mine: true,
-						active: false,
 						trigger: { type: 'time', minute: 1350, days: 0x7f },
-						actions: [{ type: 'endpoint', node: 16, endpoint: 1, command: 'level', level: 25 }]
+						actions: [{ type: 'endpoint', node: 16, endpoint: 1, command: 'level', level: 60 }]
 					},
 					{
-						id: 4,
-						lastRun: STORY_NOW - 2 * 86400,
-						name: '',
-						enabled: true,
-						owner: 'anna',
-						ownerId: 2,
-						mine: false,
-						active: false,
-						problem: 'no access to the device any more',
-						trigger: { type: 'button', node: 22, endpoint: 2, gesture: 'double' },
-						actions: [{ type: 'endpoint', node: 19, endpoint: 2, command: 'off' }]
-					},
-					{
-						id: 6,
-						lastRun: STORY_NOW - 4 * 3600,
-						name: 'Airing',
-						tags: ['Living room'],
+						id: 10,
+						name: 'Lights out',
 						enabled: true,
 						owner: 'admin',
 						ownerId: 0,
 						mine: true,
 						active: true,
-						trigger: {
-							type: 'value',
-							node: 25,
-							endpoint: 1,
-							key: 'stateValue',
-							below: 0.5,
-							for: 120
-						},
-						actions: [
-							{
-								type: 'write',
-								node: 26,
-								endpoint: 1,
-								cluster: 0x0201,
-								attribute: 0x1c,
-								valueType: 'U8',
-								value: 0,
-								preset: 'systemMode',
-								arg: 0
-							}
-						]
-					},
-					{
-						id: 7,
-						name: '',
-						enabled: true,
-						owner: 'admin',
-						ownerId: 0,
-						mine: true,
-						active: true,
-						trigger: {
-							type: 'value',
-							node: 26,
-							endpoint: 1,
-							key: 'localTemperature',
-							below: 18,
-							hysteresis: 0.5
-						},
-						actions: [
-							{
-								type: 'write',
-								node: 26,
-								endpoint: 1,
-								cluster: 0x0201,
-								attribute: 0x12,
-								valueType: 'I16',
-								value: 2200,
-								preset: 'heatingSetpoint',
-								arg: 22
-							}
-						]
+						trigger: { type: 'time', minute: 1350, days: 0x7f },
+						actions: [{ type: 'endpoint', node: 16, endpoint: 1, command: 'off' }]
 					}
 				]
 			},
@@ -568,11 +639,29 @@ export default [
 			'/api/v1/controller/nodes': { nodes: AUTOMATION_NODES }
 		}
 	},
-	{
-		name: 'Automations (no switch, no clock)',
+	// A tab per kind of automation, all from the same hub.
+	...(
+		[
+			['time', 'Repeating'],
+			['once', 'Once'],
+			['button', 'Buttons'],
+			['value', 'Sensors']
+		] as const
+	).map(([kind, tab]) => ({
+		name: tab,
 		page: 'automations',
 		component: AutomationsWidget,
-		tab: 'Automations',
+		tab,
+		wide: true,
+		props: { kind },
+		api: AUTOMATIONS_API
+	})),
+	{
+		name: 'Buttons (no switch, no clock)',
+		page: 'automations',
+		component: AutomationsWidget,
+		tab: 'Buttons',
+		props: { kind: 'button' },
 		api: {
 			'/api/v1/controller/automations': { clock: { synced: false }, max: 32, rules: [] },
 			'/api/v1/controller/scenes': { max: 16, scenes: [] },

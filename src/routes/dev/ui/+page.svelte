@@ -26,9 +26,12 @@
 		return stories[key.slice(0, at)]?.find((s) => s.name === key.slice(at + 1));
 	});
 
-	/** The shell with the first story of every widget, all mocks merged (first story wins). */
+	/**
+	 * The shell with the first story of every widget on each of its tabs (one widget may serve
+	 * several, with other props), all mocks merged (first story wins).
+	 */
 	const all = widgetStories.filter(
-		(s, i) => widgetStories.findIndex((o) => o.component === s.component) === i
+		(s, i) => widgetStories.findIndex((o) => o.component === s.component && o.tab === s.tab) === i
 	);
 	/** What the spot items and value targets fetch, under every story's own answers. */
 	const spotApi = Object.assign(
