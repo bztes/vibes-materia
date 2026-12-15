@@ -22,7 +22,6 @@
 		rule,
 		kind: kind0 = 'timed',
 		lists,
-		tags: tags0 = [],
 		knownTags = [],
 		now: hubNow,
 		onclose,
@@ -33,8 +32,6 @@
 		/** A new automation's kind; an edited one keeps its own. */
 		kind?: Kind;
 		lists: Lists;
-		/** A new automation's tags to start with. */
-		tags?: string[];
 		/** Tags of the other automations, suggested. */
 		knownTags?: string[];
 		/** The hub's Unix time. */
@@ -55,7 +52,7 @@
 	let confirmDelete = $state(false);
 	let name = $state(start?.name ?? '');
 	let owner = $state(start?.ownerId);
-	let tags = $state([...(start?.tags ?? untrack(() => tags0))]);
+	let tags = $state([...(start?.tags ?? [])]);
 	/** What starts it: the kind's form, its `value` none while incomplete. */
 	const form =
 		kind === 'timed'

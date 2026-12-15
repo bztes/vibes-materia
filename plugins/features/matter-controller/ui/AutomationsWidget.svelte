@@ -7,7 +7,6 @@
   page header, without one (a preview) above the cards.
 -->
 <script lang="ts">
-	import Plus from '@lucide/svelte/icons/plus';
 	import type { ComponentProps } from 'svelte';
 	import {
 		api,
@@ -35,8 +34,8 @@
 	const { rules, nodes } = data;
 	const lists = $derived(data.lists);
 
-	/** The open dialog: for a new automation (of this kind, with these tags), or the edited one. */
-	let dialog = $state<{ rule?: Rule; tags?: string[]; kind?: Kind }>();
+	/** The open dialog: for a new automation (of this kind), or the edited one. */
+	let dialog = $state<{ rule?: Rule; kind?: Kind }>();
 	let busy = $state(false);
 	let status = $state<{ tone: 'ok' | 'err'; text: string }>();
 
@@ -125,7 +124,7 @@
 				? 'Pair a sensor first.'
 				: undefined;
 	const missing = $derived(missingFor(kind));
-	/** Something to control, and for buttons and sensors something to start them: they can be added. */
+	/** Something to control, and for buttons and sensors something to start them. */
 	const canControl = $derived(hasTargets && !missing);
 	// `kind` can be unset while the page tears down (leaving it): fall back to the first.
 	const kindDef = $derived(KINDS.find((k) => k.id === kind) ?? KINDS[0]);
@@ -191,56 +190,43 @@
 
 {#if rules.current && nodes.current}
 	<div class="grid gap-4">
-		<!-- Above the cards: about the kind (or the hub's unset clock), search, adding. -->
-		<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-			{#if timed && !rules.current.clock.synced}
-				<div class="flex-1">
-					<Notice tone="warn"
-						>The hub’s clock is not set yet – timed automations start once it is.</Notice
-					>
-				</div>
-			{:else}
-				<p class="m-0 flex-1 text-sm text-muted">{(hasTargets && missing) || kindDef.text}</p>
-			{/if}
-			{#if ruleList.length > 4}
-				<div class="w-full sm:w-64">
-					<Input
-						type="search"
-						placeholder="Search name, tag, device or scene…"
-						aria-label="Search automations"
-						bind:value={query}
-					/>
-				</div>
-			{/if}
-			{#if !inHeader}{@render add()}{/if}
-		</div>
+		<!-- Above the cards: the hub's unset clock, search, adding. -->
+		{#if (timed && !rules.current.clock.synced) || ruleList.length > 4 || !inHeader}
+			<div class="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
+				{#if timed && !rules.current.clock.synced}
+					<div class="flex-1">
+						<Notice tone="warn"
+							>The hub’s clock is not set yet – timed automations start once it is.</Notice
+						>
+					</div>
+				{/if}
+				{#if ruleList.length > 4}
+					<div class="w-full sm:w-64">
+						<Input
+							type="search"
+							placeholder="Search name, tag, device or scene…"
+							aria-label="Search automations"
+							bind:value={query}
+						/>
+					</div>
+				{/if}
+				{#if !inHeader}{@render add()}{/if}
+			</div>
+		{/if}
 		{#if status && !dialog}<Notice tone={status.tone}>{status.text}</Notice>{/if}
 
 		<div class="grid items-start gap-4 sm:grid-cols-2">
 			{#if ruleList.length}
 				{#each groups as group (group.key)}
 					{#snippet actions()}
-						<span class="text-xs text-muted">{group.rules.length}</span>
-						{#if canControl && !full}
-							<Button
-								size="sm"
-								variant="ghost"
-								disabled={busy}
-								aria-label="Add automation to {group.title}"
-								onclick={() => (dialog = { kind, tags: group.tag ? [group.tag] : undefined })}
-								><Plus size={14} /> Add</Button
-							>
-						{/if}
-						{#if tags.length}
-							<Toggle
-								checked={group.rules.every((r) => r.enabled)}
-								label="All of {group.title} enabled"
-								disabled={busy}
-								onchange={(on) => setAllEnabled(group.rules, on)}
-							/>
-						{/if}
+						<Toggle
+							checked={group.rules.every((r) => r.enabled)}
+							label="All of {group.title} enabled"
+							disabled={busy}
+							onchange={(on) => setAllEnabled(group.rules, on)}
+						/>
 					{/snippet}
-					<Card title={group.title} {actions}>
+					<Card title={group.title} actions={tags.length ? actions : undefined}>
 						<ul class="m-0 grid list-none gap-1.5 p-0">
 							{#each group.rules as rule (rule.id)}{@render ruleRow(rule, group.tag)}{/each}
 						</ul>
@@ -274,7 +260,6 @@
 {#if dialog}
 	<AutomationDialog
 		rule={dialog.rule}
-		tags={dialog.tags}
 		kind={dialog.kind}
 		{lists}
 		knownTags={tags}
