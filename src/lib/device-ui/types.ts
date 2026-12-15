@@ -14,7 +14,7 @@ export interface ShellWidget {
 	page: string;
 	title: string;
 	wide?: boolean;
-	/** Tab of its page (default `General`); a page with one tab shows no tab bar. */
+	/** Tab (subpage) of its page (default `General`); a page with one tab has no subpages. */
 	tab?: string;
 	/** Full width, no card and title. */
 	plain?: boolean;
