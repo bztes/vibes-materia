@@ -73,24 +73,23 @@ describe('hub', () => {
 		expect(pages(hub)).toEqual(['settings']);
 	});
 
-	it('adds automations and scenes with a page each for every account', () => {
+	it('adds automations with a page for every account and scenes to the dashboard', () => {
 		const hub = createConfig('hub', 'Hub');
 		hub.features['matter-controller'].automations = true;
 		const a = assemble(hub, { version: 1, buildId: 'b1' });
-		expect(a.pages.map((p) => p.id)).toEqual(['dashboard', 'automations', 'scenes', 'settings']);
+		expect(a.pages.map((p) => p.id)).toEqual(['dashboard', 'automations', 'settings']);
 		const shown = (page: string) =>
 			a.widgets.filter((w) => w.page === page && w.access === 'account').map((w) => w.file);
 		expect(shown('automations')).toEqual(Array(3).fill('AutomationsWidget.svelte'));
-		expect(shown('scenes')).toEqual(['ScenesWidget.svelte']);
 		// A tab per kind of automation.
 		expect(
 			a.widgets.filter((w) => w.file === 'AutomationsWidget.svelte').map((w) => w.props?.kind)
 		).toEqual(['timed', 'button', 'value']);
-		// Scenes activated on the dashboard, managed on their own page.
-		expect(shown('dashboard')).toContain('ScenesBar.svelte');
+		// Scenes are in the dashboard's groups, not on a page of their own.
+		expect(a.widgets.find((w) => w.file === 'NodesWidget.svelte')?.props).toEqual({ scenes: true });
 		hub.features['matter-controller'].dashboard = false;
 		const b = assemble(hub, { version: 1, buildId: 'b1' });
-		expect(b.widgets.some((w) => w.file === 'ScenesBar.svelte')).toBe(false);
+		expect(b.pages.map((p) => p.id)).toEqual(['automations', 'settings']);
 		const [main] = generate(a, (ref) => `// ${ref.dir}/${ref.file}`, 1);
 		const config = main.files['main/espm_config.h'];
 		expect(config).toContain('#define ESPM_CTRL_AUTOMATIONS 1');

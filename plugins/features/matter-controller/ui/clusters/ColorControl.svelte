@@ -1,13 +1,12 @@
 <!-- Color Control cluster (0x0300): color temperature slider (tunable white). -->
 <script lang="ts">
 	import Range from './Range.svelte';
-	import { ACTIONS, send } from '../actions';
+	import { ACTIONS, kelvin, send, WARMTH_TRACK } from '../actions';
 	import type { ClusterProps } from './types';
 
 	let { node, ep, disabled = false, run }: ClusterProps = $props();
 
-	// Matter speaks mireds (1,000,000 / K); people speak Kelvin. Fewer mireds = cooler.
-	const kelvin = (mireds: number) => Math.round(1e6 / mireds / 100) * 100;
+	// Fewer mireds = cooler.
 	const minK = $derived(kelvin(ep.colorTempMax || 500));
 	const maxK = $derived(kelvin(ep.colorTempMin || 153));
 	const value = $derived(ep.colorTemperature ? kelvin(ep.colorTemperature) : minK);
@@ -20,7 +19,7 @@
 	<Range
 		label="Warmth"
 		format={(k) => `${k} K`}
-		track="linear-gradient(to right, oklch(0.8 0.12 65), oklch(0.97 0.01 90), oklch(0.85 0.06 240))"
+		track={WARMTH_TRACK}
 		min={minK}
 		max={maxK}
 		step={100}

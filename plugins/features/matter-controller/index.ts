@@ -673,31 +673,6 @@ export default defineFeature({
 					props: { kind }
 				}))
 			);
-			out.page({
-				id: 'scenes',
-				title: 'Scenes',
-				icon: 'sparkles',
-				path: '/scenes',
-				order: 3
-			});
-			out.ui({
-				page: 'scenes',
-				file: 'ScenesWidget.svelte',
-				title: 'Scenes',
-				wide: true,
-				order: 1,
-				access: 'account'
-			});
-			// Activated from the dashboard, managed on the scenes page.
-			if (settings.dashboard)
-				out.ui({
-					page: 'dashboard',
-					file: 'ScenesBar.svelte',
-					title: 'Scenes',
-					plain: true,
-					order: 0,
-					access: 'account'
-				});
 		}
 		if (settings.dashboard) {
 			out.page({
@@ -713,7 +688,8 @@ export default defineFeature({
 				title: 'Devices',
 				plain: true,
 				order: 1,
-				access: 'account'
+				access: 'account',
+				props: { scenes: settings.automations === true }
 			});
 		}
 	}

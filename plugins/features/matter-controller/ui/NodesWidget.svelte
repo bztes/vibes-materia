@@ -1,3 +1,8 @@
+<!--
+  The dashboard: devices grouped by their tags (a device with several shows in each group), with
+  the scenes whose devices all share a group's tag at its top and the others in a row above. Its
+  "+" in the page header makes a scene or (admins) pairs a device.
+-->
 <script lang="ts">
 	import BatteryLow from '@lucide/svelte/icons/battery-low';
 	import Blinds from '@lucide/svelte/icons/blinds';
@@ -10,12 +15,20 @@
 	import Lightbulb from '@lucide/svelte/icons/lightbulb';
 	import Lock from '@lucide/svelte/icons/lock';
 	import Plug from '@lucide/svelte/icons/plug';
+	import PlugZap from '@lucide/svelte/icons/plug-zap';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import Thermometer from '@lucide/svelte/icons/thermometer';
 	import ThermometerSun from '@lucide/svelte/icons/thermometer-sun';
 	import WifiOff from '@lucide/svelte/icons/wifi-off';
-	import type { Component } from 'svelte';
-	import { Spot, Poll, Segmented, Stored, Toggle, errorText, session } from '#sdk/device-ui';
+	import { untrack, type Component, type ComponentProps } from 'svelte';
+	import { Spot, Poll, Toggle, errorText, pageHeader, session } from '#sdk/device-ui';
+	import AddMenu from './AddMenu.svelte';
 	import EndpointControls from './EndpointControls.svelte';
+	import PairDialog from './PairDialog.svelte';
+	import SceneDialog from './SceneDialog.svelte';
+	import SceneTiles from './SceneTiles.svelte';
+	import { switchables, type Scene } from './automations';
+	import { sceneTags } from './scenes';
 	import ReadingTile from './ReadingTile.svelte';
 	import {
 		controllableEndpoints,
@@ -45,30 +58,82 @@
 		device: Cpu
 	};
 
-	const nodes = new Poll<{ nodes: Node[] }>('/api/v1/controller/nodes', 4000);
-	let errors = $state<Record<number, string>>({});
+	let {
+		scenes: withScenes = false
+	}: {
+		/** Show and make scenes: the hub has them with automations on. */
+		scenes?: boolean;
+	} = $props();
 
-	/** Grouped by tag: a device with several tags shows in each of their groups. Remembered per browser. */
-	const GROUP_KEY = 'espm.dashboard.group';
-	const grouping = new Stored(GROUP_KEY, 'all', (v) => v === 'tags');
-	const GROUPINGS = [
-		{ value: 'all', label: 'All' },
-		{ value: 'tags', label: 'By tag' }
-	];
+	const nodes = new Poll<{ nodes: Node[] }>('/api/v1/controller/nodes', 4000);
+	// Fixed by the build, so polled or not for the widget's whole life.
+	const scenes = untrack(() => withScenes)
+		? new Poll<{ scenes: Scene[]; max: number }>('/api/v1/controller/scenes', 15000)
+		: undefined;
+	let errors = $state<Record<number, string>>({});
 
 	const all = $derived(nodes.current?.nodes ?? []);
 	/** Only devices with something to switch, set or read; the rest live in the admin page. */
 	const list = $derived(all.filter((n) => controllableEndpoints(n).length));
 	const hidden = $derived(all.length - list.length);
 	const tags = $derived(allTags(list));
-	const groups = $derived.by(() => {
-		if (grouping.value !== 'tags' || !tags.length) return [{ title: '', nodes: list }];
+
+	const targets = $derived(switchables(all));
+	const sceneList = $derived((scenes?.current?.scenes ?? []).filter((s) => s.members.length));
+	const full = $derived(!!scenes?.current && scenes.current.scenes.length >= scenes.current.max);
+	const sceneTagsOf = $derived(new Map(sceneList.map((s) => [s.id, sceneTags(s, all)])));
+	/** In no group: their devices share no tag. */
+	const looseScenes = $derived(sceneList.filter((s) => !sceneTagsOf.get(s.id)?.length));
+
+	interface Group {
+		title: string;
+		nodes: Node[];
+		scenes: Scene[];
+	}
+	const groups: Group[] = $derived.by(() => {
+		if (!tags.length) return [{ title: 'Devices', nodes: list, scenes: [] }];
 		const untagged = list.filter((n) => !n.tags?.length);
 		return [
-			...tags.map((t) => ({ title: t, nodes: list.filter((n) => n.tags?.includes(t)) })),
-			...(untagged.length ? [{ title: 'No tag', nodes: untagged }] : [])
+			...tags.map((tag) => ({
+				title: tag,
+				nodes: list.filter((n) => n.tags?.includes(tag)),
+				scenes: sceneList.filter((s) => sceneTagsOf.get(s.id)?.includes(tag))
+			})),
+			...(untagged.length ? [{ title: 'Other', nodes: untagged, scenes: [] }] : [])
 		];
 	});
+
+	let sceneDialog = $state<SceneDialog>();
+	let pairing = $state(false);
+
+	/** What the "+" offers. */
+	const addItems = $derived.by(() => {
+		const items: ComponentProps<typeof AddMenu>['items'] = [];
+		if (scenes)
+			items.push({
+				label: 'New scene',
+				icon: Sparkles,
+				onclick: () => sceneDialog?.create(),
+				description: 'Several devices at once, e.g. “Movie night”',
+				disabled: full
+					? `At most ${scenes.current?.max} scenes`
+					: targets.length
+						? undefined
+						: 'No devices you may switch yet'
+			});
+		if (session.admin)
+			items.push({
+				label: 'Pair device',
+				description: 'A new Matter device, with its pairing code',
+				icon: PlugZap,
+				onclick: () => (pairing = true)
+			});
+		return items;
+	});
+	/** No page header (a preview): the "+" goes above the groups. */
+	const inHeader = pageHeader(add);
+
+	const refreshAll = () => Promise.all([scenes?.refresh(), nodes.refresh()]);
 
 	const hasSwitch = (ep: Endpoint) => controlsOf(ep).some((c) => c.cluster === CLUSTER.onOff);
 
@@ -237,23 +302,41 @@
 	</li>
 {/snippet}
 
-{#if list.length}
-	{#if tags.length}
-		<div class="mb-3 flex items-center justify-end gap-2">
-			<span class="text-xs text-muted">Group</span>
-			<div class="w-40">
-				<Segmented label="Group devices" bind:value={grouping.value} options={GROUPINGS} />
-			</div>
-		</div>
+{#snippet add()}
+	{#if addItems.length}
+		<AddMenu items={addItems} />
 	{/if}
+{/snippet}
+
+{#snippet sceneTiles(list: Scene[])}
+	<SceneTiles scenes={list} onedit={(s) => sceneDialog?.edit(s)} onactivated={refreshAll} />
+{/snippet}
+
+{#if !inHeader}<div class="mb-3 flex justify-end">{@render add()}</div>{/if}
+
+{#if list.length}
 	<div class="grid gap-6">
+		{#if looseScenes.length}
+			<section class="grid gap-2" aria-label="Scenes">
+				<h3 class="m-0 flex items-baseline gap-2 px-1 text-base font-semibold">
+					Scenes
+					{#if sceneList.some((s) => s.access === 'write')}
+						<span class="truncate text-xs font-normal text-muted">Hold one to edit it</span>
+					{/if}
+				</h3>
+				{@render sceneTiles(looseScenes)}
+			</section>
+		{:else if scenes?.error}
+			<p class="text-sm text-err">{scenes.error}</p>
+		{/if}
 		{#each groups as group (group.title)}
-			<section class="grid gap-2" aria-label={group.title || 'Devices'}>
-				{#if group.title}
+			<section class="grid gap-2" aria-label={group.title}>
+				{#if tags.length}
 					<h3 class="m-0 px-1 text-base font-semibold">
 						{group.title} <span class="font-normal text-muted">· {group.nodes.length}</span>
 					</h3>
 				{/if}
+				{@render sceneTiles(group.scenes)}
 				<ul
 					class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] items-start gap-3"
 				>
@@ -269,9 +352,16 @@
 		{hidden
 			? 'None of the devices has anything to control here.'
 			: session.admin
-				? 'No devices yet – pair one in the admin page.'
+				? 'No devices yet – pair one with +.'
 				: 'No devices shared with you yet – ask an admin of this hub.'}
 	</p>
 {:else if nodes.error}
 	<p class="text-sm text-err">{nodes.error}</p>
+{/if}
+
+{#if scenes}
+	<SceneDialog bind:this={sceneDialog} {targets} onchanged={() => scenes.refresh()} />
+{/if}
+{#if session.admin}
+	<PairDialog bind:open={pairing} onpaired={() => nodes.refresh()} />
 {/if}

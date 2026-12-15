@@ -56,6 +56,7 @@ export { Poll } from './poll.svelte';
 export { Stored } from './stored.svelte';
 export { default as Card } from './Card.svelte';
 export { cardHeader, provideCardHeader } from './card-header.svelte';
+export { pageHeader, providePageHeader } from './page-header.svelte';
 export { session } from './session.svelte';
 export { route } from './route.svelte';
 export type { SpotStory, Story, ValueTargetStory } from './story';

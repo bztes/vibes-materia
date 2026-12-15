@@ -103,7 +103,11 @@ export interface ActionDef {
 	when?: (ep: Endpoint) => boolean;
 }
 
-const kelvin = (mireds: number) => Math.round(1e6 / mireds / 100) * 100;
+/** Matter speaks mireds (1,000,000 / K); people speak Kelvin, to the hundred. */
+export const kelvin = (mireds: number) => Math.round(1e6 / mireds / 100) * 100;
+/** A color-temperature slider's track: warm on the left, cool on the right. */
+export const WARMTH_TRACK =
+	'linear-gradient(to right, oklch(0.8 0.12 65), oklch(0.97 0.01 90), oklch(0.85 0.06 240))';
 const STEP = { transitionTime: 3, stepSize: 51 };
 const COLOR_STEP = { stepSize: 40, transitionTime: 3 };
 

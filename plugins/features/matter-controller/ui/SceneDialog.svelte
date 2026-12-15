@@ -1,10 +1,9 @@
 <!--
-  Scenes of the account and those granted to it (admins: everyone's), set by the hub (espm_scenes.cpp): how several
-  endpoints should be, applied at once. Listed, made and edited here; activated from ScenesBar on the dashboard.
-  New members start from the endpoint's current state.
+  Making or editing a scene (set by the hub, espm_scenes.cpp): which endpoints it switches and how.
+  Opened with `create()` or `edit(scene)`; new members
+  start from the endpoint's current state.
 -->
 <script lang="ts">
-	import Plus from '@lucide/svelte/icons/plus';
 	import {
 		api,
 		Badge,
@@ -14,27 +13,35 @@
 		errorText,
 		Input,
 		Notice,
-		Poll,
 		Select,
 		Toggle
 	} from '#sdk/device-ui';
-	import { CLUSTER, hasCluster, type Node } from './matter';
+	import { kelvin, WARMTH_TRACK } from './actions';
+	import Range from './clusters/Range.svelte';
+	import { CLUSTER, hasCluster } from './matter';
 	import OwnerSelect from './OwnerSelect.svelte';
 	import {
 		endpointName,
 		levelToPercent,
 		percentToLevel,
 		splitKey,
-		switchables,
+		type Choice,
 		type Member,
 		type Scene
 	} from './automations';
 
-	const MAX_MEMBERS = 12;
+	let {
+		targets,
+		onchanged
+	}: {
+		/** Endpoints the account may switch (`switchables`). */
+		targets: Choice[];
+		/** After a save or delete. */
+		onchanged: () => void;
+	} = $props();
 
-	const scenes = new Poll<{ scenes: Scene[]; max: number }>('/api/v1/controller/scenes', 15000);
-	const nodes = new Poll<{ nodes: Node[] }>('/api/v1/controller/nodes', 30000);
-	const targets = $derived(switchables(nodes.current?.nodes ?? []));
+	/** As many as the hub keeps per scene. */
+	const MAX_MEMBERS = 12;
 
 	/** A member in the form: brightness in %, color in mireds; `undefined`: left as it is. */
 	interface Row {
@@ -52,26 +59,34 @@
 	let rows = $state<Row[]>([]);
 	let adding = $state('');
 	let busy = $state(false);
-	let status = $state<{ tone: 'ok' | 'err' | 'info'; text: string }>();
+	let error = $state<string>();
 
 	const epOf = (key: string) => targets.find((t) => t.key === key)?.ep;
 	const unused = $derived(targets.filter((t) => !rows.some((r) => r.key === t.key)));
 
-	/** Open the dialog for a new scene, or to edit one. */
-	function edit(scene?: Scene) {
+	function reset(scene?: Scene) {
 		editing = scene;
 		name = scene?.name ?? '';
 		owner = scene?.ownerId;
-		rows = (scene?.members ?? []).map((m) => ({
+		adding = '';
+		confirmDelete = false;
+		error = undefined;
+		open = true;
+	}
+
+	export function create() {
+		reset();
+		rows = [];
+	}
+
+	export function edit(scene: Scene) {
+		reset(scene);
+		rows = scene.members.map((m) => ({
 			key: `${m.node}:${m.endpoint}`,
 			on: m.on,
 			brightness: m.level ? levelToPercent(m.level) : undefined,
 			mireds: m.colorTemperature
 		}));
-		adding = '';
-		confirmDelete = false;
-		status = undefined;
-		open = true;
 	}
 
 	/** Add an endpoint as it is now. */
@@ -99,18 +114,15 @@
 		});
 	}
 
-	const list = $derived(scenes.current?.scenes ?? []);
-	const full = $derived(list.length >= (scenes.current?.max ?? 16));
-
-	async function run(fn: () => Promise<unknown>, done?: string) {
+	async function run(fn: () => Promise<unknown>) {
 		busy = true;
-		status = undefined;
+		error = undefined;
 		try {
 			await fn();
-			if (done) status = { tone: 'ok', text: done };
-			await scenes.refresh();
+			open = false;
+			onchanged();
 		} catch (e) {
-			status = { tone: 'err', text: errorText(e) };
+			error = errorText(e);
 		} finally {
 			busy = false;
 		}
@@ -123,68 +135,16 @@
 			members: members(),
 			owner: owner !== editing?.ownerId ? owner : undefined
 		};
-		void run(
-			async () => {
-				if (id) await api(`/api/v1/controller/scenes/${id}`, { method: 'PUT', body });
-				else await api('/api/v1/controller/scenes', { body });
-				open = false;
-			},
-			id ? 'Scene saved.' : 'Scene added.'
+		void run(() =>
+			id
+				? api(`/api/v1/controller/scenes/${id}`, { method: 'PUT', body })
+				: api('/api/v1/controller/scenes', { body })
 		);
 	}
 
 	const remove = (scene: Scene) =>
-		run(async () => {
-			await api(`/api/v1/controller/scenes/${scene.id}`, { method: 'DELETE' });
-			open = false;
-		}, `${scene.name} deleted.`);
+		run(() => api(`/api/v1/controller/scenes/${scene.id}`, { method: 'DELETE' }));
 </script>
-
-{#if scenes.current && nodes.current}
-	<div class="mb-3 flex items-center gap-2">
-		<p class="m-0 flex-1 text-xs text-muted">
-			A scene sets several devices at once, e.g. “Movie night”.
-		</p>
-		{#if targets.length}
-			<Button variant="primary" disabled={full} onclick={() => edit()}
-				><Plus size={16} /> Add scene</Button
-			>
-		{/if}
-	</div>
-	{#if list.length}
-		<ul class="grid gap-1.5">
-			{#each list as scene (scene.id)}
-				<li
-					class="flex items-center gap-3 rounded-lg border border-border bg-surface-2/50 px-3 py-2"
-				>
-					<div class="grid min-w-0 flex-1 gap-0.5 text-sm">
-						<span class="truncate font-semibold">{scene.name}</span>
-						<span class="truncate text-xs text-muted">
-							{scene.members.map((m) => endpointName(targets, m.node, m.endpoint)).join(', ') ||
-								'No devices'}
-						</span>
-					</div>
-					{#if !scene.mine}<Badge>{scene.owner}</Badge>{/if}
-					{#if scene.active}<Badge>On</Badge>{/if}
-					{#if scene.access === 'write'}
-						<Button size="sm" variant="ghost" disabled={busy} onclick={() => edit(scene)}
-							>Edit</Button
-						>
-					{/if}
-				</li>
-			{/each}
-		</ul>
-	{:else if targets.length}
-		<p class="text-sm text-muted">No scenes yet.</p>
-	{:else}
-		<p class="text-sm text-muted">There are no devices you may control yet.</p>
-	{/if}
-	{#if status && !open}<div class="mt-3">
-			<Notice tone={status.tone}>{status.text}</Notice>
-		</div>{/if}
-{:else if scenes.error || nodes.error}
-	<p class="text-sm text-err">{scenes.error ?? nodes.error}</p>
-{/if}
 
 <Dialog bind:open wide title={editing ? 'Edit scene' : 'New scene'} onsubmit={save}>
 	<div class="grid gap-3">
@@ -213,43 +173,54 @@
 					>
 				</div>
 				{#if row.on && ep && hasCluster(ep, CLUSTER.levelControl)}
-					<label class="flex items-center gap-2">
+					<div class="flex items-start gap-2">
 						<Checkbox
+							class="mt-0.5"
+							aria-label="Set the brightness"
 							checked={row.brightness !== undefined}
 							onchange={(e) => (row.brightness = e.currentTarget.checked ? 80 : undefined)}
 						/>
-						<span class="w-28 text-muted"
-							>Brightness{row.brightness !== undefined ? `: ${row.brightness} %` : ''}</span
-						>
 						{#if row.brightness !== undefined}
-							<input class="flex-1" type="range" min="1" max="100" bind:value={row.brightness} />
+							<div class="flex-1">
+								<Range
+									label="Brightness"
+									format={(v) => `${v} %`}
+									min={1}
+									value={row.brightness}
+									onchange={(v) => (row.brightness = v)}
+								/>
+							</div>
+						{:else}
+							<span class="text-muted">Brightness as it is</span>
 						{/if}
-					</label>
+					</div>
 				{/if}
 				{#if row.on && ep && hasCluster(ep, CLUSTER.colorControl)}
-					<label class="flex items-center gap-2">
+					<div class="flex items-start gap-2">
 						<Checkbox
+							class="mt-0.5"
+							aria-label="Set the warmth"
 							checked={row.mireds !== undefined}
 							onchange={(e) =>
 								(row.mireds = e.currentTarget.checked ? (ep.colorTemperature ?? 370) : undefined)}
 						/>
-						<span class="w-28 text-muted"
-							>Color{row.mireds !== undefined
-								? `: ${Math.round(1_000_000 / row.mireds / 100) * 100} K`
-								: ''}</span
-						>
 						{#if row.mireds !== undefined}
-							<!-- Left warm, right cool: mireds fall towards the right. -->
-							<input
-								class="flex-1"
-								type="range"
-								min={-(ep.colorTempMax ?? 500)}
-								max={-(ep.colorTempMin ?? 153)}
-								value={-row.mireds}
-								oninput={(e) => (row.mireds = -Number(e.currentTarget.value))}
-							/>
+							<div class="flex-1">
+								<Range
+									label="Warmth"
+									format={(k) => `${k} K`}
+									track={WARMTH_TRACK}
+									min={kelvin(ep.colorTempMax || 500)}
+									max={kelvin(ep.colorTempMin || 153)}
+									step={100}
+									value={kelvin(row.mireds)}
+									onchange={(k) => (row.mireds = Math.round(1e6 / k))}
+								/>
+							</div>
+						{:else}
+							<span class="text-muted">Warmth as it is</span>
 						{/if}
-					</label>
+					</div>
 				{/if}
 			</div>
 		{/each}
@@ -268,7 +239,7 @@
 		{#if !rows.length}
 			<p class="m-0 text-sm text-muted">Add the devices the scene sets.</p>
 		{/if}
-		{#if status?.tone === 'err'}<Notice tone="err">{status.text}</Notice>{/if}
+		{#if error}<Notice tone="err">{error}</Notice>{/if}
 	</div>
 	{#snippet footer()}
 		<Button variant="primary" type="submit" disabled={busy || !rows.length || !name.trim()}

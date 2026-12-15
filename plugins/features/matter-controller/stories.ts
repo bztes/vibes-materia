@@ -3,8 +3,6 @@ import AccountsWidget from './ui/AccountsWidget.svelte';
 import AutomationsWidget from './ui/AutomationsWidget.svelte';
 import DevicesWidget from './ui/DevicesWidget.svelte';
 import NodesWidget from './ui/NodesWidget.svelte';
-import ScenesBar from './ui/ScenesBar.svelte';
-import ScenesWidget from './ui/ScenesWidget.svelte';
 
 const ok = { ok: true };
 /** The hub's clock in the automation stories. */
@@ -259,15 +257,28 @@ const AUTOMATIONS_API = {
 	'/api/v1/controller/nodes': { nodes: AUTOMATION_NODES }
 };
 
+/** Scenes to list, make and activate. */
+const SCENES_API = {
+	'POST /api/v1/controller/scenes': { ok: true, id: 4 },
+	'POST /api/v1/controller/scenes/1/activate': { ok: true, skipped: 0 },
+	'POST /api/v1/controller/scenes/2/activate': { ok: true, skipped: 0 },
+	'POST /api/v1/controller/scenes/3/activate': { ok: true, skipped: 0 },
+	'/api/v1/auth/accounts': ACCOUNTS,
+	'/api/v1/controller/scenes': SCENES
+};
+
 export default [
 	{
 		name: 'Devices',
 		component: NodesWidget,
+		// The shell preview's dashboard: scenes as with automations on, Morning in Living room.
+		props: { scenes: true },
 		wide: true,
 		plain: true,
 		api: {
 			'POST /api/v1/controller/invoke': ok,
 			'POST /api/v1/controller/write': ok,
+			...SCENES_API,
 			'/api/v1/controller/nodes': {
 				nodes: [
 					{
@@ -603,27 +614,21 @@ export default [
 		}
 	},
 	{
-		name: 'Scenes',
-		component: ScenesWidget,
-		page: 'scenes',
-		wide: true,
-		api: {
-			'POST /api/v1/controller/scenes': { ok: true, id: 3 },
-			'/api/v1/auth/accounts': ACCOUNTS,
-			'/api/v1/controller/scenes': SCENES,
-			'/api/v1/controller/nodes': { nodes: AUTOMATION_NODES }
-		}
-	},
-	{
-		name: 'Scene bar',
-		component: ScenesBar,
+		name: 'Devices with scenes',
+		component: NodesWidget,
+		props: { scenes: true },
 		wide: true,
 		plain: true,
 		api: {
-			'POST /api/v1/controller/scenes/1/activate': { ok: true, skipped: 0 },
-			'POST /api/v1/controller/scenes/2/activate': { ok: true, skipped: 0 },
-			'POST /api/v1/controller/scenes/3/activate': { ok: true, skipped: 0 },
-			'/api/v1/controller/scenes': SCENES
+			'POST /api/v1/controller/invoke': ok,
+			...SCENES_API,
+			// Morning in Office, Balcony in Balcony, Movie night across both: in the row above.
+			'/api/v1/controller/nodes': {
+				nodes: AUTOMATION_NODES.map((n) => ({
+					...n,
+					tags: n.id === 16 ? ['Office'] : n.id === 19 ? ['Balcony'] : ['Living room']
+				}))
+			}
 		}
 	}
 ] satisfies Story[];

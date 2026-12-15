@@ -1,6 +1,6 @@
 <!--
   The device web interface: login, pages (hash routing), the widget grid and the popup host. The header shows the page's
-  title; the page list (those marked `menu`, the admin page, last) is a sidebar, below md a drawer behind the menu button; the user menu (own password, logging out) is at its foot, in the header without a page list. `#/` is the dashboard (the page with
+  title and the actions its widgets put there (`pageHeader`); the page list (those marked `menu`, the admin page, last) is a sidebar, below md a drawer behind the menu button; the user menu (own password, logging out) is at its foot, in the header without a page list. `#/` is the dashboard (the page with
   path `/`); a page whose widgets have several tabs has them as subpages (`#/admin/<tab>`), listed under it in the
   page list (beside it with the sidebar collapsed; above the widgets without a page list); a `?query` is for the page (`route.query`). Hub accounts
   change their own password here; with a generated one (new account, reset) they must first.
@@ -26,6 +26,7 @@
 		errorText,
 		getToken,
 		onUnauthorized,
+		providePageHeader,
 		route as hashRoute,
 		session,
 		setToken,
@@ -34,6 +35,8 @@
 	import type { ShellPage, ShellProps } from './types';
 
 	let { device, pages, widgets, preview = false }: ShellProps = $props();
+	/** Actions of the page's widgets, e.g. the dashboard's "+". */
+	const pageHead = providePageHeader();
 
 	let authed = $state<boolean | undefined>(untrack(() => (preview ? true : undefined)));
 	/** The session check couldn't reach the device (rebooting, Wi-Fi): retrying, still logged in. */
@@ -414,8 +417,11 @@
 					</h1>
 				{/if}
 			</div>
-			{#if authed && !showNav}
-				<div class="ml-auto">{@render userMenu('header')}</div>
+			{#if authed && (pageHead.actions.length || !showNav)}
+				<div class="ml-auto flex shrink-0 items-center gap-1">
+					{#each pageHead.actions as action}{@render action()}{/each}
+					{#if !showNav}{@render userMenu('header')}{/if}
+				</div>
 			{/if}
 		</div>
 	</header>
