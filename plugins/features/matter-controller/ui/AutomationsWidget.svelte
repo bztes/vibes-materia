@@ -3,11 +3,24 @@
   (repeating or once), a button of a Matter switch or a sensor value controls devices or scenes.
   One kind per list (a tab each), a card per tag; timed ones also show as the coming week
   (UpcomingView, its own card). Made and edited in AutomationDialog. Only what the account may use
-  is offered. A plain widget: it draws its own cards (Card), adding above them.
+  is offered. A plain widget: it draws its own cards (Card); the "+" (AddMenu, any kind) goes into the
+  page header, without one (a preview) above the cards.
 -->
 <script lang="ts">
 	import Plus from '@lucide/svelte/icons/plus';
-	import { api, Badge, Button, Card, errorText, Input, Notice, Toggle } from '#sdk/device-ui';
+	import type { ComponentProps } from 'svelte';
+	import {
+		api,
+		Badge,
+		Button,
+		Card,
+		errorText,
+		Input,
+		Notice,
+		pageHeader,
+		Toggle
+	} from '#sdk/device-ui';
+	import AddMenu from './AddMenu.svelte';
 	import AutomationDialog from './AutomationDialog.svelte';
 	import UpcomingView from './UpcomingView.svelte';
 	import { AutomationData } from './data.svelte';
@@ -22,8 +35,8 @@
 	const { rules, nodes } = data;
 	const lists = $derived(data.lists);
 
-	/** The open dialog: for a new automation (with these tags), or the edited one. */
-	let dialog = $state<{ rule?: Rule; tags?: string[] }>();
+	/** The open dialog: for a new automation (of this kind, with these tags), or the edited one. */
+	let dialog = $state<{ rule?: Rule; tags?: string[]; kind?: Kind }>();
 	let busy = $state(false);
 	let status = $state<{ tone: 'ok' | 'err'; text: string }>();
 
@@ -105,18 +118,43 @@
 
 	const hasTargets = $derived(lists.targets.length > 0 || lists.scenes.length > 0);
 	/** For buttons and sensors: what to pair first to start one. */
-	const missing = $derived(
-		kind === 'button' && !lists.buttons.length
+	const missingFor = (k: Kind) =>
+		k === 'button' && !lists.buttons.length
 			? 'Pair a switch or remote (a device with buttons) first.'
-			: kind === 'value' && !lists.sensors.length
+			: k === 'value' && !lists.sensors.length
 				? 'Pair a sensor first.'
-				: undefined
-	);
+				: undefined;
+	const missing = $derived(missingFor(kind));
 	/** Something to control, and for buttons and sensors something to start them: they can be added. */
 	const canControl = $derived(hasTargets && !missing);
-	const kindDef = $derived(KINDS.find((k) => k.id === kind)!);
+	// `kind` can be unset while the page tears down (leaving it): fall back to the first.
+	const kindDef = $derived(KINDS.find((k) => k.id === kind) ?? KINDS[0]);
 	const full = $derived((rules.current?.rules.length ?? 0) >= (rules.current?.max ?? 0));
+
+	/** What the "+" offers: an automation of each kind, this page's first. */
+	const addItems = $derived.by((): ComponentProps<typeof AddMenu>['items'] => {
+		if (!rules.current || !nodes.current) return [];
+		return [kindDef, ...KINDS.filter((k) => k !== kindDef)].map((k) => ({
+			label: `${k.title} automation`,
+			description: k.text,
+			icon: k.icon,
+			onclick: () => (dialog = { kind: k.id }),
+			disabled: full
+				? `At most ${rules.current?.max} automations`
+				: !hasTargets
+					? 'No devices you may control yet'
+					: missingFor(k.id)
+		}));
+	});
+	/** No page header (a preview): the "+" goes above the cards. */
+	const inHeader = pageHeader(add);
 </script>
+
+{#snippet add()}
+	{#if addItems.length}
+		<AddMenu label="Add automation" items={addItems} />
+	{/if}
+{/snippet}
 
 {#snippet ruleRow(rule: Rule, tag?: string)}
 	<li class="flex items-center gap-3 rounded-lg border border-border bg-surface-2/50 px-3 py-2">
@@ -174,11 +212,7 @@
 					/>
 				</div>
 			{/if}
-			{#if hasTargets}
-				<Button variant="primary" disabled={full || !!missing} onclick={() => (dialog = {})}
-					><Plus size={16} /> Add automation</Button
-				>
-			{/if}
+			{#if !inHeader}{@render add()}{/if}
 		</div>
 		{#if status && !dialog}<Notice tone={status.tone}>{status.text}</Notice>{/if}
 
@@ -193,7 +227,7 @@
 								variant="ghost"
 								disabled={busy}
 								aria-label="Add automation to {group.title}"
-								onclick={() => (dialog = group.tag ? { tags: [group.tag] } : {})}
+								onclick={() => (dialog = { kind, tags: group.tag ? [group.tag] : undefined })}
 								><Plus size={14} /> Add</Button
 							>
 						{/if}
@@ -241,7 +275,7 @@
 	<AutomationDialog
 		rule={dialog.rule}
 		tags={dialog.tags}
-		{kind}
+		kind={dialog.kind}
 		{lists}
 		knownTags={tags}
 		now={rules.current?.clock.now}
