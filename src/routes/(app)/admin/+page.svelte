@@ -5,6 +5,7 @@
 	import Users from '@lucide/svelte/icons/users';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
+	import SmtpCard from '#lib/components/SmtpCard.svelte';
 	import { getMe } from '#lib/remote/auth.remote.ts';
 	import {
 		addRunner,
@@ -16,9 +17,10 @@
 		inviteUser,
 		listRunners,
 		listUsers,
-		resetPassword,
+		resetPasskeys,
 		saveServerSettings,
 		runnerStatus,
+		setEmail,
 		setRunnerEnabled,
 		updateUser
 	} from '#lib/remote/admin.remote.ts';
@@ -49,9 +51,10 @@
 	];
 
 	let error = $state('');
-	let secret = $state<{ who: string; password: string }>();
+	let done = $state('');
 	async function run<T>(fn: () => Promise<T>): Promise<T | undefined> {
 		error = '';
+		done = '';
 		try {
 			return await fn();
 		} catch (e) {
@@ -64,11 +67,24 @@
 	let invite = $state({ name: '', email: '', role: 'user' as 'user' | 'admin' });
 	async function sendInvite(e: SubmitEvent) {
 		e.preventDefault();
-		const r = await run(() => inviteUser(invite));
-		if (r) {
-			secret = { who: invite.email, password: r.password };
+		const ok = await run(async () => (await inviteUser(invite), true));
+		if (ok) {
+			done = `Added ${invite.email}. They sign in with a link sent to this address.`;
 			inviting = false;
 			invite = { name: '', email: '', role: 'user' };
+		}
+	}
+
+	// Email of a user
+	let editing = $state<{ id: string; name: string; email: string }>();
+	async function saveEmail(e: SubmitEvent) {
+		e.preventDefault();
+		const u = editing;
+		if (!u) return;
+		const ok = await run(async () => (await setEmail({ id: u.id, email: u.email }), true));
+		if (ok) {
+			done = `${u.name} now signs in with ${u.email}; they were signed out everywhere.`;
+			editing = undefined;
 		}
 	}
 
@@ -140,24 +156,7 @@
 <div class="mx-auto grid max-w-7xl gap-6 px-4 py-6 sm:px-6">
 	{#if error}<Notice tone="err">{error}</Notice>{/if}
 	{#if imported}<Notice tone="ok">{imported}</Notice>{/if}
-	{#if secret}
-		<Notice tone="ok">
-			<div class="flex flex-wrap items-center gap-2">
-				Password for <strong>{secret.who}</strong>:
-				<Code class="rounded bg-surface px-2 py-0.5 text-fg">{secret.password}</Code>
-				<CopyButton text={secret.password} />
-				<span class="text-xs"
-					>Shown once – pass it on securely. It must be changed at the first sign-in.</span
-				>
-				<Button
-					variant="link"
-					size="sm"
-					class="ml-auto text-current"
-					onclick={() => (secret = undefined)}>Dismiss</Button
-				>
-			</div>
-		</Notice>
-	{/if}
+	{#if done}<Notice tone="ok">{done}</Notice>{/if}
 
 	{#if tab === 'users'}
 		{@const users = await listUsers()}
@@ -176,6 +175,7 @@
 							<th class="px-5 py-2 font-medium">User</th>
 							<th class="px-3 py-2 font-medium">Role</th>
 							<th class="px-3 py-2 font-medium">Devices</th>
+							<th class="px-3 py-2 font-medium">Passkeys</th>
 							<th class="px-3 py-2 font-medium">Last sign-in</th>
 							<th class="px-3 py-2 font-medium">Active</th>
 							<th class="px-5 py-2"></th>
@@ -188,8 +188,6 @@
 									<div class="font-medium">
 										{u.name}
 										{#if u.id === me?.id}<Badge>you</Badge>{/if}
-										{#if u.mustChangePassword}<Badge tone="warn">password not changed yet</Badge
-											>{/if}
 									</div>
 									<div class="text-xs text-muted">{u.email}</div>
 								</td>
@@ -208,6 +206,7 @@
 									</Select>
 								</td>
 								<td class="px-3 py-2.5 text-muted">{u.devices}</td>
+								<td class="px-3 py-2.5 text-muted">{u.passkeys}</td>
 								<td class="px-3 py-2.5 text-muted">{relativeTime(u.lastLoginAt)}</td>
 								<td class="px-3 py-2.5">
 									<Toggle
@@ -224,11 +223,25 @@
 										<Button
 											size="sm"
 											variant="ghost"
-											onclick={async () => {
-												const r = await run(() => resetPassword(u.id));
-												if (r) secret = { who: u.email, password: r.password };
-											}}>Reset password</Button
+											onclick={() => (editing = { id: u.id, name: u.name, email: u.email })}
+											>Change email</Button
 										>
+										{#if u.passkeys}
+											<Button
+												size="sm"
+												variant="ghost"
+												onclick={async () => {
+													if (
+														confirm(
+															`Remove all passkeys of ${u.email} and sign them out? They sign in with an email link again.`
+														) === false
+													)
+														return;
+													const ok = await run(async () => (await resetPasskeys(u.id), true));
+													if (ok) done = `Removed the passkeys of ${u.email}.`;
+												}}>Reset passkeys</Button
+											>
+										{/if}
 										<Button
 											size="sm"
 											variant="ghost"
@@ -285,6 +298,7 @@
 				to check right away after a release. Empty: the address the build was started from.
 			</p>
 		</Card>
+		<SmtpCard />
 	{:else if tab === 'runners'}
 		{@const runners = await listRunners()}
 		<Card
@@ -386,12 +400,30 @@
 			>
 		</Field>
 		<p class="m-0 text-xs text-muted">
-			A random password is generated and shown once. The user sets their own at the first sign-in.
+			There are no passwords: they sign in with a link sent to this address, then can add a passkey.
 		</p>
 	</form>
 	{#snippet footer()}
 		<Button onclick={() => (inviting = false)}>Cancel</Button>
 		<Button variant="primary" type="submit" form="invite">Add</Button>
+	{/snippet}
+</Dialog>
+
+<Dialog bind:open={() => !!editing, (o) => !o && (editing = undefined)} title="Change email">
+	{#if editing}
+		<form id="edit-email" class="grid gap-4" onsubmit={saveEmail}>
+			<Field label="Email of {editing.name}" id="edit-email-input"
+				><Input id="edit-email-input" type="email" required bind:value={editing.email} /></Field
+			>
+			<p class="m-0 text-xs text-muted">
+				Sign-in links go to the new address. They are signed out everywhere, and the old address is
+				told.
+			</p>
+		</form>
+	{/if}
+	{#snippet footer()}
+		<Button onclick={() => (editing = undefined)}>Cancel</Button>
+		<Button variant="primary" type="submit" form="edit-email">Save</Button>
 	{/snippet}
 </Dialog>
 

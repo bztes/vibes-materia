@@ -5,9 +5,7 @@ services:
     image: ghcr.io/bztes/vibes-materia:latest
     restart: unless-stopped
     environment:
-      - ORIGIN
-      - ADDRESS_HEADER
-      - XFF_DEPTH
+      - ORIGIN=${ORIGIN:?set ORIGIN in .env}
     ports:
       - '3000:3000'
     volumes:

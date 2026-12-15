@@ -30,12 +30,8 @@ export const email = v.pipe(
 	v.string(),
 	v.trim(),
 	v.toLowerCase(),
-	v.email('Please enter a valid email address.')
-);
-export const password = v.pipe(
-	v.string(),
-	v.minLength(8, 'At least 8 characters.'),
-	v.maxLength(128)
+	v.rfcEmail('Please enter a valid email address.'),
+	v.maxLength(254, 'Too long.')
 );
 export const name = v.pipe(
 	v.string(),

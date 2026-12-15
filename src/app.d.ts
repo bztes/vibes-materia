@@ -4,8 +4,6 @@ declare global {
 	namespace App {
 		interface Locals {
 			user?: SessionUser;
-			/** Signed in with a generated password: may only change it (`/password`), nothing else. */
-			passwordChange?: SessionUser;
 		}
 	}
 }

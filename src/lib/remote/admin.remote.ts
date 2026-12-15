@@ -1,10 +1,12 @@
-/** Admin only (`requireAdmin`): users, sign-up, server settings and build runners. */
+/** Admin only (`requireAdmin`): users, sign-up, server settings, email and build runners. */
 import * as v from 'valibot';
 import { error } from '@sveltejs/kit';
 import { asc, count, eq, getTableColumns } from 'drizzle-orm';
 import { command, query } from '$app/server';
-import { randomPassword } from '#lib/core/engine.ts';
-import { createUser, endAllSessions, requireAdmin, setPassword } from '#lib/server/auth.ts';
+import { createUser, emailFree, requireAdmin } from '#lib/server/auth.ts';
+import { setUserEmail, signOutEverywhere } from '#lib/server/login-link.ts';
+import { smtpTransport } from '#lib/server/mail.ts';
+import { passkeyCounts, removeAllPasskeys } from '#lib/server/passkey.ts';
 import { db } from '#lib/server/db/index.ts';
 import { device, runner, user } from '#lib/server/db/schema.ts';
 import { runningOn } from '#lib/server/builds/queue.ts';
@@ -16,7 +18,7 @@ import {
 	runnerOnline,
 	waitForRunners
 } from '#lib/server/builds/runners.ts';
-import { getSetting, setSetting } from '#lib/server/settings.ts';
+import { getSetting, setSetting, type SmtpSettings } from '#lib/server/settings.ts';
 import { exportSetup, importSetup } from '#lib/server/setup.ts';
 import { getSignUp } from './auth.remote.ts';
 import { email, name, uuid } from './schemas.ts';
@@ -30,7 +32,6 @@ export const listUsers = query(async () => {
 			name: user.name,
 			role: user.role,
 			disabled: user.disabled,
-			mustChangePassword: user.mustChangePassword,
 			createdAt: user.createdAt,
 			lastLoginAt: user.lastLoginAt
 		})
@@ -40,7 +41,12 @@ export const listUsers = query(async () => {
 		.select({ ownerId: device.ownerId, n: count() })
 		.from(device)
 		.groupBy(device.ownerId);
-	return users.map((u) => ({ ...u, devices: devices.find((d) => d.ownerId === u.id)?.n ?? 0 }));
+	const passkeys = await passkeyCounts();
+	return users.map((u) => ({
+		...u,
+		devices: devices.find((d) => d.ownerId === u.id)?.n ?? 0,
+		passkeys: passkeys.get(u.id) ?? 0
+	}));
 });
 
 async function adminsLeft(except: string) {
@@ -66,7 +72,7 @@ export const updateUser = command(
 			.update(user)
 			.set({ ...(role && { role }), ...(disabled !== undefined && { disabled }) })
 			.where(eq(user.id, id));
-		if (disabled) await endAllSessions(id);
+		if (disabled) await signOutEverywhere(id);
 		void listUsers().refresh();
 	}
 );
@@ -79,29 +85,37 @@ export const deleteUser = command(uuid, async (id) => {
 	void listUsers().refresh();
 });
 
-/** A new random password; shown once to the admin. The user changes it at the next sign-in. */
-export const resetPassword = command(uuid, async (id) => {
+/** For users who lost their devices: removes all their passkeys and signs them out. */
+export const resetPasskeys = command(uuid, async (id) => {
 	const me = requireAdmin();
-	if (id === me.id) error(409, 'Change your own password with “Change password”.');
-	const pw = randomPassword(14);
-	await setPassword(id, pw, true);
+	if (id === me.id) error(409, 'Remove your own passkeys under Settings.');
+	await Promise.all([removeAllPasskeys(id), signOutEverywhere(id)]);
 	void listUsers().refresh();
-	return { password: pw };
 });
 
+/** Where a user's sign-in links go. Signs them out everywhere and tells the old address. */
+export const setEmail = command(v.object({ id: uuid, email }), async ({ id, email }) => {
+	const me = requireAdmin();
+	if (id === me.id) error(409, 'Change your own email under Settings.');
+	const [old] = await db
+		.select({ id: user.id, email: user.email, name: user.name })
+		.from(user)
+		.where(eq(user.id, id));
+	if (!old) error(404, 'No such user.');
+	if (old.email === email) return;
+	if (!(await emailFree(email, id))) error(409, 'An account with this email exists.');
+	await setUserEmail(old, email);
+	void listUsers().refresh();
+});
+
+/** Adds an account. The user signs in with a link sent to the address, then adds a passkey. */
 export const inviteUser = command(
 	v.object({ name, email, role: v.picklist(['admin', 'user']) }),
 	async (input) => {
 		requireAdmin();
-		const [existing] = await db
-			.select({ id: user.id })
-			.from(user)
-			.where(eq(user.email, input.email));
-		if (existing) error(409, 'An account with this email exists.');
-		const pw = randomPassword(14);
-		await createUser({ ...input, password: pw, mustChangePassword: true });
+		if (!(await emailFree(input.email))) error(409, 'An account with this email exists.');
+		await createUser(input);
 		void listUsers().refresh();
-		return { password: pw };
 	}
 );
 
@@ -224,3 +238,50 @@ export const importUserSetup = command(
 		return counts;
 	}
 );
+
+const MASK = '••••••••';
+
+/** Mail server for sign-in links and confirmation codes. The password never leaves the server. */
+export const getSmtp = query(async () => {
+	requireAdmin();
+	const smtp = await getSetting('smtp');
+	return smtp && { ...smtp, password: smtp.password ? MASK : '' };
+});
+
+const smtpSchema = v.object({
+	host: v.pipe(v.string(), v.trim(), v.nonEmpty('Enter the SMTP host.')),
+	port: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(65535)),
+	secure: v.boolean(),
+	username: v.optional(v.pipe(v.string(), v.trim())),
+	password: v.optional(v.string()),
+	from: v.pipe(v.string(), v.trim(), v.nonEmpty('Enter the sender address.'))
+});
+
+/** Keeps the stored password when the masked placeholder is sent back. */
+async function withPassword(next: SmtpSettings): Promise<SmtpSettings> {
+	if (next.password !== MASK) return next;
+	return { ...next, password: (await getSetting('smtp'))?.password };
+}
+
+/** `null` removes the mail server: links and codes go to the log again. */
+export const saveSmtp = command(v.nullable(smtpSchema), async (input) => {
+	requireAdmin();
+	await setSetting('smtp', input && (await withPassword(input)));
+	void getSmtp().refresh();
+});
+
+/** Connects and logs in, without sending anything. */
+export const verifySmtp = command(smtpSchema, async (input) => {
+	requireAdmin();
+	try {
+		await smtpTransport(await withPassword(input)).verify();
+	} catch (e) {
+		error(400, smtpError(e));
+	}
+});
+
+/** A readable message; connection errors to several addresses come as an AggregateError without one. */
+function smtpError(e: unknown): string {
+	if (e instanceof AggregateError && !e.message && e.errors.length) return smtpError(e.errors[0]);
+	return e instanceof Error ? e.message || e.name : String(e);
+}

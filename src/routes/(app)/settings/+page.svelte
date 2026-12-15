@@ -1,15 +1,19 @@
 <script lang="ts">
 	import Download from '@lucide/svelte/icons/download';
 	import Upload from '@lucide/svelte/icons/upload';
-	import { page } from '$app/state';
-	import PasswordForm from '#lib/components/PasswordForm.svelte';
-	import { getMe } from '#lib/remote/auth.remote.ts';
+	import ConfirmIdentity from '#lib/components/ConfirmIdentity.svelte';
+	import PasskeysCard from '#lib/components/PasskeysCard.svelte';
+	import { getMe, updateAccount } from '#lib/remote/auth.remote.ts';
 	import { exportMySetup, importMySetup } from '#lib/remote/setup.remote.ts';
-	import { Button, Card, Notice } from '#lib/ui/index.ts';
+	import { Button, Card, Dialog, Field, Input, Notice } from '#lib/ui/index.ts';
 	import { downloadSetup, importedText, pickSetupFile } from '#lib/ui/setup-file.ts';
 
 	const me = $derived(await getMe());
-	const passwordSaved = $derived(page.url.searchParams.has('password-saved'));
+	const { name, email } = updateAccount.fields;
+
+	let accountForm = $state<HTMLFormElement>();
+	/** Changing the email needs a recent sign-in, like adding a passkey. */
+	let confirming = $state(false);
 
 	let busy = $state(false);
 	let result = $state<{ ok: boolean; text: string }>();
@@ -45,16 +49,42 @@
 
 <div class="mx-auto grid max-w-7xl gap-6 px-4 py-6 sm:px-6">
 	{#if me}
-		<Card title="Account">
-			<div class="text-sm">
-				<div class="font-medium">{me.name}</div>
-				<div class="truncate text-xs text-muted">{me.email}</div>
-			</div>
+		<Card title="Account" description="You sign in with your email; sign-in links go there.">
+			<form
+				bind:this={accountForm}
+				{...updateAccount.enhance(async ({ submit }) => {
+					if ((await submit()) && updateAccount.result?.confirm) confirming = true;
+				})}
+				class="grid max-w-sm gap-4"
+			>
+				{#if updateAccount.result?.saved}
+					<Notice tone="ok"
+						>Saved.{#if updateAccount.result.emailChanged}
+							You were signed out on your other devices.{/if}</Notice
+					>
+				{/if}
+				<Field label="Name" id="account-name" error={name.issues()?.[0]?.message}>
+					<Input
+						id="account-name"
+						autocomplete="name"
+						invalid={!!name.issues()}
+						{...name.as('text', me.name)}
+					/>
+				</Field>
+				<Field label="Email" id="account-email" error={email.issues()?.[0]?.message}>
+					<Input
+						id="account-email"
+						autocomplete="email"
+						invalid={!!email.issues()}
+						{...email.as('email', me.email)}
+					/>
+				</Field>
+				<div>
+					<Button type="submit" variant="primary" disabled={!!updateAccount.pending}>Save</Button>
+				</div>
+			</form>
 		</Card>
-		<Card title="Password" description="Changing it signs out your other sessions.">
-			{#if passwordSaved}<Notice tone="ok">Password changed.</Notice>{/if}
-			<PasswordForm class="mt-3 max-w-sm" email={me.email} redirectTo="/settings?password-saved" />
-		</Card>
+		<PasskeysCard />
 	{/if}
 
 	<Card
@@ -75,3 +105,13 @@
 		</p>
 	</Card>
 </div>
+
+<Dialog bind:open={confirming} title="Confirm it’s you">
+	<ConfirmIdentity
+		onconfirmed={() => {
+			confirming = false;
+			accountForm?.requestSubmit();
+		}}
+		oncancel={() => (confirming = false)}
+	/>
+</Dialog>

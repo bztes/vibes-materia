@@ -1,21 +1,28 @@
 import * as v from 'valibot';
-import { invalid, redirect } from '@sveltejs/kit';
+import { error, invalid, redirect } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
-import { form, getRequestEvent, query } from '$app/server';
+import { command, form, getRequestEvent, query } from '$app/server';
 import {
 	createUser,
-	endSession,
-	setPassword,
+	currentSessionId,
+	destroySession,
+	emailFree,
+	isRecentlyVerified,
+	markVerified,
+	requireUser,
+	safeNext,
 	signUpOpen,
-	startSession,
-	userCount,
-	verifyPassword
+	startLogin,
+	userCount
 } from '#lib/server/auth.ts';
 import { db } from '#lib/server/db/index.ts';
 import { user } from '#lib/server/db/schema.ts';
-import { email, name, password } from './schemas.ts';
+import { checkConfirmCode, mailConfirmCode } from '#lib/server/confirm-code.ts';
+import { redeemLoginLink, sendLoginLink, setUserEmail } from '#lib/server/login-link.ts';
+import { penalty } from '#lib/server/throttle.ts';
+import { email, name } from './schemas.ts';
 
-const safeRedirect = (to?: string) => (to && to.startsWith('/') && !to.startsWith('//') ? to : '/');
+const DISABLED = 'This account is disabled – ask an admin.';
 
 export const getMe = query(async () => {
 	const { locals } = getRequestEvent();
@@ -27,73 +34,82 @@ export const getSignUp = query(async () => ({
 	first: (await userCount()) === 0
 }));
 
-export const signIn = form(
-	v.object({
-		email,
-		_password: v.pipe(v.string(), v.nonEmpty('Please enter your password.')),
-		redirectTo: v.optional(v.string())
-	}),
-	async ({ email, _password, redirectTo }) => {
-		const [row] = await db.select().from(user).where(eq(user.email, email));
-		// Same work and answer whether or not the account exists.
-		const ok = row
-			? await verifyPassword(_password, row.passwordHash)
-			: (await verifyPassword(_password, 'scrypt$AAAA$AAAA'), false);
-		if (!row || !ok) invalid('Email or password is wrong.');
-		if (row.disabled) invalid('This account is disabled – ask an admin.');
-		await startSession(getRequestEvent().cookies, row.id);
-		const to = safeRedirect(redirectTo);
-		if (row.mustChangePassword) redirect(303, `/password?redirectTo=${encodeURIComponent(to)}`);
-		redirect(303, to);
+/** Sends a sign-in link to an email address. */
+export const requestLoginLink = form(
+	v.object({ email, to: v.optional(v.string()) }),
+	async (data) => {
+		const { wait, via } = await sendLoginLink(data.email, safeNext(data.to));
+		if (wait > 0) invalid(`Too many sign-in links. Try again in ${wait} min.`);
+		return { via };
 	}
 );
 
-/** Who must change a generated password (signed-in users change theirs in settings). */
-export const getPasswordChange = query(async () => {
-	const u = getRequestEvent().locals.passwordChange;
-	return u ? { email: u.email } : null;
+/** Second step of a sign-in link: the button on /login/link (mail scanners only GET it). */
+export const useLoginLink = form(v.object({ token: v.string() }), async ({ token }) => {
+	const found = await redeemLoginLink(token);
+	if (!found) {
+		await penalty();
+		invalid('This link is used up or expired. Ask for a new one.');
+	}
+	if (!(await startLogin(found.userId))) invalid(DISABLED);
+	redirect(303, safeNext(found.next));
 });
 
 /**
- * Change your own password (needs the current one). Ends your other sessions. Form-level issues:
- * the password fields are cleared after a failed submit, so field issues would be replaced by
- * "required" ones.
+ * Creates an account. The first one (the admin) is signed in right away, to add a passkey. Later
+ * ones (open sign-up) get a sign-in link, so the address has to be theirs; an address that
+ * already has an account gets one too, so nobody can probe for accounts.
  */
-export const changePassword = form(
-	v.object({
-		_current: v.pipe(v.string(), v.nonEmpty('Please enter your current password.')),
-		_password: password,
-		_confirm: v.string(),
-		redirectTo: v.optional(v.string())
-	}),
-	async ({ _current, _password, _confirm, redirectTo }) => {
-		const { locals, cookies } = getRequestEvent();
-		const me = locals.user ?? locals.passwordChange;
-		if (!me) redirect(303, '/login');
-		const [row] = await db.select().from(user).where(eq(user.id, me.id));
-		if (!row || !(await verifyPassword(_current, row.passwordHash)))
-			invalid('That’s not your current password.');
-		if (_password === _current) invalid('Choose a password different from the current one.');
-		if (_password !== _confirm) invalid('The new passwords don’t match.');
-		await setPassword(me.id, _password, false);
-		await startSession(cookies, me.id);
-		redirect(303, safeRedirect(redirectTo));
-	}
-);
-
 export const signUp = form(
-	v.object({ name, email, _password: password, redirectTo: v.optional(v.string()) }),
-	async ({ name, email, _password, redirectTo }, issue) => {
+	v.object({ name, email, to: v.optional(v.string()) }),
+	async ({ name, email, to }) => {
 		if (!(await signUpOpen())) invalid('Sign-up is closed – ask an admin for an account.');
-		const [existing] = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
-		if (existing) invalid(issue.email('An account with this email exists.'));
-		const created = await createUser({ email, name, password: _password });
-		await startSession(getRequestEvent().cookies, created.id);
-		redirect(303, safeRedirect(redirectTo));
+		const first = (await userCount()) === 0;
+		if (first) {
+			const created = await createUser({ email, name });
+			console.log(`Created admin account ${email}`);
+			await startLogin(created.id);
+			redirect(303, '/settings');
+		}
+		if (await emailFree(email)) await createUser({ email, name });
+		const { wait, via } = await sendLoginLink(email, safeNext(to));
+		if (wait > 0) invalid(`Too many sign-in links. Try again in ${wait} min.`);
+		return { via };
 	}
 );
 
 export const signOut = form(async () => {
-	await endSession(getRequestEvent().cookies);
+	await destroySession();
 	redirect(303, '/login');
+});
+
+/** "Confirm it's you" by email: sends a 6-digit code. */
+export const sendConfirmCode = command(async () => {
+	const { wait, via } = await mailConfirmCode(requireUser());
+	if (wait > 0) error(429, `Too many codes. Try again in ${wait} min.`);
+	return { via };
+});
+
+export const confirmWithCode = command(v.string(), async (code) => {
+	requireUser();
+	if (!(await checkConfirmCode(code))) error(400, 'Wrong or expired code');
+	await markVerified();
+});
+
+/**
+ * Your name and email. A new email needs a recent sign-in or confirmation (code to the old
+ * address or a passkey), so a stolen session can't redirect the sign-in links.
+ */
+export const updateAccount = form(v.object({ name, email }), async (data, issue) => {
+	const me = requireUser();
+	if (data.email !== me.email) {
+		if (!(await emailFree(data.email, me.id)))
+			invalid(issue.email('An account with this email exists.'));
+		if (!(await isRecentlyVerified())) return { confirm: true };
+	}
+	if (data.name !== me.name)
+		await db.update(user).set({ name: data.name }).where(eq(user.id, me.id));
+	if (data.email !== me.email) await setUserEmail(me, data.email, currentSessionId() ?? '');
+	void getMe().refresh();
+	return { saved: true, emailChanged: data.email !== me.email };
 });

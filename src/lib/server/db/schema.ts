@@ -1,5 +1,12 @@
 import { sql } from 'drizzle-orm';
-import { index, integer, sqliteTable, text, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
+import {
+	index,
+	integer,
+	sqliteTable,
+	text,
+	uniqueIndex,
+	type AnySQLiteColumn
+} from 'drizzle-orm/sqlite-core';
 import type { FirmwareConfig } from '#lib/core/model.ts';
 import type { BuildStatus, DeployMethod, DeployState, SlotArtifacts } from '#lib/types.ts';
 
@@ -21,13 +28,11 @@ export type Role = 'admin' | 'user';
 
 export const user = sqliteTable('user', {
 	id: id(),
+	/** You sign in with it; sign-in links and confirmation codes go here. */
 	email: text('email').notNull().unique(),
 	name: text('name').notNull(),
-	passwordHash: text('password_hash').notNull(),
 	role: text('role').$type<Role>().notNull().default('user'),
 	disabled: integer('disabled', { mode: 'boolean' }).notNull().default(false),
-	/** Set with a generated password (added by an admin, reset): changed at the next sign-in. */
-	mustChangePassword: integer('must_change_password', { mode: 'boolean' }).notNull().default(false),
 	lastLoginAt: integer('last_login_at', { mode: 'timestamp_ms' }),
 	createdAt
 });
@@ -41,9 +46,58 @@ export const session = sqliteTable(
 			.notNull()
 			.references(() => user.id, { onDelete: 'cascade' }),
 		expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
+		/** Last sign-in or "confirm it's you" (null for sessions from older versions). */
+		verifiedAt: integer('verified_at', { mode: 'timestamp_ms' }),
 		createdAt
 	},
 	(t) => [index('session_user_idx').on(t.userId)]
+);
+
+/** A sign-in link that was sent out; the id is the SHA-256 of its token. Works once. */
+export const loginToken = sqliteTable(
+	'login_token',
+	{
+		id: text('id').primaryKey(),
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		/** Where to go after signing in. */
+		next: text('next').notNull().default('/'),
+		expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull()
+	},
+	(t) => [index('login_token_user_idx').on(t.userId)]
+);
+
+/** A WebAuthn credential (its id is the row's `key`); the public key is base64url. */
+export type PasskeyData = {
+	publicKey: string;
+	/** Signature counter, 0 for most synced passkeys. */
+	counter: number;
+	transports?: string[];
+	/** Synced to other devices (password manager, iCloud Keychain, …). */
+	backedUp: boolean;
+	name: string;
+};
+
+/** Login credentials (passkeys). */
+export const credential = sqliteTable(
+	'credential',
+	{
+		id: id(),
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		type: text('type', { enum: ['passkey'] }).notNull(),
+		/** What a sign-in looks the credential up by, unique per type (passkey: the WebAuthn credential id). */
+		key: text('key').notNull(),
+		data: text('data', { mode: 'json' }).$type<PasskeyData>().notNull(),
+		createdAt,
+		lastUsedAt: integer('last_used_at', { mode: 'timestamp_ms' })
+	},
+	(t) => [
+		index('credential_user_type_idx').on(t.userId, t.type),
+		uniqueIndex('credential_type_key_unique').on(t.type, t.key)
+	]
 );
 
 /** Server-wide settings, one row per key (`server/settings.ts`). */
