@@ -1,7 +1,7 @@
 <!--
   Paired devices (admins): state, last seen, battery, what the device is – rename it, tag it (the
-  dashboard can group by tags), link it to other devices or remove it from the hub's fabric. New
-  ones are paired in a dialog.
+  dashboard can group by tags), link it to other devices or remove it from the hub's fabric, all in
+  its edit dialog. New ones are paired in a dialog.
 -->
 <script lang="ts">
 	import Plus from '@lucide/svelte/icons/plus';
@@ -35,7 +35,7 @@
 	let draft = $state<Draft>();
 	let editOpen = $state(false);
 	let pairing = $state(false);
-	let confirmDelete = $state<number>();
+	let confirmDelete = $state(false);
 	let busy = $state(false);
 	let status = $state<{ tone: 'ok' | 'err'; text: string }>();
 	let filter = $state('');
@@ -54,7 +54,7 @@
 	function edit(n: Node) {
 		draft = { id: n.id, name: n.name, tags: [...(n.tags ?? [])] };
 		editOpen = true;
-		confirmDelete = undefined;
+		confirmDelete = false;
 		status = undefined;
 	}
 
@@ -65,7 +65,6 @@
 			await fn();
 			status = { tone: 'ok', text: done };
 			editOpen = false;
-			confirmDelete = undefined;
 			await nodes.refresh();
 		} catch (e) {
 			status = { tone: 'err', text: errorText(e) };
@@ -81,7 +80,9 @@
 		void run(() => updateNode(d.id, { name, tags: d.tags }), `${name} saved.`);
 	}
 
-	function remove(n: Node) {
+	function remove() {
+		const n = editing;
+		if (!n) return;
 		void run(
 			() => api(`/api/v1/controller/nodes/${n.id}`, { method: 'DELETE' }),
 			`${n.name} removed. If it was offline, factory-reset it before pairing it again.`
@@ -180,21 +181,6 @@
 							>
 						{/if}
 						<Button size="sm" variant="ghost" onclick={() => edit(n)}>Edit</Button>
-						{#if confirmDelete === n.id}
-							<Button size="sm" variant="danger" disabled={busy} onclick={() => remove(n)}
-								>Remove {n.name}</Button
-							>
-							<Button size="sm" variant="ghost" onclick={() => (confirmDelete = undefined)}
-								>Keep</Button
-							>
-						{:else}
-							<Button
-								size="sm"
-								variant="ghost"
-								class="text-err"
-								onclick={() => (confirmDelete = n.id)}>Remove…</Button
-							>
-						{/if}
 					</div>
 				</div>
 				{#if n.tags?.length}
@@ -220,12 +206,6 @@
 						<div>{n.diagnostics.rebootCount} reboots</div>
 					{/if}
 				</dl>
-				{#if confirmDelete === n.id}
-					<p class="m-0 text-xs text-muted">
-						The hub asks the device to leave its network and forgets it, with its automations and
-						the accounts’ access to it.
-					</p>
-				{/if}
 			</li>
 		{:else}
 			<li class="text-sm text-muted">
@@ -254,11 +234,28 @@
 				<TagsInput bind:tags={draft.tags} {known} id="espm-tags" />
 			</div>
 			{#if editing && editOpen}<LinksEditor node={editing} nodes={list} />{/if}
+			{#if confirmDelete}
+				<p class="m-0 text-sm text-muted">
+					The hub asks the device to leave its network and forgets it, with its automations and the
+					accounts’ access to it.
+				</p>
+			{/if}
 			{#if status?.tone === 'err'}<Notice tone="err">{status.text}</Notice>{/if}
 		</div>
 	{/if}
 	{#snippet footer()}
 		<Button variant="primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
 		<Button variant="ghost" onclick={() => (editOpen = false)}>Cancel</Button>
+		{#if editing}
+			{#if confirmDelete}
+				<Button variant="danger" class="ml-auto" disabled={busy} onclick={remove}
+					>Remove {editing.name}</Button
+				>
+			{:else}
+				<Button variant="ghost" class="ml-auto text-err" onclick={() => (confirmDelete = true)}
+					>Remove…</Button
+				>
+			{/if}
+		{/if}
 	{/snippet}
 </Dialog>
