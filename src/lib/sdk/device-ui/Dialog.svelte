@@ -1,5 +1,5 @@
 <!--
-  A modal dialog (native `<dialog>`): content is only rendered while open, so forms start fresh.
+  A modal dialog (native `<dialog>`), filling the screen below sm (its body a flex column there, for content to grow with `flex-1`): content is only rendered while open, so forms start fresh.
   With `onsubmit`, body and footer are one form – the footer's submit button sends it.
 -->
 <script lang="ts">
@@ -44,7 +44,7 @@
 	}
 
 	const dialog = tv({
-		base: 'm-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-card border border-border bg-surface p-0 text-fg shadow-xl backdrop:bg-black/40 backdrop:backdrop-blur-sm',
+		base: 'm-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-card border border-border bg-surface p-0 text-fg shadow-xl backdrop:bg-black/40 backdrop:backdrop-blur-sm max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0',
 		variants: { wide: { true: 'max-w-2xl' } }
 	});
 </script>
@@ -60,7 +60,9 @@
 			onclick={closed}><X size={18} /></Button
 		>
 	</header>
-	<div class="min-h-0 flex-1 overflow-y-auto p-4">{@render children()}</div>
+	<div class="min-h-0 flex-1 overflow-y-auto p-4 max-sm:flex max-sm:flex-col">
+		{@render children()}
+	</div>
 	{#if footer}
 		<footer
 			class="flex flex-wrap items-center gap-2 border-t border-border bg-surface-2/50 px-4 py-3"
@@ -80,13 +82,15 @@
 	{#if open}
 		{#if onsubmit}
 			<form
-				class="flex max-h-[calc(100dvh-2rem)] flex-col"
+				class="flex max-h-[calc(100dvh-2rem)] flex-col max-sm:h-full max-sm:max-h-none"
 				onsubmit={(e) => (e.preventDefault(), onsubmit())}
 			>
 				{@render body()}
 			</form>
 		{:else}
-			<div class="flex max-h-[calc(100dvh-2rem)] flex-col">{@render body()}</div>
+			<div class="flex max-h-[calc(100dvh-2rem)] flex-col max-sm:h-full max-sm:max-h-none">
+				{@render body()}
+			</div>
 		{/if}
 	{/if}
 </dialog>

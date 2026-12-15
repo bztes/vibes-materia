@@ -1,4 +1,4 @@
-<!-- One value large, for a popup: the time range and current value, the chart with every bucket, its stats and a link to the device's history below. -->
+<!-- One value large, for a popup (the chart fills its height on mobile): the time range and current value, the chart with every bucket, its stats and a link to the device's history below. -->
 <script lang="ts">
 	import ChartLine from '@lucide/svelte/icons/chart-line';
 	import { Notice, Spinner, Stat } from '#sdk/device-ui';
@@ -66,14 +66,21 @@
 	{#if load.error}
 		<Notice tone="err">{load.error}</Notice>
 	{:else if !load.data}
-		<div class="flex h-90 items-center justify-center"><Spinner /></div>
+		<div class="flex h-90 items-center justify-center max-sm:h-auto max-sm:min-h-60 max-sm:flex-1">
+			<Spinner />
+		</div>
 	{:else if !points.length}
 		<Notice>
 			No values in this time range. Check that the collector writes to this database and that the
 			device is exported.
 		</Notice>
 	{:else}
-		<div class={['h-90 transition-opacity', load.loading && 'opacity-50']}>
+		<div
+			class={[
+				'h-90 transition-opacity max-sm:h-auto max-sm:min-h-60 max-sm:flex-1',
+				load.loading && 'opacity-50'
+			]}
+		>
 			<Chart {points} {series} from={load.shown.from} to={load.shown.to} onzoom={range.zoom} />
 		</div>
 	{/if}

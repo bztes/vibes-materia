@@ -1,4 +1,4 @@
-<!-- A modal on top of the page (native <dialog>). -->
+<!-- A modal on top of the page (native <dialog>), filling the screen below sm. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import X from '@lucide/svelte/icons/x';
@@ -32,7 +32,7 @@
 	onclose={() => (open = false)}
 	onclick={(e) => e.target === dialog && (open = false)}
 	class={[
-		'm-auto w-[calc(100%-2rem)] rounded-card border border-border bg-surface p-0 text-fg shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-sm',
+		'm-auto w-[calc(100%-2rem)] rounded-card border border-border bg-surface p-0 text-fg shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-sm max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:open:flex max-sm:open:flex-col',
 		wide ? 'max-w-3xl' : 'max-w-lg'
 	]}
 >
@@ -47,7 +47,9 @@
 				onclick={() => (open = false)}><X size={18} /></Button
 			>
 		</header>
-		<div class="max-h-[70vh] overflow-y-auto p-5">{@render children()}</div>
+		<div class="max-h-[70vh] overflow-y-auto p-5 max-sm:max-h-none max-sm:min-h-0 max-sm:flex-1">
+			{@render children()}
+		</div>
 		{#if footer}<footer class="flex justify-end gap-2 border-t border-border px-5 py-3">
 				{@render footer()}
 			</footer>{/if}
