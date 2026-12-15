@@ -655,20 +655,10 @@ export default defineFeature({
 				order: 2
 			});
 			out.ui(
-				{
-					page: 'automations',
-					file: 'UpcomingWidget.svelte',
-					title: 'Upcoming',
-					tab: 'Upcoming',
-					wide: true,
-					order: 1,
-					access: 'account'
-				},
 				// One tab per kind of automation.
 				...(
 					[
-						['time', 'Repeating'],
-						['once', 'Once'],
+						['timed', 'Timed'],
 						['button', 'Buttons'],
 						['value', 'Sensors']
 					] as const
@@ -678,7 +668,7 @@ export default defineFeature({
 					title: tab,
 					tab,
 					wide: true,
-					order: 2 + i,
+					order: 1 + i,
 					access: 'account' as const,
 					props: { kind }
 				})),
@@ -688,7 +678,7 @@ export default defineFeature({
 					title: 'Scenes',
 					tab: 'Scenes',
 					wide: true,
-					order: 6,
+					order: 4,
 					access: 'account'
 				}
 			);

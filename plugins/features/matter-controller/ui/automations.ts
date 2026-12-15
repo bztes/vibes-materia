@@ -22,8 +22,8 @@ export type Trigger =
 	  }
 	| { type: 'unknown' };
 
-/** A trigger as sent to the hub: a one-off may also be a countdown (`in` minutes). */
-export type TriggerBody = Exclude<Trigger, { type: 'unknown' }> | { type: 'once'; in: number };
+/** A trigger as sent to the hub. */
+export type TriggerBody = Exclude<Trigger, { type: 'unknown' }>;
 
 /** `preset` and `arg`: which entry of `ACTIONS` it came from, with the value picked. */
 interface Request {

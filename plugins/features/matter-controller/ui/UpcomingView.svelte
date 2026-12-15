@@ -1,23 +1,25 @@
 <!--
-  The timed automations on the hub's clock (schedule.ts), as graphs: each of the next 7 days. A tap on a run opens it in AutomationDialog.
+  The timed automations on the hub's clock (schedule.ts), as graphs: each of the next 7 days. The
+  timed tab's other view (AutomationsWidget); a tap on a run edits its automation (`onedit`).
 -->
 <script lang="ts">
 	import { Notice } from '#sdk/device-ui';
-	import AutomationDialog from './AutomationDialog.svelte';
-	import { AutomationData } from './data.svelte';
 	import { presetOf, timeText, type Rule } from './automations';
-	import { actionText, whenText } from './describe';
-	import { DAY, hubClock, runs, weekdayIn } from './schedule';
+	import { actionText, whenText, type Lists } from './describe';
+	import { DAY, runs, weekdayIn, type HubClock } from './schedule';
 
-	const data = new AutomationData();
-	const { rules, nodes } = data;
-	const lists = $derived(data.lists);
-	const ruleList = $derived(rules.current?.rules ?? []);
-	const clock = $derived(hubClock(rules.current?.clock));
+	let {
+		rules: ruleList,
+		lists,
+		clock,
+		onedit
+	}: {
+		rules: Rule[];
+		lists: Lists;
+		clock: HubClock;
+		onedit: (rule: Rule) => void;
+	} = $props();
 
-	/** The open dialog: for a new automation, or the edited one. */
-	let dialog = $state<{ rule?: Rule }>();
-	let saved = $state('');
 	/** Width of the week's day graphs in px, to lay their labelled events out in rows. */
 	let graphWidth = $state(0);
 
@@ -30,11 +32,7 @@
 	const pct = (minutes: number) => `${(minutes / DAY) * 100}%`;
 
 	/** Timed automations the hub can't run (`problem`). */
-	const stopped = $derived(
-		ruleList.filter(
-			(r) => r.enabled && r.problem && (r.trigger.type === 'time' || r.trigger.type === 'once')
-		)
-	);
+	const stopped = $derived(ruleList.filter((r) => r.enabled && r.problem));
 
 	/** Whether an automation switches devices on (directly or with a scene), off, or both. */
 	function switches(rule: Rule): (boolean | undefined)[] {
@@ -69,7 +67,6 @@
 	type Mark = { at: number; head: string; text: string; on?: boolean; past: boolean; rule: Rule };
 	// The next 7 days, today first.
 	const days = $derived.by(() => {
-		if (!clock) return [];
 		const week = [0, 1, 2, 3, 4, 5, 6].map((d) => ({
 			d,
 			label: d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : DAY_NAMES[weekdayIn(clock, d)],
@@ -106,11 +103,6 @@
 		return { placed, height: Math.max(1, ends.length) * fit.row + 4 };
 	}
 	const mark = (on?: boolean) => (on === undefined ? 'bg-fg/70' : on ? 'bg-accent' : 'bg-muted/60');
-
-	function onsaved(text: string) {
-		saved = text;
-		void rules.refresh();
-	}
 </script>
 
 <!-- Hour labels under a graph. -->
@@ -145,8 +137,8 @@
 		{#if today}
 			<span
 				class="pointer-events-none absolute -inset-y-px w-0.5 -translate-x-1/2 rounded-full bg-err"
-				style:left={pct(clock!.minute)}
-				title="Now {timeText(clock!.minute)}"
+				style:left={pct(clock.minute)}
+				title="Now {timeText(clock.minute)}"
 				aria-hidden="true"
 			></span>
 		{/if}
@@ -163,7 +155,7 @@
 				style:top="{2 + row * fit.row}px"
 				style:height="{fit.row - 4}px"
 				title="{m.head} – {m.text}"
-				onclick={() => (dialog = { rule: m.rule })}
+				onclick={() => onedit(m.rule)}
 			>
 				<span class={['w-1 shrink-0 rounded-sm', mark(m.on)]}></span>
 				<span class="grid min-w-0 content-center">
@@ -184,40 +176,20 @@
 	>
 {/snippet}
 
-{#if rules.current && nodes.current}
-	{#if !clock}
-		<Notice tone="warn">The hub’s clock is not set yet – timed automations start once it is.</Notice
-		>
-	{:else}
-		<div class="grid gap-5" bind:clientWidth={graphWidth}>
-			{#each stopped as rule (rule.id)}
-				<Notice tone="warn">Not running: {name(rule)} – {rule.problem}</Notice>
-			{/each}
+<div class="grid gap-5" bind:clientWidth={graphWidth}>
+	{#each stopped as rule (rule.id)}
+		<Notice tone="warn">Not running: {name(rule)} – {rule.problem}</Notice>
+	{/each}
 
-			{#each days as w (w.d)}
-				<section class="grid gap-1.5" aria-label="{w.label}: {w.events.length} runs">
-					<h3 class={['m-0 text-sm', w.d === 0 ? 'font-bold' : 'font-semibold']}>{w.label}</h3>
-					{@render graph(w.events, w.d === 0)}
-					{@render axis()}
-				</section>
-			{/each}
-			<p class="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-				Tap a run to edit its automation:
-				{@render legend()}
-			</p>
-		</div>
-	{/if}
-	{#if saved && !dialog}<div class="mt-3"><Notice tone="ok">{saved}</Notice></div>{/if}
-{:else if rules.error || nodes.error}
-	<p class="text-sm text-err">{rules.error ?? nodes.error}</p>
-{/if}
-
-{#if dialog}
-	<AutomationDialog
-		rule={dialog.rule}
-		{lists}
-		now={rules.current?.clock.now}
-		onclose={() => (dialog = undefined)}
-		{onsaved}
-	/>
-{/if}
+	{#each days as w (w.d)}
+		<section class="grid gap-1.5" aria-label="{w.label}: {w.events.length} runs">
+			<h3 class={['m-0 text-sm', w.d === 0 ? 'font-bold' : 'font-semibold']}>{w.label}</h3>
+			{@render graph(w.events, w.d === 0)}
+			{@render axis()}
+		</section>
+	{/each}
+	<p class="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+		Tap a run to edit its automation:
+		{@render legend()}
+	</p>
+</div>

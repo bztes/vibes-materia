@@ -1,7 +1,6 @@
 import type { Story } from '#sdk/device-ui';
 import AccountsWidget from './ui/AccountsWidget.svelte';
 import AutomationsWidget from './ui/AutomationsWidget.svelte';
-import UpcomingWidget from './ui/UpcomingWidget.svelte';
 import DevicesWidget from './ui/DevicesWidget.svelte';
 import NodesWidget from './ui/NodesWidget.svelte';
 import ScenesBar from './ui/ScenesBar.svelte';
@@ -564,86 +563,10 @@ export default [
 			}
 		}
 	},
-	{
-		name: 'Upcoming',
-		page: 'automations',
-		component: UpcomingWidget,
-		tab: 'Upcoming',
-		wide: true,
-		api: {
-			'/api/v1/auth/accounts': ACCOUNTS,
-			'/api/v1/controller/automations': {
-				clock: { synced: true, minute: 452, weekday: 5, zone: 'CET', now: STORY_NOW },
-				max: 32,
-				rules: [
-					{
-						id: 2,
-						lastRun: STORY_NOW - 32 * 60,
-						name: 'Morning',
-						enabled: true,
-						owner: 'admin',
-						ownerId: 0,
-						mine: true,
-						active: true,
-						trigger: { type: 'time', minute: 420, days: 0x3e },
-						actions: [{ type: 'scene', scene: 1, command: 'activate' }]
-					},
-					{
-						id: 8,
-						lastRun: STORY_NOW - 86400 - 22 * 60,
-						name: 'Coffee',
-						enabled: true,
-						owner: 'admin',
-						ownerId: 0,
-						mine: true,
-						active: true,
-						trigger: { type: 'time', minute: 430, days: 0x7f },
-						actions: [{ type: 'endpoint', node: 19, endpoint: 1, command: 'on' }]
-					},
-					{
-						id: 5,
-						name: 'Tea',
-						enabled: true,
-						owner: 'admin',
-						ownerId: 0,
-						mine: true,
-						active: true,
-						trigger: { type: 'once', at: STORY_NOW + 8 * 60 },
-						actions: [{ type: 'endpoint', node: 19, endpoint: 1, command: 'off' }]
-					},
-					{
-						id: 9,
-						name: 'Reading',
-						enabled: true,
-						owner: 'admin',
-						ownerId: 0,
-						mine: true,
-						active: true,
-						trigger: { type: 'time', minute: 1350, days: 0x7f },
-						actions: [{ type: 'endpoint', node: 16, endpoint: 1, command: 'level', level: 60 }]
-					},
-					{
-						id: 10,
-						name: 'Lights out',
-						enabled: true,
-						owner: 'admin',
-						ownerId: 0,
-						mine: true,
-						active: true,
-						trigger: { type: 'time', minute: 1350, days: 0x7f },
-						actions: [{ type: 'endpoint', node: 16, endpoint: 1, command: 'off' }]
-					}
-				]
-			},
-			'/api/v1/controller/scenes': SCENES,
-			'/api/v1/controller/nodes': { nodes: AUTOMATION_NODES }
-		}
-	},
 	// A tab per kind of automation, all from the same hub.
 	...(
 		[
-			['time', 'Repeating'],
-			['once', 'Once'],
+			['timed', 'Timed'],
 			['button', 'Buttons'],
 			['value', 'Sensors']
 		] as const

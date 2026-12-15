@@ -1,8 +1,7 @@
 /** Automations in words, for the list and the dialog. */
 import Gauge from '@lucide/svelte/icons/gauge';
 import MousePointerClick from '@lucide/svelte/icons/mouse-pointer-click';
-import Repeat from '@lucide/svelte/icons/repeat';
-import Timer from '@lucide/svelte/icons/timer';
+import Clock from '@lucide/svelte/icons/clock';
 import { ACTIONS, type ActionDef } from './actions';
 import {
 	HOLD_COMMANDS,
@@ -20,10 +19,15 @@ import {
 } from './automations';
 import { watchesFor } from './watches';
 
-export type Kind = 'time' | 'once' | 'button' | 'value';
-export const KINDS: { id: Kind; title: string; text: string; icon: typeof Repeat }[] = [
-	{ id: 'time', title: 'Repeating', text: 'At a time of day, on the days you pick.', icon: Repeat },
-	{ id: 'once', title: 'Once', text: 'In a few minutes or at a set date and time.', icon: Timer },
+/** What starts automations, a tab each: a time (repeating or once), a button or a sensor. */
+export type Kind = 'timed' | 'button' | 'value';
+export const KINDS: { id: Kind; title: string; text: string; icon: typeof Clock }[] = [
+	{
+		id: 'timed',
+		title: 'Timed',
+		text: 'At a time of day, on the days you pick or once.',
+		icon: Clock
+	},
 	{
 		id: 'button',
 		title: 'Button',
@@ -37,6 +41,11 @@ export const KINDS: { id: Kind; title: string; text: string; icon: typeof Repeat
 		icon: Gauge
 	}
 ];
+
+export function kindOf(t: Trigger): Kind | undefined {
+	if (t.type === 'time' || t.type === 'once') return 'timed';
+	if (t.type === 'button' || t.type === 'value') return t.type;
+}
 
 export const GESTURES: { id: Gesture; label: string; short: string }[] = [
 	{ id: 'press', label: 'is pressed', short: 'Press' },

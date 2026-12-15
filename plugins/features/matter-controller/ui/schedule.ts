@@ -1,6 +1,6 @@
 /**
  * When timed automations run, on the hub's clock: times are minutes from the hub's "now" (`in`)
- * or hub-local minutes of the day. For the Upcoming tab (UpcomingWidget).
+ * or hub-local minutes of the day. For the timed tab's upcoming view (UpcomingView).
  */
 import type { Clock, Rule } from './automations';
 

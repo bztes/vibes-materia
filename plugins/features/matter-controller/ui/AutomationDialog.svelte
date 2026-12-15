@@ -1,6 +1,6 @@
 <!--
-  Makes or edits an automation of one kind (its tab's): what starts it (TimeTrigger, OnceTrigger,
-  ButtonTrigger, SensorTrigger), then the actions, the name and tags. Only what the account may use
+  Makes or edits an automation of one kind (its tab's): what starts it (TimedTrigger, ButtonTrigger,
+  SensorTrigger), then the actions, the name and tags. Only what the account may use
   is offered. Up to `MAX_ACTIONS` actions run in order.
 -->
 <script lang="ts">
@@ -9,19 +9,18 @@
 	import { untrack } from 'svelte';
 	import ActionEditor from './ActionEditor.svelte';
 	import ButtonTrigger from './ButtonTrigger.svelte';
-	import OnceTrigger from './OnceTrigger.svelte';
 	import OwnerSelect from './OwnerSelect.svelte';
 	import SensorTrigger from './SensorTrigger.svelte';
 	import TagsInput from './TagsInput.svelte';
-	import TimeTrigger from './TimeTrigger.svelte';
+	import TimedTrigger from './TimedTrigger.svelte';
 	import { MAX_ACTIONS, draftOf, editable, resolve, type Draft } from './drafts';
-	import { MAX_RULE_TAGS, type Rule, type Trigger } from './automations';
-	import { ButtonForm, OnceForm, SensorForm, TimeForm } from './triggers.svelte';
-	import { KINDS, actionText, whenText, type Kind, type Lists } from './describe';
+	import { MAX_RULE_TAGS, type Rule } from './automations';
+	import { ButtonForm, SensorForm, TimedForm } from './triggers.svelte';
+	import { KINDS, actionText, kindOf, whenText, type Kind, type Lists } from './describe';
 
 	let {
 		rule,
-		kind: kind0 = 'time',
+		kind: kind0 = 'timed',
 		lists,
 		tags: tags0 = [],
 		knownTags = [],
@@ -49,7 +48,7 @@
 	// Starts from the rule; later changes of the props don't reset the form.
 	const start = untrack(() => rule);
 	const t0 = start?.trigger;
-	const kind: Kind = t0 && t0.type !== 'unknown' ? t0.type : untrack(() => kind0);
+	const kind: Kind = (t0 && kindOf(t0)) ?? untrack(() => kind0);
 	const kindDef = KINDS.find((k) => k.id === kind)!;
 
 	let open = $state(true);
@@ -59,13 +58,11 @@
 	let tags = $state([...(start?.tags ?? untrack(() => tags0))]);
 	/** What starts it: the kind's form, its `value` none while incomplete. */
 	const form =
-		kind === 'time'
-			? new TimeForm(t0)
-			: kind === 'once'
-				? new OnceForm(t0)
-				: kind === 'value'
-					? new SensorForm(t0, () => lists)
-					: new ButtonForm(t0, () => lists);
+		kind === 'timed'
+			? new TimedForm(t0)
+			: kind === 'value'
+				? new SensorForm(t0, () => lists)
+				: new ButtonForm(t0, () => lists);
 	const trigger = $derived(form.value);
 
 	let drafts = $state<Draft[]>(
@@ -85,15 +82,7 @@
 	const canAdd = $derived(drafts.length + hidden.length < MAX_ACTIONS);
 	const actionReady = $derived(resolved.every((r) => r.action));
 
-	const whenSummary = $derived.by(() => {
-		if (!trigger) return undefined;
-		const shown = (
-			trigger.type === 'once' && 'in' in trigger
-				? { type: 'once', at: Math.floor(now) + trigger.in * 60 }
-				: trigger
-		) as Trigger;
-		return whenText(shown, lists, now);
-	});
+	const whenSummary = $derived(trigger && whenText(trigger, lists, now));
 	const thenSummary = $derived(
 		actionReady ? resolved.map((r) => actionText(r.action!, lists)).join(', ') : undefined
 	);
@@ -124,7 +113,7 @@
 		if (!trigger || !actionReady) return;
 		const actions = [...resolved.map((r) => r.action!), ...hidden];
 		// A new time for a one-off: it runs again.
-		const enabled = kind === 'once' ? true : undefined;
+		const enabled = trigger.type === 'once' ? true : undefined;
 		const body = {
 			name: name.trim(),
 			tags,
@@ -177,10 +166,8 @@
 			<header class={cardHead}>
 				<span class={cardTitle}><kindDef.icon size={14} /> When</span>
 			</header>
-			{#if form instanceof TimeForm}
-				<TimeTrigger {form} />
-			{:else if form instanceof OnceForm}
-				<OnceTrigger {form} {now} />
+			{#if form instanceof TimedForm}
+				<TimedTrigger {form} {now} />
 			{:else if form instanceof SensorForm}
 				<SensorTrigger {form} {lists} />
 			{:else}

@@ -1,6 +1,6 @@
 /**
- * What starts an automation, one form per kind: the picks of its editor (TimeTrigger, OnceTrigger,
- * ButtonTrigger, SensorTrigger) and the trigger they make, `value` (none while incomplete).
+ * What starts an automation, one form per kind: the picks of its editor (TimedTrigger, ButtonTrigger,
+ * SensorTrigger) and the trigger they make, `value` (none while incomplete).
  */
 import {
 	EVERY_DAY,
@@ -14,43 +14,42 @@ import {
 import type { Lists } from './describe';
 import { STATE_THRESHOLD, watchesFor, type Cmp } from './watches';
 
-export class TimeForm {
+/**
+ * At a time of day: on the days picked, or once on a date (in the browser's time zone). The time
+ * is kept when switching between them.
+ */
+export class TimedForm {
+	once = $state(false);
 	minute = $state(7 * 60);
 	days = $state(EVERY_DAY);
-	readonly value: TriggerBody | undefined = $derived(
-		this.days ? { type: 'time', minute: this.minute, days: this.days } : undefined
-	);
+	/** `YYYY-MM-DD`, for once. */
+	day = $state('');
+	readonly at = $derived(this.day ? fromLocal(this.day, this.minute) : 0);
+	readonly value: TriggerBody | undefined = $derived.by(() => {
+		if (this.once) return this.at > Date.now() / 1000 ? { type: 'once', at: this.at } : undefined;
+		return this.days ? { type: 'time', minute: this.minute, days: this.days } : undefined;
+	});
 
 	constructor(t?: Trigger) {
 		if (t?.type === 'time') ({ minute: this.minute, days: this.days } = t);
+		if (t?.type === 'once') {
+			const at = localParts(t.at);
+			this.once = true;
+			this.minute = at.minute;
+			this.day = at.day;
+		} else this.day = this.#next();
 	}
-}
 
-/** In some minutes (sent as a countdown) or at a date and time in the browser's time zone. */
-export class OnceForm {
-	mode = $state<'in' | 'at'>('in');
-	inMinutes = $state(15);
-	/** `YYYY-MM-DD`. */
-	atDay = $state('');
-	atMinute = $state(0);
-	readonly atUnix = $derived(this.atDay ? fromLocal(this.atDay, this.atMinute) : 0);
-	readonly value: TriggerBody | undefined = $derived(
-		this.mode === 'in'
-			? this.inMinutes >= 1
-				? { type: 'once', in: this.inMinutes }
-				: undefined
-			: this.atUnix > Date.now() / 1000
-				? { type: 'once', at: this.atUnix }
-				: undefined
-	);
+	/** The first day the picked time is still ahead: today or tomorrow. */
+	#next() {
+		const now = Date.now() / 1000;
+		const today = localParts(now).day;
+		return fromLocal(today, this.minute) > now ? today : localParts(now + 86400).day;
+	}
 
-	constructor(t?: Trigger) {
-		const future = t?.type === 'once' && t.at > Date.now() / 1000;
-		// Its time, or the next full hour plus one.
-		const at = localParts(future ? t.at : Math.ceil(Date.now() / 3600000) * 3600 + 3600);
-		this.mode = t?.type === 'once' ? 'at' : 'in';
-		this.atDay = at.day;
-		this.atMinute = at.minute;
+	setOnce(on: boolean) {
+		this.once = on;
+		if (on && this.at <= Date.now() / 1000) this.day = this.#next();
 	}
 }
 

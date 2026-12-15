@@ -81,14 +81,13 @@ describe('hub', () => {
 		const shown = (page: string) =>
 			a.widgets.filter((w) => w.page === page && w.access === 'account').map((w) => w.file);
 		expect(shown('automations')).toEqual([
-			'UpcomingWidget.svelte',
-			...Array(4).fill('AutomationsWidget.svelte'),
+			...Array(3).fill('AutomationsWidget.svelte'),
 			'ScenesWidget.svelte'
 		]);
 		// A tab per kind of automation.
 		expect(
 			a.widgets.filter((w) => w.file === 'AutomationsWidget.svelte').map((w) => w.props?.kind)
-		).toEqual(['time', 'once', 'button', 'value']);
+		).toEqual(['timed', 'button', 'value']);
 		// Scenes activated on the dashboard, managed next to the automations.
 		expect(shown('dashboard')).toContain('ScenesBar.svelte');
 		hub.features['matter-controller'].dashboard = false;

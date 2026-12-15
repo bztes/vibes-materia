@@ -1,19 +1,37 @@
 <!--
-  Automations of the account (admins: everyone's), run by the hub (espm_automations.cpp): a button
-  of a Matter switch, a time of day, a one-off time or a sensor value controls devices or scenes.
-  One kind per list (a tab each). Made and edited in AutomationDialog. Only what the account may use
-  is offered.
+  Automations of the account (admins: everyone's), run by the hub (espm_automations.cpp): a time
+  (repeating or once), a button of a Matter switch or a sensor value controls devices or scenes.
+  One kind per list (a tab each); timed ones also show as the coming week (UpcomingView). Made and
+  edited in AutomationDialog. Only what the account may use is offered.
 -->
 <script lang="ts">
 	import Plus from '@lucide/svelte/icons/plus';
-	import { api, Badge, Button, errorText, Input, Notice, Toggle } from '#sdk/device-ui';
+	import {
+		api,
+		Badge,
+		Button,
+		errorText,
+		Input,
+		Notice,
+		Segmented,
+		Stored,
+		Toggle
+	} from '#sdk/device-ui';
 	import AutomationDialog from './AutomationDialog.svelte';
+	import UpcomingView from './UpcomingView.svelte';
 	import { AutomationData } from './data.svelte';
 	import { allTags } from './matter';
 	import { WEEKDAYS, agoText, timeText, type Action, type Rule } from './automations';
-	import { KINDS, actionText, whenText, type Kind } from './describe';
+	import { KINDS, actionText, kindOf, whenText, type Kind } from './describe';
+	import { hubClock } from './schedule';
 
 	let { kind }: { kind: Kind } = $props();
+
+	const VIEWS = [
+		{ value: 'list', label: 'List' },
+		{ value: 'upcoming', label: 'Upcoming' }
+	];
+	const view = new Stored('espm.automations.view', 'list', (v) => v === 'upcoming');
 
 	const data = new AutomationData();
 	const { rules, nodes } = data;
@@ -62,8 +80,9 @@
 
 	// The list: grouped by tag, sorted by time, narrowed by search.
 	let query = $state('');
-	const ruleList = $derived((rules.current?.rules ?? []).filter((r) => r.trigger.type === kind));
-	const timed = $derived(kind === 'time' || kind === 'once');
+	const ruleList = $derived((rules.current?.rules ?? []).filter((r) => kindOf(r.trigger) === kind));
+	const timed = $derived(kind === 'timed');
+	const clock = $derived(hubClock(rules.current?.clock));
 	const failing = (rule: Rule) => rule.enabled && !!rule.problem;
 	const sortKey = (rule: Rule) => {
 		const t = rule.trigger;
@@ -122,7 +141,7 @@
 {#if rules.current && nodes.current}
 	<div class="mb-3 flex flex-wrap items-center gap-2">
 		{#if !timed}
-			<p class="m-0 flex-1 text-xs text-muted">{kindDef.text}</p>
+			<p class="m-0 flex-1 text-xs text-muted">{(hasTargets && missing) || kindDef.text}</p>
 		{:else if rules.current.clock.synced}
 			<p class="m-0 flex-1 text-xs text-muted">Hub time: {clockText}</p>
 		{:else}
@@ -132,14 +151,19 @@
 				>
 			</div>
 		{/if}
-		{#if canControl}
-			<Button variant="primary" class="ml-auto" disabled={full} onclick={() => (dialog = {})}
+		{#if timed && clock}
+			<Segmented label="View" size="sm" options={VIEWS} bind:value={view.value} />
+		{/if}
+		{#if hasTargets}
+			<Button variant="primary" disabled={full || !!missing} onclick={() => (dialog = {})}
 				><Plus size={16} /> Add automation</Button
 			>
 		{/if}
 	</div>
 
-	{#if ruleList.length}
+	{#if timed && clock && view.value === 'upcoming'}
+		<UpcomingView rules={ruleList} {lists} {clock} onedit={(rule) => (dialog = { rule })} />
+	{:else if ruleList.length}
 		{#if ruleList.length > 4}
 			<div class="mb-3 flex flex-wrap items-center gap-2">
 				<div class="min-w-48 flex-1">
