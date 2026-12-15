@@ -1,12 +1,13 @@
 <!--
   The device web interface: login, pages (hash routing), the widget grid and the popup host. The header shows the page's
-  title; the page list (those marked `menu`, the admin page, last) is a sidebar, below md a drawer behind the menu button; the user menu has the own password, logging out. `#/` is the dashboard (the page with
+  title; the page list (those marked `menu`, the admin page, last) is a sidebar, below md a drawer behind the menu button; the user menu (own password, logging out) is at its foot, in the header without a page list. `#/` is the dashboard (the page with
   path `/`); a page whose widgets have several tabs has them as subpages (`#/admin/<tab>`), listed under it in the
   page list (beside it with the sidebar collapsed; above the widgets without a page list); a `?query` is for the page (`route.query`). Hub accounts
   change their own password here; with a generated one (new account, reset) they must first.
 -->
 <script lang="ts">
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import ChevronUp from '@lucide/svelte/icons/chevron-up';
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import Menu from '@lucide/svelte/icons/menu';
@@ -92,7 +93,6 @@
 	/** The sidebar from md on: thin (icons only) when collapsed; remembered per browser. */
 	const sidebar = new Stored('espm.sidebar', 'open', (v) => v === 'open' || v === 'slim');
 	const slim = $derived(sidebar.value === 'slim');
-	let menu = $state<HTMLElement>();
 
 	/**
 	 * The thin sidebar's subpage menu beside its page (fixed: the sidebar scrolls), moved up when it
@@ -225,7 +225,7 @@
 	}
 
 	function closeMenuOutside(e: MouseEvent) {
-		if (menuOpen && menu && !menu.contains(e.target as Node)) menuOpen = false;
+		if (menuOpen && !(e.target as Element).closest('[data-user-menu]')) menuOpen = false;
 	}
 
 	function logout() {
@@ -306,6 +306,62 @@
 	{/each}
 {/snippet}
 
+<!-- The user menu: in the header without a page list, else at the sidebar's foot (opening above it, beside it when thin). -->
+{#snippet userMenu(place: 'header' | 'side' | 'thin')}
+	<div class="relative" data-user-menu>
+		<button
+			type="button"
+			class={[
+				'flex cursor-pointer items-center gap-1.5 text-sm font-medium text-fg hover:bg-surface-2',
+				place === 'header' && 'h-9 rounded-lg px-2.5',
+				place === 'side' && 'w-full gap-2 rounded-md px-2.5 py-1.5',
+				place === 'thin' && 'w-full justify-center rounded-md py-1.5'
+			]}
+			aria-haspopup="menu"
+			aria-expanded={menuOpen}
+			aria-label={place === 'thin' ? session.user : undefined}
+			title={place === 'thin' ? session.user : undefined}
+			onclick={() => (menuOpen = !menuOpen)}
+		>
+			<span
+				class="grid size-6 shrink-0 place-items-center rounded-full bg-accent-soft text-xs font-semibold text-accent"
+				>{session.user.slice(0, 1).toUpperCase()}</span
+			>
+			{#if place === 'header'}
+				<span class="max-w-32 truncate max-sm:hidden">{session.user}</span>
+				<ChevronDown size={14} class="text-muted" />
+			{:else if place === 'side'}
+				<span class="min-w-0 flex-1 truncate text-left">{session.user}</span>
+				<ChevronUp size={14} class="shrink-0 text-muted" />
+			{/if}
+		</button>
+		{#if menuOpen}
+			<div
+				role="menu"
+				class={[
+					'absolute z-30 grid w-56 gap-0.5 rounded-lg border border-border bg-surface p-1 shadow-card',
+					place === 'header' && 'top-full right-0 mt-1',
+					place === 'side' && 'bottom-full left-0 mb-1',
+					place === 'thin' && 'bottom-0 left-full ml-3'
+				]}
+			>
+				<div class="px-2.5 pt-1.5 pb-2 text-xs text-muted">
+					Logged in as <strong class="text-fg">{session.user}</strong>
+					{#if accounts}· {session.admin ? 'admin' : 'user'}{/if}
+				</div>
+				{#if !changing && ownPassword}
+					<MenuItem onclick={() => ((menuOpen = false), (navOpen = false), startChange())}>
+						<KeyRound size={16} class="text-muted" /> Change password
+					</MenuItem>
+				{/if}
+				<MenuItem onclick={logout}>
+					<LogOut size={16} class="text-muted" /> Log out
+				</MenuItem>
+			</div>
+		{/if}
+	</div>
+{/snippet}
+
 {#snippet pageList(thin = false)}
 	<nav class="grid gap-0.5" aria-label="Pages">
 		{#each navPages as page (page.id)}{@render pageLink(page, thin)}{/each}
@@ -358,44 +414,8 @@
 					</h1>
 				{/if}
 			</div>
-			{#if authed}
-				<div class="relative ml-auto" bind:this={menu}>
-					<button
-						type="button"
-						class="flex h-9 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-fg hover:bg-surface-2"
-						aria-haspopup="menu"
-						aria-expanded={menuOpen}
-						onclick={() => (menuOpen = !menuOpen)}
-					>
-						<span
-							class="grid size-6 place-items-center rounded-full bg-accent-soft text-xs font-semibold text-accent"
-							>{session.user.slice(0, 1).toUpperCase()}</span
-						>
-						<span class="max-w-32 truncate max-sm:hidden">{session.user}</span>
-						<ChevronDown size={14} class="text-muted" />
-					</button>
-					{#if menuOpen}
-						<div
-							role="menu"
-							class="absolute right-0 mt-1 grid w-56 gap-0.5 rounded-lg border border-border bg-surface p-1 shadow-card"
-						>
-							<div class="px-2.5 pt-1.5 pb-2 text-xs text-muted">
-								Logged in as <strong class="text-fg">{session.user}</strong>
-								{#if accounts}· {session.admin ? 'admin' : 'user'}{/if}
-							</div>
-							{#if !changing}
-								{#if ownPassword}
-									<MenuItem onclick={() => ((menuOpen = false), startChange())}>
-										<KeyRound size={16} class="text-muted" /> Change password
-									</MenuItem>
-								{/if}
-							{/if}
-							<MenuItem onclick={logout}>
-								<LogOut size={16} class="text-muted" /> Log out
-							</MenuItem>
-						</div>
-					{/if}
-				</div>
+			{#if authed && !showNav}
+				<div class="ml-auto">{@render userMenu('header')}</div>
 			{/if}
 		</div>
 	</header>
@@ -431,6 +451,7 @@
 				>
 					{@render pageList()}
 				</div>
+				<div class="mt-auto border-t border-border pt-2">{@render userMenu('side')}</div>
 			</div>
 		</div>
 	{/if}
@@ -456,6 +477,7 @@
 				>
 					{#if slim}<PanelLeftOpen size={16} />{:else}<PanelLeftClose size={16} />Collapse{/if}
 				</button>
+				<div class="border-t border-border pt-2">{@render userMenu(slim ? 'thin' : 'side')}</div>
 			</aside>
 		{/if}
 		<main class="min-w-0 flex-1 overflow-y-auto">
