@@ -2,6 +2,7 @@
 <script lang="ts">
 	import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
 	import Workflow from '@lucide/svelte/icons/workflow';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import ChartLine from '@lucide/svelte/icons/chart-line';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import { page } from '$app/state';
@@ -104,6 +105,7 @@
 				pages={[
 					{ id: 'dashboard', title: 'Dashboard', path: '/', icon: LayoutDashboard },
 					{ id: 'automations', title: 'Automations', path: '/automations', icon: Workflow },
+					{ id: 'scenes', title: 'Scenes', path: '/scenes', icon: Sparkles },
 					{ id: 'history', title: 'History', path: '/history', icon: ChartLine },
 					{ id: 'settings', title: 'Admin', path: '/admin', icon: SettingsIcon, menu: true }
 				]}

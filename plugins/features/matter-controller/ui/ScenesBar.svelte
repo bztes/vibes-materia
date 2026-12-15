@@ -1,6 +1,6 @@
 <!--
   Scenes on the dashboard: one button each to activate it, highlighted while the devices are as it
-  sets them. Made and edited on the automations page (ScenesWidget).
+  sets them. Made and edited on the scenes page (ScenesWidget).
 -->
 <script lang="ts">
 	import Sparkles from '@lucide/svelte/icons/sparkles';

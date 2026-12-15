@@ -671,18 +671,24 @@ export default defineFeature({
 					order: 1 + i,
 					access: 'account' as const,
 					props: { kind }
-				})),
-				{
-					page: 'automations',
-					file: 'ScenesWidget.svelte',
-					title: 'Scenes',
-					tab: 'Scenes',
-					wide: true,
-					order: 4,
-					access: 'account'
-				}
+				}))
 			);
-			// Activated from the dashboard, managed on the automations page.
+			out.page({
+				id: 'scenes',
+				title: 'Scenes',
+				icon: 'sparkles',
+				path: '/scenes',
+				order: 3
+			});
+			out.ui({
+				page: 'scenes',
+				file: 'ScenesWidget.svelte',
+				title: 'Scenes',
+				wide: true,
+				order: 1,
+				access: 'account'
+			});
+			// Activated from the dashboard, managed on the scenes page.
 			if (settings.dashboard)
 				out.ui({
 					page: 'dashboard',

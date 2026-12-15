@@ -147,7 +147,7 @@ export default defineFeature({
 		);
 		out.valueTarget({ file: 'value-target.ts' });
 		// A page of its own: any device and value with a history, picked by the user.
-		out.page({ id: 'history', title: 'History', icon: 'chart-line', path: '/history', order: 3 });
+		out.page({ id: 'history', title: 'History', icon: 'chart-line', path: '/history', order: 4 });
 		out.ui({
 			page: 'history',
 			file: 'HistoryPage.svelte',

@@ -604,8 +604,7 @@ export default [
 	{
 		name: 'Scenes',
 		component: ScenesWidget,
-		page: 'automations',
-		tab: 'Scenes',
+		page: 'scenes',
 		wide: true,
 		api: {
 			'POST /api/v1/controller/scenes': { ok: true, id: 3 },
