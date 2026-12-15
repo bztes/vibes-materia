@@ -7,10 +7,9 @@
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import Card from '#lib/device-ui/Card.svelte';
 	import { Code, CodeBlock } from '#lib/ui/index.ts';
 	import Shell from '#lib/device-ui/Shell.svelte';
-	import { PopupHost, registerSpotItems, registerValueTargets } from '#sdk/device-ui';
+	import { Card, PopupHost, registerSpotItems, registerValueTargets } from '#sdk/device-ui';
 	import {
 		spotStories,
 		valueTargetStories,

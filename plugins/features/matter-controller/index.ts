@@ -667,7 +667,7 @@ export default defineFeature({
 					file: 'AutomationsWidget.svelte',
 					title: tab,
 					tab,
-					wide: true,
+					plain: true,
 					order: 1 + i,
 					access: 'account' as const,
 					props: { kind }

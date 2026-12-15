@@ -575,7 +575,7 @@ export default [
 		page: 'automations',
 		component: AutomationsWidget,
 		tab,
-		wide: true,
+		plain: true,
 		props: { kind },
 		api: AUTOMATIONS_API
 	})),
@@ -584,6 +584,7 @@ export default [
 		page: 'automations',
 		component: AutomationsWidget,
 		tab: 'Buttons',
+		plain: true,
 		props: { kind: 'button' },
 		api: {
 			'/api/v1/controller/automations': { clock: { synced: false }, max: 32, rules: [] },

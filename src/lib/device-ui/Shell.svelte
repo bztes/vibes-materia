@@ -17,6 +17,7 @@
 	import {
 		ApiError,
 		Button,
+		Card,
 		MenuItem,
 		Notice,
 		PopupHost,
@@ -29,7 +30,6 @@
 		setToken,
 		Stored
 	} from '#sdk/device-ui';
-	import Card from './Card.svelte';
 	import type { ShellPage, ShellProps } from './types';
 
 	let { device, pages, widgets, preview = false }: ShellProps = $props();

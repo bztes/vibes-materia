@@ -1,13 +1,21 @@
+<!-- A widget's card: title (or what's inside puts there, `cardHeader`), actions, content. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { tv } from 'tailwind-variants';
-	import { provideCardHeader } from '#sdk/device-ui';
+	import { provideCardHeader } from './card-header.svelte';
 
 	let {
 		title,
 		wide = false,
+		actions,
 		children
-	}: { title: string; wide?: boolean; children: Snippet } = $props();
+	}: {
+		title: string;
+		wide?: boolean;
+		/** At the end of the header, unless what's inside fills it (`cardHeader`). */
+		actions?: Snippet;
+		children: Snippet;
+	} = $props();
 
 	const card = tv({
 		slots: {
@@ -32,7 +40,7 @@
 		<h2 class={s.heading()}>
 			{#if header.title}{@render header.title()}{:else}{title}{/if}
 		</h2>
-		{@render header.actions?.()}
+		{@render (header.actions ?? actions)?.()}
 	</div>
 	{@render children()}
 </section>
