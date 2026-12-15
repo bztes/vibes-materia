@@ -419,7 +419,7 @@
 			</div>
 			{#if authed && (pageHead.actions.length || !showNav)}
 				<div class="ml-auto flex shrink-0 items-center gap-1">
-					{#each pageHead.actions as action}{@render action()}{/each}
+					{#each pageHead.actions as action (action)}{@render action()}{/each}
 					{#if !showNav}{@render userMenu('header')}{/if}
 				</div>
 			{/if}
