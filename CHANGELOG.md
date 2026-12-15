@@ -1,5 +1,39 @@
 # vibes-espmatter
 
+## 0.15.0
+
+### Minor Changes
+
+- [`da4a6e4`](https://github.com/bztes/vibes-materia/commit/da4a6e4eab0b127264a3cb02b01f0b891d0322c1) Thanks [@bztes](https://github.com/bztes)! - ORIGIN is now required and works again; ADDRESS_HEADER and XFF_DEPTH are gone
+
+- [`da4a6e4`](https://github.com/bztes/vibes-materia/commit/da4a6e4eab0b127264a3cb02b01f0b891d0322c1) Thanks [@bztes](https://github.com/bztes)! - Sign in with passkeys or an emailed sign-in link instead of passwords
+
+- [`65c33b5`](https://github.com/bztes/vibes-materia/commit/65c33b55591fa56ff84f2830796d37f3a5913e56) Thanks [@bztes](https://github.com/bztes)! - Scenes have their own page
+
+- [`1b417d6`](https://github.com/bztes/vibes-materia/commit/1b417d695afd7d922231b5d2cec5d2b7653844d3) Thanks [@bztes](https://github.com/bztes)! - Repeating and one-off automations share one Timed tab, with Upcoming as its other view
+
+### Patch Changes
+
+- [`3536e49`](https://github.com/bztes/vibes-materia/commit/3536e49917cb674fd0831ab3e4faa9001104d943) Thanks [@bztes](https://github.com/bztes)! - Automation group cards drop their count and add button, the kind text above them is gone
+
+- [`7b3566d`](https://github.com/bztes/vibes-materia/commit/7b3566d89eef6502e7a445ef21f03edd8a517ace) Thanks [@bztes](https://github.com/bztes)! - Automations show a card per group and the upcoming week as its own card
+
+- [`f98df86`](https://github.com/bztes/vibes-materia/commit/f98df8603434699e38dd4e8a7c60b2a687cc4af4) Thanks [@bztes](https://github.com/bztes)! - Automations add through a + in the page header, like the dashboard
+
+- [`45aa85f`](https://github.com/bztes/vibes-materia/commit/45aa85fe3a64bd5fca6e9b919674c2c6b3fd3162) Thanks [@bztes](https://github.com/bztes)! - A device is removed from its edit dialog
+
+- [`0607a8f`](https://github.com/bztes/vibes-materia/commit/0607a8f020158ae442a3dc2295b83a7de0bf359d) Thanks [@bztes](https://github.com/bztes)! - Device web interface pages and their subpages are in a sidebar, collapsed on mobile
+
+- [`d943e8d`](https://github.com/bztes/vibes-materia/commit/d943e8deae8095d52ba601593f2492faa8e1d798) Thanks [@bztes](https://github.com/bztes)! - The device web interface's user menu is at the foot of the sidebar
+
+- [`e5caf0d`](https://github.com/bztes/vibes-materia/commit/e5caf0d7ff8b330a5fd5712aadb8ec681dbc12f4) Thanks [@bztes](https://github.com/bztes)! - Dialogs fill the whole screen on mobile, the history chart in them its height
+
+- [`d67a19b`](https://github.com/bztes/vibes-materia/commit/d67a19b784d898688463552076457cab94c809d0) Thanks [@bztes](https://github.com/bztes)! - History shows a tile per device; a tile opens its charts
+
+- [`5b7d896`](https://github.com/bztes/vibes-materia/commit/5b7d896af97ed77e1a091b5a735a569d0ef9150a) Thanks [@bztes](https://github.com/bztes)! - New Materia logo.
+
+- [`241333e`](https://github.com/bztes/vibes-materia/commit/241333e23d4ae4f4661165cf68dd28469e4cf34e) Thanks [@bztes](https://github.com/bztes)! - Scenes in the dashboard's tag groups, held to edit; a + in the page header makes a scene or pairs a device
+
 ## 0.14.0
 
 ### Minor Changes
