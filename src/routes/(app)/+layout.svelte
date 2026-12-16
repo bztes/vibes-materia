@@ -7,7 +7,7 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import Logo from '#lib/components/Logo.svelte';
-	import { getMe, signOut } from '#lib/remote/auth.remote.ts';
+	import { getMe, logout } from '#lib/remote/auth.remote.ts';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -94,7 +94,7 @@
 							>
 								<Settings size={16} />Settings
 							</a>
-							<form {...signOut} class="border-t border-border">
+							<form {...logout} class="border-t border-border">
 								<button
 									type="submit"
 									role="menuitem"

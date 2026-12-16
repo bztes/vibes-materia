@@ -1,59 +1,43 @@
 import * as v from 'valibot';
-import { error, invalid, redirect } from '@sveltejs/kit';
+import { invalid, redirect } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
-import { command, form, getRequestEvent, query } from '$app/server';
+import { command, form, query } from '$app/server';
+import { createRemotes, safeNext } from '@bztes/vibes-pwdless/server';
 import {
+	auth,
 	createUser,
-	currentSessionId,
-	destroySession,
 	emailFree,
-	isRecentlyVerified,
-	markVerified,
 	requireUser,
-	safeNext,
+	setUserEmail,
 	signUpOpen,
-	startLogin,
 	userCount
 } from '#lib/server/auth.ts';
 import { db } from '#lib/server/db/index.ts';
 import { user } from '#lib/server/db/schema.ts';
-import { checkConfirmCode, mailConfirmCode } from '#lib/server/confirm-code.ts';
-import { redeemLoginLink, sendLoginLink, setUserEmail } from '#lib/server/login-link.ts';
-import { penalty } from '#lib/server/throttle.ts';
 import { email, name } from './schemas.ts';
 
-const DISABLED = 'This account is disabled – ask an admin.';
-
-export const getMe = query(async () => {
-	const { locals } = getRequestEvent();
-	return locals.user ?? null;
-});
+export const {
+	getMe,
+	requestLoginLink,
+	useLoginLink,
+	logout,
+	sendConfirmCode,
+	confirmWithCode,
+	startPasskeyConfirm,
+	finishPasskeyConfirm,
+	getPasskeys,
+	startPasskeyRegistration,
+	finishPasskeyRegistration,
+	renamePasskey,
+	deletePasskey,
+	startPasskeyLogin,
+	finishPasskeyLogin
+} = createRemotes(auth, { command, form, query });
 
 export const getSignUp = query(async () => ({
 	open: await signUpOpen(),
 	first: (await userCount()) === 0
 }));
-
-/** Sends a sign-in link to an email address. */
-export const requestLoginLink = form(
-	v.object({ email, to: v.optional(v.string()) }),
-	async (data) => {
-		const { wait, via } = await sendLoginLink(data.email, safeNext(data.to));
-		if (wait > 0) invalid(`Too many sign-in links. Try again in ${wait} min.`);
-		return { via };
-	}
-);
-
-/** Second step of a sign-in link: the button on /login/link (mail scanners only GET it). */
-export const useLoginLink = form(v.object({ token: v.string() }), async ({ token }) => {
-	const found = await redeemLoginLink(token);
-	if (!found) {
-		await penalty();
-		invalid('This link is used up or expired. Ask for a new one.');
-	}
-	if (!(await startLogin(found.userId))) invalid(DISABLED);
-	redirect(303, safeNext(found.next));
-});
 
 /**
  * Creates an account. The first one (the admin) is signed in right away, to add a passkey. Later
@@ -64,37 +48,18 @@ export const signUp = form(
 	v.object({ name, email, to: v.optional(v.string()) }),
 	async ({ name, email, to }) => {
 		if (!(await signUpOpen())) invalid('Sign-up is closed – ask an admin for an account.');
-		const first = (await userCount()) === 0;
-		if (first) {
+		if ((await userCount()) === 0) {
 			const created = await createUser({ email, name });
 			console.log(`Created admin account ${email}`);
-			await startLogin(created.id);
+			await auth.startLogin(created);
 			redirect(303, '/settings');
 		}
 		if (await emailFree(email)) await createUser({ email, name });
-		const { wait, via } = await sendLoginLink(email, safeNext(to));
-		if (wait > 0) invalid(`Too many sign-in links. Try again in ${wait} min.`);
-		return { via };
+		const { wait, channel } = await auth.sendLoginLink(email, safeNext(to));
+		if (!channel) invalid(auth.messages.tooManyLinks(wait));
+		return { channel };
 	}
 );
-
-export const signOut = form(async () => {
-	await destroySession();
-	redirect(303, '/login');
-});
-
-/** "Confirm it's you" by email: sends a 6-digit code. */
-export const sendConfirmCode = command(async () => {
-	const { wait, via } = await mailConfirmCode(requireUser());
-	if (wait > 0) error(429, `Too many codes. Try again in ${wait} min.`);
-	return { via };
-});
-
-export const confirmWithCode = command(v.string(), async (code) => {
-	requireUser();
-	if (!(await checkConfirmCode(code))) error(400, 'Wrong or expired code');
-	await markVerified();
-});
 
 /**
  * Your name and email. A new email needs a recent sign-in or confirmation (code to the old
@@ -105,11 +70,12 @@ export const updateAccount = form(v.object({ name, email }), async (data, issue)
 	if (data.email !== me.email) {
 		if (!(await emailFree(data.email, me.id)))
 			invalid(issue.email('An account with this email exists.'));
-		if (!(await isRecentlyVerified())) return { confirm: true };
+		if (!auth.isRecentlyVerified()) return { confirm: true };
 	}
 	if (data.name !== me.name)
 		await db.update(user).set({ name: data.name }).where(eq(user.id, me.id));
-	if (data.email !== me.email) await setUserEmail(me, data.email, currentSessionId() ?? '');
+	if (data.email !== me.email)
+		await setUserEmail(me, data.email, auth.currentSessionId() ?? undefined);
 	void getMe().refresh();
 	return { saved: true, emailChanged: data.email !== me.email };
 });

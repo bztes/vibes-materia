@@ -3,6 +3,7 @@
  * set under Admin → Settings. Without one, or when sending fails, secrets go to the log so an
  * admin can always get in.
  */
+import type { Channel } from '@bztes/vibes-pwdless/server';
 import { createTransport, type Transporter } from 'nodemailer';
 import { getSetting, type SmtpSettings } from './settings.ts';
 
@@ -25,7 +26,7 @@ export const smtpTransport = (c: SmtpSettings) => createTransport(smtpOptions(c)
  * How a secret is delivered. Depends only on the settings, so the answer can't reveal whether an
  * account exists.
  */
-export const delivery = async (): Promise<'email' | 'log'> =>
+export const delivery = async (): Promise<Channel> =>
 	(await getSetting('smtp')) ? 'email' : 'log';
 
 /** Emails a user a secret. Without a mail server or when sending fails, `logLine` goes to the log. */
@@ -34,7 +35,7 @@ export async function mailSecret(
 	subject: string,
 	text: string,
 	logLine: string
-): Promise<'email' | 'log'> {
+): Promise<Channel> {
 	if (await send(to, subject, text)) return 'email';
 	console.log(logLine);
 	return 'log';

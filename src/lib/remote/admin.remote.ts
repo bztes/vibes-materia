@@ -3,10 +3,8 @@ import * as v from 'valibot';
 import { error } from '@sveltejs/kit';
 import { asc, count, eq, getTableColumns } from 'drizzle-orm';
 import { command, query } from '$app/server';
-import { createUser, emailFree, requireAdmin } from '#lib/server/auth.ts';
-import { setUserEmail, signOutEverywhere } from '#lib/server/login-link.ts';
+import { auth, createUser, emailFree, requireAdmin, setUserEmail } from '#lib/server/auth.ts';
 import { smtpTransport } from '#lib/server/mail.ts';
-import { passkeyCounts, removeAllPasskeys } from '#lib/server/passkey.ts';
 import { db } from '#lib/server/db/index.ts';
 import { device, runner, user } from '#lib/server/db/schema.ts';
 import { runningOn } from '#lib/server/builds/queue.ts';
@@ -41,7 +39,7 @@ export const listUsers = query(async () => {
 		.select({ ownerId: device.ownerId, n: count() })
 		.from(device)
 		.groupBy(device.ownerId);
-	const passkeys = await passkeyCounts();
+	const passkeys = await auth.passkeys.counts();
 	return users.map((u) => ({
 		...u,
 		devices: devices.find((d) => d.ownerId === u.id)?.n ?? 0,
@@ -72,7 +70,7 @@ export const updateUser = command(
 			.update(user)
 			.set({ ...(role && { role }), ...(disabled !== undefined && { disabled }) })
 			.where(eq(user.id, id));
-		if (disabled) await signOutEverywhere(id);
+		if (disabled) await auth.signOutEverywhere(id);
 		void listUsers().refresh();
 	}
 );
@@ -89,7 +87,7 @@ export const deleteUser = command(uuid, async (id) => {
 export const resetPasskeys = command(uuid, async (id) => {
 	const me = requireAdmin();
 	if (id === me.id) error(409, 'Remove your own passkeys under Settings.');
-	await Promise.all([removeAllPasskeys(id), signOutEverywhere(id)]);
+	await Promise.all([auth.passkeys.removeAll(id), auth.signOutEverywhere(id)]);
 	void listUsers().refresh();
 });
 

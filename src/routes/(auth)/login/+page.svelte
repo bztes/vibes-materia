@@ -1,73 +1,34 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import {
-		browserSupportsWebAuthn,
-		browserSupportsWebAuthnAutofill,
-		sendSignal,
-		startAuthentication
-	} from '@simplewebauthn/browser';
+	import { LinkRequest, PasskeyLogin } from '@bztes/vibes-pwdless/client';
 	import Fingerprint from '@lucide/svelte/icons/fingerprint';
 	import Mail from '@lucide/svelte/icons/mail';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import { getSignUp, requestLoginLink, signUp } from '#lib/remote/auth.remote.ts';
-	import { finishPasskeyLogin, startPasskeyLogin } from '#lib/remote/passkey.remote.ts';
-	import { passkeyError } from '#lib/passkey.ts';
+	import {
+		finishPasskeyLogin,
+		getSignUp,
+		requestLoginLink,
+		signUp,
+		startPasskeyLogin
+	} from '#lib/remote/auth.remote.ts';
+	import { authMessages } from '#lib/auth-messages.ts';
 	import { Button, Field, Input, Notice } from '#lib/ui/index.ts';
 	import CheckInbox from '../CheckInbox.svelte';
 
 	const status = $derived(await getSignUp());
 	const to = $derived(page.url.searchParams.get('to') ?? '');
-	const { email } = requestLoginLink.fields;
-	/** How the last link went out; shows the "check your inbox" note. */
-	let sent = $state<'email' | 'log' | null>(null);
-
-	// --- passkeys ---
-	let passkeysSupported = $state(false);
-	let passkeyBusy = $state(false);
-	let passkeyMessage = $state('');
-
-	/**
-	 * Signs in with a passkey. `autofill` waits quietly for one to be picked in the email field's
-	 * suggestions; the button opens the browser's passkey dialog.
-	 */
-	async function passkeyLogin(autofill = false) {
-		passkeyMessage = '';
-		if (!autofill) passkeyBusy = true;
-		let credentialID: string | undefined;
-		try {
-			const optionsJSON = await startPasskeyLogin();
-			const response = await startAuthentication({ optionsJSON, useBrowserAutofill: autofill });
-			credentialID = response.id;
-			passkeyBusy = true;
-			const { location } = await finishPasskeyLogin({ response, to: to || undefined });
-			window.location.assign(location);
-		} catch (e) {
-			// an autofill request is cancelled whenever the button starts another one
-			const message = passkeyError(e);
-			if (message === 'unknown-passkey' && credentialID) {
-				// removed here, but still saved on the device: let the device forget it
-				void sendSignal({
-					signalName: 'unknownCredential',
-					rpID: window.location.hostname,
-					credentialID
-				}).catch(() => {});
-				passkeyMessage = 'This passkey was removed from your account. Use a sign-in link.';
-			} else if (message) passkeyMessage = message;
-			passkeyBusy = false;
-		}
-	}
-
-	onMount(() => {
-		passkeysSupported = browserSupportsWebAuthn();
-	});
+	const { username } = requestLoginLink.fields;
+	/** The "check your inbox" note after a link went out. */
+	const link = new LinkRequest(requestLoginLink);
+	const passkey = new PasskeyLogin(
+		{ startPasskeyLogin, finishPasskeyLogin },
+		{ to: () => to, messages: authMessages }
+	);
 
 	// the browser's passkey suggestions in the email field
 	$effect(() => {
-		if (status.first || sent) return;
-		void browserSupportsWebAuthnAutofill().then((ok) => {
-			if (ok) void passkeyLogin(true);
-		});
+		if (status.first || link.sent) return;
+		return passkey.autofill();
 	});
 </script>
 
@@ -102,24 +63,19 @@
 		<Button type="submit" variant="primary" disabled={!!signUp.pending}>Create admin account</Button
 		>
 	</form>
-{:else if sent}
-	<CheckInbox via={sent} onback={() => (sent = null)} />
+{:else if link.sent}
+	<CheckInbox via={link.sent} onback={link.reset} />
 {:else}
 	<h1 class="mt-0 mb-5 text-lg font-semibold">Sign in</h1>
-	<form
-		{...requestLoginLink.enhance(async ({ submit }) => {
-			if (await submit()) sent = requestLoginLink.result?.via ?? null;
-		})}
-		class="grid gap-4"
-	>
+	<form {...requestLoginLink} class="grid gap-4">
 		<input {...requestLoginLink.fields.to.as('hidden', to)} />
-		<Field label="Email" id="email" error={email.issues()?.[0]?.message}>
+		<Field label="Email" id="email" error={username.issues()?.[0]?.message}>
 			<Input
 				id="email"
 				autocomplete="username webauthn"
 				required
-				invalid={!!email.issues()}
-				{...email.as('email')}
+				invalid={!!username.issues()}
+				{...username.as('email')}
 			/>
 		</Field>
 		{#each requestLoginLink.fields
@@ -131,10 +87,10 @@
 			><Mail size={15} />Email me a sign-in link</Button
 		>
 	</form>
-	{#if passkeysSupported}
+	{#if passkey.supported}
 		<div class="mt-3 grid gap-3">
-			{#if passkeyMessage}<Notice tone="err">{passkeyMessage}</Notice>{/if}
-			<Button disabled={passkeyBusy} onclick={() => passkeyLogin()}
+			{#if passkey.error}<Notice tone="err">{passkey.error}</Notice>{/if}
+			<Button disabled={passkey.pending} onclick={passkey.login}
 				><Fingerprint size={15} />Sign in with a passkey</Button
 			>
 		</div>

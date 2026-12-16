@@ -1,9 +1,10 @@
 <!-- After a sign-in link went out: where to find it. -->
 <script lang="ts">
 	import MailCheck from '@lucide/svelte/icons/mail-check';
+	import type { Channel } from '@bztes/vibes-pwdless/client';
 	import { Button } from '#lib/ui/index.ts';
 
-	let { via, onback }: { via: 'email' | 'log'; onback: () => void } = $props();
+	let { via, onback }: { via: Channel; onback: () => void } = $props();
 </script>
 
 <div class="grid justify-items-center gap-3 text-center">

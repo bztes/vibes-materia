@@ -1,3 +1,5 @@
 allowBuilds:
   esbuild: true
 engineStrict: true
+minimumReleaseAgeExclude:
+  - '@bztes/vibes-pwdless@0.1.0'

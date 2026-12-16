@@ -1,7 +1,7 @@
 <!-- The own passkeys: add, rename, remove (adding and removing need "confirm it's you"). -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { browserSupportsWebAuthn, sendSignal, startRegistration } from '@simplewebauthn/browser';
+	import { PasskeyManager } from '@bztes/vibes-pwdless/client';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import Fingerprint from '@lucide/svelte/icons/fingerprint';
 	import Pencil from '@lucide/svelte/icons/pencil';
@@ -11,18 +11,23 @@
 		deletePasskey,
 		finishPasskeyRegistration,
 		getPasskeys,
-		renameUserPasskey,
+		renamePasskey,
 		startPasskeyRegistration
-	} from '#lib/remote/passkey.remote.ts';
-	import { guessDeviceName, passkeyError } from '#lib/passkey.ts';
+	} from '#lib/remote/auth.remote.ts';
+	import { authMessages } from '#lib/auth-messages.ts';
 	import { Badge, Button, Card, Dialog, Field, Input, Notice } from '#lib/ui/index.ts';
 	import ConfirmIdentity from './ConfirmIdentity.svelte';
 
 	const passkeys = $derived(await getPasskeys());
+	const manager = new PasskeyManager(
+		{ startPasskeyRegistration, finishPasskeyRegistration, renamePasskey, deletePasskey },
+		{ messages: authMessages }
+	);
 
-	let supported = $state(true);
+	/** `manager.supported` is false until mounted: no warning during SSR. */
+	let mounted = $state(false);
 	onMount(() => {
-		supported = browserSupportsWebAuthn();
+		mounted = true;
 	});
 
 	type Passkey = (typeof passkeys)[number];
@@ -35,56 +40,25 @@
 		| null
 	>(null);
 	let name = $state('');
-	let busy = $state(false);
-	let dialogError = $state('');
-	/** Adding and removing need a recent sign-in: `ask` while confirming it's you, `done` right after. */
-	let confirm = $state<'ask' | 'done' | null>(null);
 
 	const titles = { add: 'Add a passkey', rename: 'Rename passkey', remove: 'Remove passkey' };
 
 	function open(next: NonNullable<typeof dialog>) {
 		dialog = next;
-		dialogError = '';
-		confirm = null;
+		manager.reset();
 		name =
-			next.kind === 'add' ? guessDeviceName() : next.kind === 'rename' ? next.passkey.name : '';
+			next.kind === 'add' ? manager.defaultName() : next.kind === 'rename' ? next.passkey.name : '';
 	}
 
-	async function run(action: () => Promise<void>) {
-		busy = true;
-		dialogError = '';
-		try {
-			await action();
-			dialog = null;
-		} catch (e) {
-			const message = passkeyError(e);
-			if (message === 'confirm-required') confirm = 'ask';
-			else if (message) dialogError = message;
-		} finally {
-			busy = false;
-		}
+	async function submit(current: NonNullable<typeof dialog>) {
+		const ok =
+			current.kind === 'add'
+				? await manager.add(name)
+				: current.kind === 'rename'
+					? await manager.rename(current.passkey.id, name)
+					: await manager.remove(current.passkey.id);
+		if (ok) dialog = null;
 	}
-
-	const add = () =>
-		run(async () => {
-			const optionsJSON = await startPasskeyRegistration();
-			const response = await startRegistration({ optionsJSON });
-			await finishPasskeyRegistration({ name, response });
-		});
-
-	const rename = (passkey: Passkey) => run(() => renameUserPasskey({ id: passkey.id, name }));
-
-	const remove = (passkey: Passkey) =>
-		run(async () => {
-			const info = await deletePasskey(passkey.id);
-			// let the password manager drop it too (where browsers support it)
-			await sendSignal({
-				signalName: 'allAcceptedCredentials',
-				rpID: info.rpID,
-				userID: info.userID,
-				allAcceptedCredentialIDs: info.allAcceptedCredentialIds
-			}).catch(() => {});
-		});
 
 	const date = (d: Date) => d.toLocaleDateString(undefined, { dateStyle: 'medium' });
 </script>
@@ -95,13 +69,13 @@
 	flush
 >
 	{#snippet actions()}
-		{#if supported}
+		{#if manager.supported}
 			<Button size="sm" variant="primary" onclick={() => open({ kind: 'add' })}
 				><Plus size={15} />Add passkey</Button
 			>
 		{/if}
 	{/snippet}
-	{#if !supported}
+	{#if mounted && !manager.supported}
 		<div class="border-b border-border px-5 py-3">
 			<Notice tone="warn"
 				>This browser can’t use passkeys here (they need https or localhost).</Notice
@@ -144,22 +118,20 @@
 
 <Dialog
 	bind:open={() => !!dialog, (o) => !o && (dialog = null)}
-	title={confirm === 'ask' ? 'Confirm it’s you' : dialog ? titles[dialog.kind] : ''}
+	title={manager.confirm === 'ask' ? 'Confirm it’s you' : dialog ? titles[dialog.kind] : ''}
 >
-	{#if confirm === 'ask'}
-		<ConfirmIdentity onconfirmed={() => (confirm = 'done')} oncancel={() => (dialog = null)} />
+	{#if manager.confirm === 'ask'}
+		<ConfirmIdentity onconfirmed={manager.confirmed} oncancel={() => (dialog = null)} />
 	{:else if dialog}
 		{@const current = dialog}
 		<form
 			class="grid gap-4"
 			onsubmit={(e) => {
 				e.preventDefault();
-				if (current.kind === 'add') void add();
-				else if (current.kind === 'rename') void rename(current.passkey);
-				else void remove(current.passkey);
+				void submit(current);
 			}}
 		>
-			{#if confirm === 'done'}
+			{#if manager.confirm === 'done'}
 				<p class="m-0 flex items-center gap-2 text-sm text-ok">
 					<CircleCheck size={16} /> Confirmed. Now {current.kind === 'add' ? 'add' : 'remove'} the passkey.
 				</p>
@@ -179,13 +151,13 @@
 					<Input id="passkey-name" bind:value={name} maxlength={60} required />
 				</Field>
 			{/if}
-			{#if dialogError}<Notice tone="err">{dialogError}</Notice>{/if}
+			{#if manager.error}<Notice tone="err">{manager.error}</Notice>{/if}
 			<div class="flex justify-end gap-2">
 				<Button onclick={() => (dialog = null)}>Cancel</Button>
 				<Button
 					type="submit"
 					variant={current.kind === 'remove' ? 'danger' : 'primary'}
-					disabled={busy}
+					disabled={manager.pending}
 				>
 					{current.kind === 'add' ? 'Add passkey' : current.kind === 'rename' ? 'Save' : 'Remove'}
 				</Button>

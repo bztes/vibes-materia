@@ -8,6 +8,7 @@ import {
 	type AnySQLiteColumn
 } from 'drizzle-orm/sqlite-core';
 import type { FirmwareConfig } from '#lib/core/model.ts';
+import type { PasskeyData } from '@bztes/vibes-pwdless/server';
 import type { BuildStatus, DeployMethod, DeployState, SlotArtifacts } from '#lib/types.ts';
 
 export type * from '#lib/types.ts';
@@ -67,17 +68,6 @@ export const loginToken = sqliteTable(
 	},
 	(t) => [index('login_token_user_idx').on(t.userId)]
 );
-
-/** A WebAuthn credential (its id is the row's `key`); the public key is base64url. */
-export type PasskeyData = {
-	publicKey: string;
-	/** Signature counter, 0 for most synced passkeys. */
-	counter: number;
-	transports?: string[];
-	/** Synced to other devices (password manager, iCloud Keychain, …). */
-	backedUp: boolean;
-	name: string;
-};
 
 /** Login credentials (passkeys). */
 export const credential = sqliteTable(

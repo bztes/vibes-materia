@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { LinkRequest } from '@bztes/vibes-pwdless/client';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { getSignUp, signUp } from '#lib/remote/auth.remote.ts';
@@ -8,13 +9,13 @@
 	const status = $derived(await getSignUp());
 	const to = $derived(page.url.searchParams.get('to') ?? '');
 	const { name, email } = signUp.fields;
-	let sent = $state<'email' | 'log' | null>(null);
+	const link = new LinkRequest(signUp);
 </script>
 
 <svelte:head><title>Create account – Materia</title></svelte:head>
 
-{#if sent}
-	<CheckInbox via={sent} onback={() => (sent = null)} />
+{#if link.sent}
+	<CheckInbox via={link.sent} onback={link.reset} />
 {:else}
 	<h1 class="mt-0 mb-1 text-lg font-semibold">
 		{status.first ? 'Create the admin account' : 'Create an account'}
@@ -30,12 +31,7 @@
 			<Notice tone="warn">Sign-up is closed. Ask an admin for an account.</Notice>
 		</div>
 	{:else}
-		<form
-			{...signUp.enhance(async ({ submit }) => {
-				if (await submit()) sent = signUp.result?.via ?? null;
-			})}
-			class="mt-4 grid gap-4"
-		>
+		<form {...signUp} class="mt-4 grid gap-4">
 			<input {...signUp.fields.to.as('hidden', to)} />
 			<Field label="Name" id="name" error={name.issues()?.[0]?.message}>
 				<Input id="name" autocomplete="name" invalid={!!name.issues()} {...name.as('text')} />
