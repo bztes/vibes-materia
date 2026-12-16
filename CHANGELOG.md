@@ -1,5 +1,11 @@
 # vibes-espmatter
 
+## 0.15.1
+
+### Patch Changes
+
+- [`d38414f`](https://github.com/bztes/vibes-materia/commit/d38414fc51c5f15149c45199386af1d6aee737c0) Thanks [@bztes](https://github.com/bztes)! - Sign-in, passkeys and "confirm it's you" run on @bztes/vibes-pwdless
+
 ## 0.15.0
 
 ### Minor Changes
