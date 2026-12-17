@@ -1,5 +1,29 @@
 # vibes-espmatter
 
+## 0.16.0
+
+### Minor Changes
+
+- [`099a54b`](https://github.com/bztes/vibes-materia/commit/099a54b861be8d353d30a3d76bc193e672b67dd3) Thanks [@bztes](https://github.com/bztes)! - Hub accounts are edited on their own page instead of a dialog
+
+- [`4e64255`](https://github.com/bztes/vibes-materia/commit/4e64255921a9df3dbd1dd7dce78f8360d71c8861) Thanks [@bztes](https://github.com/bztes)! - The "+" in the header adds scenes, automations and devices from every page
+
+- [`099a54b`](https://github.com/bztes/vibes-materia/commit/099a54b861be8d353d30a3d76bc193e672b67dd3) Thanks [@bztes](https://github.com/bztes)! - Device web interface: account settings on their own page
+
+- [`099a54b`](https://github.com/bztes/vibes-materia/commit/099a54b861be8d353d30a3d76bc193e672b67dd3) Thanks [@bztes](https://github.com/bztes)! - Device, scene and automation dialogs have tabs, sharing on its own, and GNOME-style header buttons
+
+- [`5e53cda`](https://github.com/bztes/vibes-materia/commit/5e53cda3a6b55f21c7f2a5ceee5955af3ba99baa) Thanks [@bztes](https://github.com/bztes)! - Holding a device card on the dashboard opens its settings, like scenes
+
+- [`099a54b`](https://github.com/bztes/vibes-materia/commit/099a54b861be8d353d30a3d76bc193e672b67dd3) Thanks [@bztes](https://github.com/bztes)! - Hub accounts and groups get capabilities; devices, scenes and automations have an owner and are shared with accounts, groups or everyone
+
+- [`c8db7b9`](https://github.com/bztes/vibes-materia/commit/c8db7b9704db467df16a09220a70868fd5556ab2) Thanks [@bztes](https://github.com/bztes)! - Pairing a device can scan its QR code with the camera
+
+### Patch Changes
+
+- [`099a54b`](https://github.com/bztes/vibes-materia/commit/099a54b861be8d353d30a3d76bc193e672b67dd3) Thanks [@bztes](https://github.com/bztes)! - Deleting a scene, automation, device, account or group asks in a dialog
+
+- [`099a54b`](https://github.com/bztes/vibes-materia/commit/099a54b861be8d353d30a3d76bc193e672b67dd3) Thanks [@bztes](https://github.com/bztes)! - Hub admins and device grants carry over to capabilities and shares
+
 ## 0.15.1
 
 ### Patch Changes
