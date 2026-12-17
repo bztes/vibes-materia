@@ -17,7 +17,8 @@ export const uiSources = import.meta.glob(
 		'/src/lib/sdk/matter.ts',
 		'/src/lib/sdk/matter-model.ts',
 		'/src/lib/core/platform/ui/*',
-		'/plugins/**/ui/**/*'
+		'/plugins/**/ui/**/*',
+		'/plugins/**/capabilities.ts'
 	],
 	{ query: '?raw', import: 'default' }
 ) as Record<string, () => Promise<string>>;
