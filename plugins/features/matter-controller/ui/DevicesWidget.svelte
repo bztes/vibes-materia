@@ -1,5 +1,5 @@
 <!--
-  Paired devices (admins): state, last seen, battery, what the device is – rename it, tag it (the
+  Paired devices (devices capability): state, last seen, battery, what the device is – rename it, tag it (the
   dashboard can group by tags), link it to other devices or remove it from the hub's fabric, all in
   its edit dialog. New ones are paired from the "+" (AddMenu, the same on every page of the
   controller) in the page header.

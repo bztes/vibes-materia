@@ -84,7 +84,13 @@ export const qrCamera =
 		});
 
 		const tick = async () => {
-			const text = await readQr(video, 640);
+			let text: string | undefined;
+			try {
+				text = await readQr(video, 640);
+			} catch (e) {
+				if (!stopped) onError(e);
+				return;
+			}
 			if (stopped) return;
 			if (text) onText(text);
 			else timer = setTimeout(tick, 250);

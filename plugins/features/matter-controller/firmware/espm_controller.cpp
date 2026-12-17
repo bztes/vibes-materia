@@ -169,6 +169,8 @@ static const char *s_pair_state = "idle";
 static const char *s_pair_error = ""; // why the last pairing failed, for the UI
 static uint64_t s_pair_node;
 static std::string s_pair_name;
+/** Who started the pairing: the new device is theirs. */
+static int s_pair_owner;
 static int64_t s_pair_since;
 /** From the thread-border-router feature, if the firmware has it: the hub's Thread network. */
 __attribute__((weak)) size_t espm_otbr_dataset(uint8_t *buf, size_t size);
@@ -888,6 +890,11 @@ static void on_commissioned(chip::ScopedNodeId peer)
 {
     s_nodes.push_back(make_node(peer.GetNodeId(), s_pair_name.empty() ? "Matter device" : s_pair_name.c_str()));
     save();
+#if ESPM_HTTP
+    char res[24];
+    snprintf(res, sizeof(res), "n%llu", (unsigned long long)peer.GetNodeId());
+    espm_resource_created(res, s_pair_owner);
+#endif
     s_pair_state = "done";
     ESP_LOGI(TAG, "Paired node 0x%llx", (unsigned long long)peer.GetNodeId());
     discover(s_nodes.back());
@@ -964,9 +971,6 @@ static espm_perm_t perm_of(uint64_t node, int endpoint = -1)
     return espm_permission(res);
 }
 
-static const char *PERM_NAMES[] = {"none", "read", "write"};
-
-/** Every node the caller may see, each with only the endpoints it may see and `access` per endpoint. */
 /** Tags, what the device is, battery and when it was last heard from. */
 static void add_info(cJSON *o, const Node &n)
 {
@@ -1000,11 +1004,14 @@ static void add_info(cJSON *o, const Node &n)
     }
 }
 
+/**
+ * Every node the caller may see, each with its owner, `access` and (with full access) `share`, and
+ * only the endpoints it may see, each with its `access` (and `share`, its own shares).
+ */
 static esp_err_t list(httpd_req_t *req)
 {
     cJSON *json = cJSON_CreateObject();
     cJSON *nodes = cJSON_AddArrayToObject(json, "nodes");
-    bool admin = espm_caller_admin();
     lock::ScopedChipStackLock guard(portMAX_DELAY); // the Matter task writes s_nodes
     for (auto &n : s_nodes) {
         char res[24];
@@ -1017,7 +1024,7 @@ static esp_err_t list(httpd_req_t *req)
         cJSON_AddStringToObject(o, "name", n.name);
         cJSON_AddStringToObject(o, "state", STATE_NAMES[n.state]);
         cJSON_AddBoolToObject(o, "online", n.state == ONLINE);
-        if (!admin) cJSON_AddStringToObject(o, "access", PERM_NAMES[node_perm]);
+        espm_resource_json(o, res);
         add_info(o, n);
         if (n.diag_valid && node_perm) {
             cJSON *d = cJSON_AddObjectToObject(o, "diagnostics");
@@ -1030,7 +1037,12 @@ static esp_err_t list(httpd_req_t *req)
             if (!ep_perm) continue;
             cJSON *eo = cJSON_CreateObject();
             cJSON_AddNumberToObject(eo, "id", e.id);
-            if (!admin) cJSON_AddStringToObject(eo, "access", PERM_NAMES[ep_perm]);
+            cJSON_AddNumberToObject(eo, "access", ep_perm);
+            if (espm_perm_has(node_perm, ESPM_PERM_OWN)) {
+                char ep_res[24];
+                snprintf(ep_res, sizeof(ep_res), "%s.%u", res, (unsigned)e.id);
+                cJSON_AddItemToObject(eo, "share", espm_shares_json(ep_res));
+            }
             cJSON *types = cJSON_AddArrayToObject(eo, "deviceTypes");
             for (int i = 0; i < e.ntypes; i++) cJSON_AddItemToArray(types, cJSON_CreateNumber(e.types[i]));
             cJSON *clusters = cJSON_AddArrayToObject(eo, "clusters");
@@ -1079,8 +1091,10 @@ static esp_err_t pair(httpd_req_t *req)
     if (chip::ManualSetupPayloadParser(payload).populatePayload(parsed) != CHIP_NO_ERROR &&
         chip::QRCodeSetupPayloadParser(payload).populatePayload(parsed) != CHIP_NO_ERROR)
         return espm_send_error(req, 400, "invalid pairing code");
+    if (!espm_resource_room(espm_caller_owner())) return espm_send_error(req, 409, ESPM_NO_SHARE_ROOM);
 
     s_pair_node = s_next_id++;
+    s_pair_owner = espm_caller_owner();
     s_pair_state = "commissioning";
     s_pair_error = "";
     s_pair_since = now();
@@ -1142,9 +1156,9 @@ static esp_err_t invoke(httpd_req_t *req)
         cJSON_free(fields);
         return espm_send_error(req, 400, "node, endpoint, cluster and command are required");
     }
-    if (endpoint > 0xFFFF || perm_of(node, (int)endpoint) != ESPM_PERM_WRITE) {
+    if (endpoint > 0xFFFF || !espm_perm_has(perm_of(node, (int)endpoint), ESPM_PERM_RUN)) {
         cJSON_free(fields);
-        return espm_send_error(req, 403, "no write access to this device");
+        return espm_send_error(req, 403, "you may not control this device");
     }
     chip::Optional<uint16_t> timeout;
     if (timed != UINT64_MAX) timeout.SetValue((uint16_t)std::min<uint64_t>(timed, 60000));
@@ -1170,9 +1184,9 @@ static esp_err_t write_attr(httpd_req_t *req)
         cJSON_Delete(body);
         return espm_send_error(req, 400, "node, endpoint, cluster, attribute, type and value are required");
     }
-    if (endpoint > 0xFFFF || perm_of(node, (int)endpoint) != ESPM_PERM_WRITE) {
+    if (endpoint > 0xFFFF || !espm_perm_has(perm_of(node, (int)endpoint), ESPM_PERM_RUN)) {
         cJSON_Delete(body);
-        return espm_send_error(req, 403, "no write access to this device");
+        return espm_send_error(req, 403, "you may not control this device");
     }
     // esp-matter's format: an object whose single field is the value, e.g. {"0:U8": 4}.
     std::string key = std::string("0:") + (cJSON_IsNull(value) ? "NULL" : type->valuestring);
@@ -1198,6 +1212,7 @@ static void on_fabric_removed(chip::NodeId node, CHIP_ERROR err)
 static esp_err_t remove(httpd_req_t *req)
 {
     uint64_t id = strtoull(strrchr(req->uri, '/') + 1, nullptr, 10);
+    if (!espm_perm_has(perm_of(id), ESPM_PERM_OWN)) return espm_send_error(req, 403, "only its owner can remove it");
     espm_locked([&] {
         // Ask the device to leave our fabric; it's forgotten here either way.
         controller::auto_fabric_remover::remove_fabric(
@@ -1218,11 +1233,31 @@ static esp_err_t remove(httpd_req_t *req)
     });
     char res[24];
     snprintf(res, sizeof(res), "n%llu", (unsigned long long)id);
-    espm_permissions_forget(res);
+    espm_resource_removed(res);
     return espm_send_ok(req);
 }
 
-/** Rename a node and/or set its tags. */
+/** Per endpoint (`{"<ep>": share}`): replace its own shares. Null or the problem. */
+static const char *apply_endpoint_shares(const char *res, cJSON *endpoints, int &status)
+{
+    if (!cJSON_IsObject(endpoints)) return "endpoints: an object of endpoint ids and shares";
+    cJSON *item;
+    cJSON_ArrayForEach(item, endpoints)
+    {
+        char *end;
+        unsigned long ep = strtoul(item->string, &end, 10);
+        if (*end || ep > 0xFFFE) return "endpoints: endpoint ids and shares";
+        char ep_res[24];
+        snprintf(ep_res, sizeof(ep_res), "%s.%lu", res, ep);
+        if (const char *err = espm_shares_apply(ep_res, res, item, status)) return err;
+    }
+    return nullptr;
+}
+
+/**
+ * Rename a node and/or set its tags (edit access); its `owner`, `share` and per endpoint shares
+ * (`endpoints`) (full access).
+ */
 static esp_err_t update(httpd_req_t *req)
 {
     uint64_t id = strtoull(strrchr(req->uri, '/') + 1, nullptr, 10);
@@ -1230,8 +1265,20 @@ static esp_err_t update(httpd_req_t *req)
     if (!body) return ESP_FAIL;
     cJSON *name = cJSON_GetObjectItem(body, "name");
     cJSON *tags = cJSON_GetObjectItem(body, "tags");
+    cJSON *endpoints = cJSON_GetObjectItem(body, "endpoints");
     std::string joined;
     const char *error = nullptr;
+    char res[24];
+    snprintf(res, sizeof(res), "n%llu", (unsigned long long)id);
+    const bool known = espm_locked([&] { return find(id) != nullptr; });
+    if (!known) {
+        cJSON_Delete(body);
+        return espm_send_error(req, 404, "no such device");
+    }
+    if ((name || tags) && !espm_perm_has(perm_of(id), ESPM_PERM_EDIT)) {
+        cJSON_Delete(body);
+        return espm_send_error(req, 403, "you may not change this device");
+    }
     if (name && (!cJSON_IsString(name) || !name->valuestring[0] || strlen(name->valuestring) > 31))
         error = "name needs 1–31 characters";
     if (cJSON_IsArray(tags)) {
@@ -1251,9 +1298,12 @@ static esp_err_t update(httpd_req_t *req)
     } else if (tags) {
         error = "tags must be a list";
     }
+    int status = 400;
+    if (!error) error = espm_resource_apply(res, body, status);
+    if (!error && endpoints) error = apply_endpoint_shares(res, endpoints, status);
     std::string new_name = cJSON_IsString(name) ? name->valuestring : "";
     cJSON_Delete(body);
-    if (error) return espm_send_error(req, 400, error);
+    if (error) return espm_send_error(req, status, error);
     bool found = espm_locked([&] {
         Node *n = find(id);
         if (!n) return false;
@@ -1294,14 +1344,14 @@ struct ControllerRoutes {
     ControllerRoutes()
     {
         espm_route(HTTP_GET, "/api/v1/controller/nodes", list, ESPM_ACCOUNT);
-        espm_route(HTTP_POST, "/api/v1/controller/pair", pair);
-        espm_route(HTTP_GET, "/api/v1/controller/pair", pair_state);
+        espm_route(HTTP_POST, "/api/v1/controller/pair", pair, ESPM_CAP_DEVICES);
+        espm_route(HTTP_GET, "/api/v1/controller/pair", pair_state, ESPM_CAP_DEVICES);
         espm_route(HTTP_POST, "/api/v1/controller/invoke", invoke, ESPM_ACCOUNT);
         espm_route(HTTP_POST, "/api/v1/controller/write", write_attr, ESPM_ACCOUNT);
-        espm_route(HTTP_PUT, "/api/v1/controller/nodes/*", update);
-        espm_route(HTTP_DELETE, "/api/v1/controller/nodes/*", remove);
+        espm_route(HTTP_PUT, "/api/v1/controller/nodes/*", update, ESPM_ACCOUNT);
+        espm_route(HTTP_DELETE, "/api/v1/controller/nodes/*", remove, ESPM_ACCOUNT);
 #if ESPM_CTRL_OTA
-        espm_route(HTTP_POST, "/api/v1/controller/update", install_update);
+        espm_route(HTTP_POST, "/api/v1/controller/update", install_update, ESPM_CAP_DEVICES);
 #endif
     }
 };

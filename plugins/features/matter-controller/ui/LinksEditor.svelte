@@ -84,12 +84,9 @@
 
 {#if groups.length}
 	<section class="grid gap-3 text-sm" aria-label="Links">
-		<div class="grid gap-0.5">
-			<span class="text-muted">Links</span>
-			<span class="text-xs text-muted"
-				>The devices talk directly – they keep working without the hub.</span
-			>
-		</div>
+		<p class="m-0 text-xs text-muted">
+			The devices talk directly – they keep working without the hub.
+		</p>
 		{#each groups as g (g.key)}
 			{@const state = read[g.endpoint]}
 			<div class="grid gap-2 rounded-lg border border-border bg-surface-2/40 p-3">

@@ -2,6 +2,7 @@
  * Widget previews for /dev/ui: every `stories.ts` of a plugin (and the platform), keyed by folder.
  */
 import type { SpotStory, Story, ValueTargetStory } from '#sdk/device-ui';
+import { ADMIN_CAPABILITY, type CapabilityDef } from '#sdk/types.ts';
 
 const modules = Object.entries(
 	import.meta.glob<{
@@ -9,6 +10,7 @@ const modules = Object.entries(
 		parts?: Story[];
 		spotStories?: SpotStory[];
 		valueTargetStories?: ValueTargetStory[];
+		capabilities?: CapabilityDef[];
 	}>(['/plugins/**/stories.ts', '/src/lib/core/platform/stories.ts'], { eager: true })
 )
 	.map(
@@ -31,6 +33,12 @@ export const spotStories: SpotStory[] = modules.flatMap(([, m]) => m.spotStories
 export const valueTargetStories: ValueTargetStory[] = modules.flatMap(
 	([, m]) => m.valueTargetStories ?? []
 );
+
+/** What the plugins declare (`export const capabilities`), with `admin`: the previews' hub has all. */
+export const capabilityStories: CapabilityDef[] = [
+	ADMIN_CAPABILITY,
+	...modules.flatMap(([, m]) => m.capabilities ?? [])
+];
 
 /** Answer `/api/…` from the current story instead of the network. */
 export function mockFetch(routes: () => Record<string, unknown>) {

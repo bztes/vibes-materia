@@ -4,6 +4,7 @@
  */
 import type {
 	ApiRoute,
+	CapabilityDef,
 	Contributor,
 	FirmwareBuilder,
 	FirmwareContribution,
@@ -50,6 +51,8 @@ export interface Assembly {
 	spotItems: PlacedSpotItem[];
 	valueTargets: PlacedValueTarget[];
 	pages: (UiPage & { by: string })[];
+	/** What accounts and groups of a hub can be given: `admin` first, then the features'. */
+	capabilities: CapabilityDef[];
 	parts: PartDef[];
 	wires: Wire[];
 	notes: string[];
@@ -96,6 +99,7 @@ export function assemble(config: FirmwareConfig, build?: BuildInfo): Assembly {
 		spotItems: [],
 		valueTargets: [],
 		pages: [],
+		capabilities: [],
 		parts: [],
 		wires: [],
 		notes: []
@@ -173,6 +177,10 @@ export function assemble(config: FirmwareConfig, build?: BuildInfo): Assembly {
 				if (peripheral) throw noPeripheralUi(name);
 				out.pages.push({ ...page, by: name });
 			},
+			capability: (...caps) => {
+				if (peripheral) throw new Error(`${name}: peripherals can't add capabilities.`);
+				for (const cap of caps) addCapability(out.capabilities, cap, name);
+			},
 			part: (part) => out.parts.push(part),
 			wire: (...wires) => out.wires.push(...wires),
 			note: (text) => out.notes.push(text)
@@ -192,6 +200,12 @@ export function assemble(config: FirmwareConfig, build?: BuildInfo): Assembly {
 		};
 		s.def.contribute(ctx, contributor(s.instance.name, s.def.dir, true));
 	}
+
+	for (const fw of out.firmware)
+		if (fw.matter) fw.generated['espm_caps.h'] = capsHeader(out.capabilities);
+	for (const w of out.widgets)
+		if (w.access && w.access !== 'account' && !out.capabilities.some((c) => c.name === w.access))
+			throw new Error(`${w.by}: widget ${w.file} needs the unknown capability '${w.access}'.`);
 
 	// Widgets only show on pages some feature provides.
 	const pageIds = new Set(out.pages.map((p) => p.id));
@@ -244,4 +258,42 @@ export function assemble(config: FirmwareConfig, build?: BuildInfo): Assembly {
 		);
 	}
 	return out;
+}
+
+/** Bits a capability can have: bit 31 of a route's access is `ESPM_PUBLIC`. */
+const MAX_CAPABILITIES = 31;
+
+function addCapability(list: CapabilityDef[], cap: CapabilityDef, by: string) {
+	if (!/^[a-z][a-z0-9]*$/.test(cap.name))
+		throw new Error(`${by}: capability '${cap.name}' – lowercase letters and digits only.`);
+	if (cap.resource !== undefined && !/^[a-z]$/.test(cap.resource))
+		throw new Error(`${by}: capability '${cap.name}' – its resource is one lowercase letter.`);
+	const same = list.find(
+		(c) => c.name === cap.name || (cap.resource && c.resource === cap.resource)
+	);
+	if (same) throw new Error(`${by}: capability '${cap.name}' clashes with '${same.name}'.`);
+	if (list.length >= MAX_CAPABILITIES)
+		throw new Error(`${by}: more than ${MAX_CAPABILITIES} capabilities.`);
+	list.push(cap);
+}
+
+/** `espm_caps.h`: a bit per capability of this build, in the order they were added. */
+function capsHeader(caps: CapabilityDef[]): string {
+	const all = caps.length ? ((2 ** caps.length - 1) >>> 0).toString(16) : '0';
+	return `// Generated: the capabilities of accounts and groups of this firmware (espm.h).
+#pragma once
+#include <stdint.h>
+
+typedef uint32_t espm_caps_t;
+${caps
+	.map(
+		(c, i) => `/** ${c.description.replace(/\*\//g, '* /')} */
+#define ESPM_CAP_${c.name.toUpperCase()} (1u << ${i})`
+	)
+	.join('\n')}
+#define ESPM_CAP_COUNT ${caps.length}
+#define ESPM_CAP_ALL 0x${all}u
+/** Per bit: the name, and the first letter of the resources it gives full access to (0: none). */
+#define ESPM_CAP_TABLE {${caps.map((c) => `{"${c.name}", ${c.resource ? `'${c.resource}'` : 0}}`).join(', ')}}
+`;
 }

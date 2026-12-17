@@ -2,9 +2,9 @@
 // the dashboard or by automations. Activate only, like Matter's RecallScene; a scene counts as
 // active while all its members are as it sets them.
 //
-// Every account makes its own; owner and admins see, run and edit it, others per grant on `s<id>`
-// (read: see and run, write: also edit). A scene runs with the access of whoever runs it, skipping
-// endpoints they may not control. Each scene is a JSON document
+// Every account makes its own and shares it (`s<id>`, espm_perm_t): view, run or edit; its
+// owner and accounts with the scenes capability have full access. A scene runs with the access of
+// whoever runs it, skipping endpoints they may not control. Each scene is a JSON document
 // in NVS (`s<id>`), so new member fields (e.g. setpoints) need no migration. Stack lock held throughout.
 #include "espm.h"
 #include "espm_automations.h"
@@ -41,7 +41,6 @@ struct Member {
 
 struct Scene {
     uint16_t id;
-    int owner;
     char name[NAME_LEN];
     std::vector<Member> members;
 };
@@ -56,30 +55,23 @@ static Scene *find(uint16_t id)
     return nullptr;
 }
 
-static bool is_admin(int user)
-{
-#if ESPM_USERS
-    return user == 0 || espm_users_role(user) == 1;
-#else
-    return user == 0;
-#endif
-}
+/** The scene's NVS key, also its resource (access list). */
+static void key_of(uint16_t id, char *key) { snprintf(key, 8, "s%u", id); }
 
 espm_perm_t espm_scene_access(int user, uint16_t id)
 {
-    Scene *s = find(id);
-    if (!s) return ESPM_PERM_NONE;
-    if (s->owner == user || is_admin(user)) return ESPM_PERM_WRITE;
-#if ESPM_USERS
+    if (!find(id)) return ESPM_PERM_NONE;
+    if (user == 0) return ESPM_PERM_FULL;
+#if ESPM_HTTP
     char res[8];
-    snprintf(res, sizeof(res), "s%u", id);
-    return espm_users_permission(user, res);
+    key_of(id, res);
+    return espm_access(user, res);
 #else
     return ESPM_PERM_NONE;
 #endif
 }
 
-bool espm_scene_usable(int user, uint16_t id) { return espm_scene_access(user, id) >= ESPM_PERM_READ; }
+bool espm_scene_usable(int user, uint16_t id) { return espm_perm_has(espm_scene_access(user, id), ESPM_PERM_RUN); }
 
 // ---------------------------------------------------------------------------------------------
 // JSON and persistence: one document per scene
@@ -98,7 +90,6 @@ static cJSON *scene_json(const Scene &s)
     cJSON *o = cJSON_CreateObject();
     cJSON_AddNumberToObject(o, "id", s.id);
     cJSON_AddStringToObject(o, "name", s.name);
-    cJSON_AddNumberToObject(o, "owner", s.owner);
     cJSON *list = cJSON_AddArrayToObject(o, "members");
     for (auto &m : s.members) {
         cJSON *mo = cJSON_CreateObject();
@@ -141,26 +132,25 @@ static const char *parse_members(cJSON *list, std::vector<Member> &out)
     return nullptr;
 }
 
-static void key_of(uint16_t id, char *key) { snprintf(key, 8, "s%u", id); }
-
-static bool save(const Scene &s)
+/** ESP_ERR_NVS_NOT_ENOUGH_SPACE: the hub's storage is full (espm_nvs_fits). */
+static esp_err_t save(const Scene &s)
 {
     cJSON *json = scene_json(s);
     char *text = cJSON_PrintUnformatted(json), key[8];
     cJSON_Delete(json);
-    if (!text) return false;
+    if (!text) return ESP_ERR_NO_MEM;
     key_of(s.id, key);
     nvs_handle_t h;
     esp_err_t err = nvs_open(NS, NVS_READWRITE, &h);
     if (err == ESP_OK) {
-        err = nvs_set_str(h, key, text);
+        err = espm_nvs_fits(h, key, strlen(text) + 1) ? nvs_set_str(h, key, text) : ESP_ERR_NVS_NOT_ENOUGH_SPACE;
         if (err == ESP_OK) err = nvs_set_u16(h, "next", s_next_id);
         if (err == ESP_OK) err = nvs_commit(h);
         nvs_close(h);
     }
     cJSON_free(text);
     if (err != ESP_OK) ESP_LOGE(TAG, "Saving scene %u failed: %s", s.id, esp_err_to_name(err));
-    return err == ESP_OK;
+    return err;
 }
 
 static void erase(uint16_t id)
@@ -181,8 +171,6 @@ static bool parse_scene(const char *text, Scene &s)
     uint64_t n;
     bool ok = get_uint(o, "id", 0xFFFF, n);
     s.id = n;
-    cJSON *owner = cJSON_GetObjectItem(o, "owner");
-    s.owner = cJSON_IsNumber(owner) ? owner->valueint : 0;
     strlcpy(s.name, cJSON_GetStringValue(cJSON_GetObjectItem(o, "name")) ?: "", sizeof(s.name));
     // A scene whose devices were all removed has no members – keep it.
     cJSON *members = cJSON_GetObjectItem(o, "members");
@@ -284,7 +272,7 @@ int espm_scene_run(uint16_t id, int user)
     int skipped = 0;
     for (size_t i = 0; i < s->members.size(); i++) {
         const Member &m = s->members[i];
-        if (!espm_auto_allowed(user, m.node, m.ep, ESPM_PERM_WRITE)) {
+        if (!espm_auto_allowed(user, m.node, m.ep, ESPM_PERM_RUN)) {
             skipped++;
             continue;
         }
@@ -295,7 +283,7 @@ int espm_scene_run(uint16_t id, int user)
 }
 
 // ---------------------------------------------------------------------------------------------
-// REST API (every account: its own scenes and those granted to it; admins: all)
+// REST API (every account: the scenes it may see)
 // ---------------------------------------------------------------------------------------------
 
 #if ESPM_HTTP
@@ -304,21 +292,21 @@ static Scene *find_visible(httpd_req_t *req, espm_perm_t need)
 {
     const char *p = req->uri + strlen("/api/v1/controller/scenes/");
     Scene *s = find((uint16_t)strtoul(p, nullptr, 10));
-    return s && espm_scene_access(espm_auto_caller(), s->id) >= need ? s : nullptr;
+    return s && espm_perm_has(espm_scene_access(espm_caller_owner(), s->id), need) ? s : nullptr;
 }
 
 static esp_err_t list(httpd_req_t *req)
 {
     cJSON *json = cJSON_CreateObject();
     cJSON *scenes = cJSON_AddArrayToObject(json, "scenes");
-    const int me = espm_auto_caller();
+    const int me = espm_caller_owner();
     espm_locked([&] {
         for (const Scene &s : s_scenes) {
-            const espm_perm_t access = espm_scene_access(me, s.id);
-            if (!access) continue;
+            if (!espm_scene_access(me, s.id)) continue;
             cJSON *o = scene_json(s);
-            espm_auto_owner_json(o, s.owner, me);
-            cJSON_AddStringToObject(o, "access", access == ESPM_PERM_WRITE ? "write" : "read");
+            char res[8];
+            key_of(s.id, res);
+            espm_resource_json(o, res);
             cJSON_AddBoolToObject(o, "active", is_active(s));
             cJSON_AddItemToArray(scenes, o);
         }
@@ -344,7 +332,7 @@ static const char *apply_body(cJSON *body, Scene &s, bool create)
 static const char *forbidden(const Scene &s, int user)
 {
     for (auto &m : s.members) {
-        if (!espm_auto_allowed(user, m.node, m.ep, ESPM_PERM_WRITE)) return "no write access to a device of the scene";
+        if (!espm_auto_allowed(user, m.node, m.ep, ESPM_PERM_RUN)) return "you may not control a device of the scene";
         if (!espm_controller_has_endpoint(m.node, m.ep)) return "no such device";
     }
     return nullptr;
@@ -355,27 +343,33 @@ static esp_err_t add(httpd_req_t *req)
     cJSON *body = espm_read_json(req);
     if (!body) return ESP_FAIL;
     Scene s = {};
-    s.owner = espm_auto_caller();
+    const int owner = espm_caller_owner();
     const char *err = apply_body(body, s, true);
     cJSON_Delete(body);
     if (err) return espm_send_error(req, 400, err);
     int status = 0;
     espm_locked([&] {
-        if ((err = forbidden(s, s.owner))) status = 403;
+        if ((err = forbidden(s, owner))) status = 403;
         else if (s_scenes.size() >= MAX_SCENES) {
             status = 409;
             err = "too many scenes";
+        } else if (!espm_resource_room(owner)) {
+            status = 409;
+            err = ESPM_NO_SHARE_ROOM;
         } else {
             s.id = s_next_id++;
             if (!s_next_id) s_next_id = 1;
-            if (save(s)) s_scenes.push_back(s);
-            else {
-                status = 500;
-                err = "saving failed";
+            if (esp_err_t e = save(s)) {
+                err = espm_save_problem(e, status);
+            } else {
+                s_scenes.push_back(s);
             }
         }
     });
     if (err) return espm_send_error(req, status, err);
+    char res[8];
+    key_of(s.id, res);
+    espm_resource_created(res, owner);
     cJSON *json = cJSON_CreateObject();
     cJSON_AddBoolToObject(json, "ok", true);
     cJSON_AddNumberToObject(json, "id", s.id);
@@ -388,24 +382,33 @@ static esp_err_t change(httpd_req_t *req)
     if (!body) return ESP_FAIL;
     const char *err = nullptr;
     int status = 400;
+    const bool edits = cJSON_GetObjectItem(body, "name") || cJSON_GetObjectItem(body, "members");
     espm_locked([&] {
-        Scene *s = find_visible(req, ESPM_PERM_WRITE);
+        Scene *s = find_visible(req, ESPM_PERM_VIEW);
         if (!s) {
             status = 404;
             err = "no such scene";
             return;
         }
+        if (edits && !espm_perm_has(espm_scene_access(espm_caller_owner(), s->id), ESPM_PERM_EDIT)) {
+            status = 403;
+            err = "you may not change this scene";
+            return;
+        }
         Scene changed = *s;
-        if ((err = apply_body(body, changed, false)) || (err = espm_auto_set_owner(body, changed.owner, status))) return;
+        if ((err = apply_body(body, changed, false))) return;
         if (cJSON_GetObjectItem(body, "members")) {
-            if ((err = forbidden(changed, espm_auto_caller()))) {
+            if ((err = forbidden(changed, espm_caller_owner()))) {
                 status = 403;
                 return;
             }
         }
-        if (!save(changed)) {
-            status = 500;
-            err = "saving failed";
+        char res[8];
+        key_of(s->id, res);
+        if ((err = espm_resource_apply(res, body, status))) return;
+        if (!edits) return;
+        if (esp_err_t e = save(changed)) {
+            err = espm_save_problem(e, status);
             return;
         }
         *s = std::move(changed);
@@ -418,9 +421,9 @@ static esp_err_t change(httpd_req_t *req)
 static esp_err_t run(httpd_req_t *req)
 {
     if (strcmp(strrchr(req->uri, '/') + 1, "activate")) return espm_send_error(req, 404, "activate");
-    const int me = espm_auto_caller();
+    const int me = espm_caller_owner();
     int skipped = espm_locked([&] {
-        Scene *s = find_visible(req, ESPM_PERM_READ);
+        Scene *s = find_visible(req, ESPM_PERM_RUN);
         return s ? espm_scene_run(s->id, me) : -1;
     });
     if (skipped < 0) return espm_send_error(req, 404, "no such scene");
@@ -433,17 +436,19 @@ static esp_err_t run(httpd_req_t *req)
 static esp_err_t remove(httpd_req_t *req)
 {
     int id = espm_locked([&] {
-        Scene *s = find_visible(req, ESPM_PERM_WRITE);
+        Scene *s = find_visible(req, ESPM_PERM_VIEW);
         if (!s) return -1;
+        if (!espm_perm_has(espm_scene_access(espm_caller_owner(), s->id), ESPM_PERM_OWN)) return -2;
         const int removed = s->id;
         erase(s->id);
         s_scenes.erase(s_scenes.begin() + (s - s_scenes.data()));
         return removed;
     });
+    if (id == -2) return espm_send_error(req, 403, "only its owner can delete it");
     if (id < 0) return espm_send_error(req, 404, "no such scene");
     char res[8];
-    snprintf(res, sizeof(res), "s%d", id);
-    espm_permissions_forget(res); // ids are reused after wrapping
+    key_of((uint16_t)id, res);
+    espm_resource_removed(res);
     return espm_send_ok(req);
 }
 

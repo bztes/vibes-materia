@@ -258,7 +258,8 @@ export default defineFeature({
 			file: 'ThreadWidget.svelte',
 			title: 'Thread network',
 			tab: 'System',
-			order: 25
+			order: 25,
+			access: 'admin'
 		});
 	}
 });

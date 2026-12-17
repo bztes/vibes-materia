@@ -252,7 +252,7 @@ static esp_err_t stats(httpd_req_t *req)
 struct RelayRoutes {
     RelayRoutes()
     {
-        espm_route(HTTP_GET, "/api/v1/relay", stats);
+        espm_route(HTTP_GET, "/api/v1/relay", stats, ESPM_ADMIN);
         espm_route(HTTP_POST, "/api/v1/relay/devices/*", report, ESPM_PUBLIC);
         // Public like the rest: the device checks its own token.
         for (httpd_method_t m : {HTTP_GET, HTTP_POST, HTTP_PUT, HTTP_DELETE})

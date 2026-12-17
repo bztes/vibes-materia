@@ -4,7 +4,8 @@
  */
 import { DEVICE_TYPE } from '#sdk/matter';
 import { CLUSTER, hasCluster, is, type Endpoint, type Node } from './matter';
-import { canWrite, type Choice } from './automations';
+import { allowed, VIEW } from './access';
+import type { Choice } from './automations';
 
 export type Cmp = 'below' | 'above';
 
@@ -153,9 +154,7 @@ export const STATE_THRESHOLD = 0.5;
 /** Endpoints a value trigger can watch: readable ones that report something to watch. */
 export function sensors(nodes: Node[]): Choice[] {
 	return nodes.flatMap((node) => {
-		const eps = node.endpoints.filter(
-			(ep) => (canWrite(ep) || ep.access === 'read') && watchesFor(ep).length
-		);
+		const eps = node.endpoints.filter((ep) => allowed(ep.access, VIEW) && watchesFor(ep).length);
 		return eps.map((ep) => ({
 			key: `${node.id}:${ep.id}`,
 			node,

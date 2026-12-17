@@ -221,8 +221,8 @@ static esp_err_t factory(httpd_req_t *req)
 struct MatterRoutes {
     MatterRoutes()
     {
-        espm_route(HTTP_GET, "/api/v1/matter", matter_state);
-        espm_route(HTTP_POST, "/api/v1/matter/window", open_window);
+        espm_route(HTTP_GET, "/api/v1/matter", matter_state, ESPM_ADMIN);
+        espm_route(HTTP_POST, "/api/v1/matter/window", open_window, ESPM_ADMIN);
         espm_route(HTTP_POST, "/api/v1/matter/factory-reset", factory);
     }
 };

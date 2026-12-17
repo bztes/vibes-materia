@@ -1,8 +1,9 @@
 // Matter controller automations: a trigger (a button of a Matter switch, a time
 // of day, once at a set time, a value crossing a threshold) runs actions (commands and attribute writes to endpoints, scenes).
 //
-// Every account makes its own; they run with the owner's current access, so a lost grant stops
-// the actions it covered. Each rule is a JSON document in NVS (`r<id>`): new trigger, condition and
+// Every account makes its own and shares it (`r<id>`, espm_perm_t): view, run (its actions by hand) or
+// edit; its owner and accounts with the automations capability have full access. They run with the
+// owner's current access, so a lost share stops the actions it covered. Each rule is a JSON document in NVS (`r<id>`): new trigger, condition and
 // action types are new `type`s or fields, and rules of unknown types are kept but never run.
 // Rules are only touched with the Matter stack lock held.
 #include "espm.h"
@@ -91,7 +92,7 @@ struct Action {
 
 struct Rule {
     uint16_t id;
-    int owner;
+    int owner; // from its access list (owner_of), kept here for running it
     bool enabled;
     char name[NAME_LEN];
     char tags[MAX_TAGS][ESPM_MAX_TAG_LEN + 1]; // for grouping in the app
@@ -154,58 +155,38 @@ static uint16_t s_next_id = 1;
 bool espm_auto_allowed(int user, uint64_t node, uint16_t endpoint, espm_perm_t need)
 {
     if (user == 0) return true;
-#if ESPM_USERS
+#if ESPM_HTTP
     char res[24];
     snprintf(res, sizeof(res), "n%llu.%u", (unsigned long long)node, endpoint);
-    return espm_users_permission(user, res) >= need; // admins: write; deleted accounts: none
+    return espm_perm_has(espm_access(user, res), need); // the devices capability: full; deleted accounts: none
 #else
     return false;
 #endif
 }
 
-#if ESPM_HTTP
-int espm_auto_caller()
+/** `r`: the rule's NVS key, also its resource (access list); `l`: its last run (apart: a run doesn't rewrite the JSON). */
+static void key_of(uint16_t id, char *key, char kind = 'r') { snprintf(key, 8, "%c%u", kind, id); }
+
+/** The rule's owner, from its access list. */
+static int owner_of(uint16_t id)
 {
-    int user = espm_caller_user();
-    return user < 0 ? 0 : user;
-}
+#if ESPM_HTTP
+    char res[8];
+    key_of(id, res);
+    return espm_owner(res);
+#else
+    return 0;
 #endif
+}
 
 static bool owner_exists(int owner)
 {
-#if ESPM_USERS
-    return owner == 0 || espm_users_role(owner) >= 0;
+#if ESPM_HTTP
+    return espm_account_exists(owner);
 #else
     return owner == 0;
 #endif
 }
-
-#if ESPM_HTTP
-void espm_auto_owner_json(cJSON *o, int owner, int me)
-{
-    cJSON_DeleteItemFromObject(o, "owner");
-#if ESPM_USERS
-    cJSON_AddStringToObject(o, "owner", owner ? espm_users_name(owner) : "admin");
-#else
-    cJSON_AddStringToObject(o, "owner", "admin");
-#endif
-    cJSON_AddNumberToObject(o, "ownerId", owner);
-    cJSON_AddBoolToObject(o, "mine", owner == me);
-}
-
-const char *espm_auto_set_owner(cJSON *body, int &owner, int &status)
-{
-    cJSON *o = cJSON_GetObjectItem(body, "owner");
-    if (!o) return nullptr;
-    if (!espm_caller_admin()) {
-        status = 403;
-        return "only admins can change the owner";
-    }
-    if (!cJSON_IsNumber(o) || !owner_exists(o->valueint)) return "owner: no such account";
-    owner = o->valueint;
-    return nullptr;
-}
-#endif
 
 /** Why the action can't run (its owner's access), or null. */
 static const char *action_problem(int owner, const Action &a)
@@ -214,7 +195,7 @@ static const char *action_problem(int owner, const Action &a)
     case A_ENDPOINT:
     case A_INVOKE:
     case A_WRITE:
-        return espm_auto_allowed(owner, a.node, a.ep, ESPM_PERM_WRITE) ? nullptr : "no access to the device any more";
+        return espm_auto_allowed(owner, a.node, a.ep, ESPM_PERM_RUN) ? nullptr : "no access to the device any more";
     case A_SCENE:
         if (!a.command) return "scenes can no longer be deactivated";
         return espm_scene_usable(owner, a.scene) ? nullptr : "the scene is gone or no longer shared";
@@ -227,9 +208,9 @@ static const char *problem(const Rule &r)
 {
     if (!owner_exists(r.owner)) return "its account was deleted";
     if (r.trigger.type == T_UNKNOWN) return "made by a newer firmware";
-    if (r.trigger.type == T_BUTTON && !espm_auto_allowed(r.owner, r.trigger.node, r.trigger.ep, ESPM_PERM_READ))
+    if (r.trigger.type == T_BUTTON && !espm_auto_allowed(r.owner, r.trigger.node, r.trigger.ep, ESPM_PERM_VIEW))
         return "no access to the button any more";
-    if (r.trigger.type == T_VALUE && !espm_auto_allowed(r.owner, r.trigger.node, r.trigger.ep, ESPM_PERM_READ))
+    if (r.trigger.type == T_VALUE && !espm_auto_allowed(r.owner, r.trigger.node, r.trigger.ep, ESPM_PERM_VIEW))
         return "no access to the sensor any more";
     for (const Action &a : r.actions)
         if (const char *p = action_problem(r.owner, a)) return p;
@@ -322,7 +303,6 @@ static cJSON *rule_json(const Rule &r)
         for (int i = 0; i < r.ntags; i++) cJSON_AddItemToArray(tags, cJSON_CreateString(r.tags[i]));
     }
     cJSON_AddBoolToObject(o, "enabled", r.enabled);
-    cJSON_AddNumberToObject(o, "owner", r.owner);
     cJSON_AddItemToObject(o, "trigger", trigger_json(r.trigger));
     cJSON *list = cJSON_AddArrayToObject(o, "actions");
     for (const Action &a : r.actions) cJSON_AddItemToArray(list, action_json(a));
@@ -489,10 +469,10 @@ static const char *parse_actions(cJSON *list, Rule &r, bool strict)
 // Persistence: one document per rule
 // ---------------------------------------------------------------------------------------------
 
-/** `r`: the rule, `l`: its last run (apart: a run doesn't rewrite the JSON). */
-static void key_of(uint16_t id, char *key, char kind = 'r') { snprintf(key, 8, "%c%u", kind, id); }
-
-/** All of them in one commit, or none if one is too large. Null, or why not (`status`: 400 too large, 500 failed). */
+/**
+ * All of them in one commit, or none if one is too large. Null, or why not (`status`: 400 too large,
+ * 409 the hub's storage is full, 500 failed).
+ */
 static const char *save(const std::vector<const Rule *> &rules, int *status = nullptr)
 {
     std::vector<char *> texts;
@@ -517,7 +497,8 @@ static const char *save(const std::vector<const Rule *> &rules, int *status = nu
             for (size_t i = 0; err == ESP_OK && i < texts.size(); i++) {
                 char key[8];
                 key_of(rules[i]->id, key);
-                err = nvs_set_str(h, key, texts[i]);
+                const size_t len = strlen(texts[i]) + 1;
+                err = espm_nvs_fits(h, key, len) ? nvs_set_str(h, key, texts[i]) : ESP_ERR_NVS_NOT_ENOUGH_SPACE;
             }
             if (err == ESP_OK) err = nvs_set_u16(h, "next", s_next_id);
             if (err == ESP_OK) err = nvs_commit(h);
@@ -525,7 +506,7 @@ static const char *save(const std::vector<const Rule *> &rules, int *status = nu
         }
         if (err != ESP_OK) {
             ESP_LOGE(TAG, "Saving rules failed: %s", esp_err_to_name(err));
-            problem = "saving failed";
+            problem = espm_save_problem(err, code);
         }
     }
     for (char *t : texts) cJSON_free(t);
@@ -575,8 +556,6 @@ static bool parse_rule(const char *text, Rule &r)
     uint64_t n;
     bool ok = get_uint(o, "id", 0xFFFF, n);
     r.id = n;
-    cJSON *owner = cJSON_GetObjectItem(o, "owner");
-    r.owner = cJSON_IsNumber(owner) ? owner->valueint : 0;
     r.enabled = !cJSON_IsFalse(cJSON_GetObjectItem(o, "enabled"));
     strlcpy(r.name, cJSON_GetStringValue(cJSON_GetObjectItem(o, "name")) ?: "", sizeof(r.name));
     parse_tags(cJSON_GetObjectItem(o, "tags"), r, false);
@@ -601,6 +580,7 @@ static void load()
                 std::vector<char> text(len);
                 Rule r;
                 if (nvs_get_str(h, info.key, text.data(), &len) == ESP_OK && parse_rule(text.data(), r)) {
+                    r.owner = owner_of(r.id);
                     char key[8];
                     key_of(r.id, key, 'l');
                     nvs_get_i64(h, key, &r.last_run);
@@ -737,7 +717,7 @@ void espm_automations_button(uint64_t node, uint16_t ep, espm_button_t button, b
     for (Rule &r : s_rules) {
         const Trigger &t = r.trigger;
         if (!r.enabled || t.type != T_BUTTON || t.node != node || t.ep != ep || t.gesture != button) continue;
-        if (!espm_auto_allowed(r.owner, node, ep, ESPM_PERM_READ)) continue;
+        if (!espm_auto_allowed(r.owner, node, ep, ESPM_PERM_VIEW)) continue;
         if (!release) ESP_LOGI(TAG, "Rule %u: node 0x%llx/%u %s", r.id, (unsigned long long)node, ep, name_of(GESTURES, button));
         run(r, release);
     }
@@ -780,7 +760,7 @@ void espm_automations_value(uint64_t node, uint16_t ep, const char *key, float v
     for (Rule &r : s_rules) {
         const Trigger &t = r.trigger;
         if (!r.enabled || t.type != T_VALUE || t.node != node || t.ep != ep || strcmp(t.key, key)) continue;
-        if (!espm_auto_allowed(r.owner, node, ep, ESPM_PERM_READ)) continue;
+        if (!espm_auto_allowed(r.owner, node, ep, ESPM_PERM_VIEW)) continue;
         step_value(r, value);
     }
 }
@@ -793,7 +773,7 @@ static void check_values()
         if (!r.enabled || t.type != T_VALUE) continue;
         float v;
         if (!espm_controller_value(t.node, t.ep, t.key, &v) ||
-            !espm_auto_allowed(r.owner, t.node, t.ep, ESPM_PERM_READ))
+            !espm_auto_allowed(r.owner, t.node, t.ep, ESPM_PERM_VIEW))
             r.vstate = V_UNKNOWN;
         else if (r.vstate == V_UNKNOWN || r.vstate == V_PENDING)
             step_value(r, v);
@@ -891,15 +871,24 @@ void espm_automations_start()
 }
 
 // ---------------------------------------------------------------------------------------------
-// REST API (every account: its own rules; admins: all)
+// REST API (every account: the rules it may see)
 // ---------------------------------------------------------------------------------------------
 
 #if ESPM_HTTP
+/** What the caller may do with the rule. */
+static espm_perm_t access_of(const Rule &r)
+{
+    char res[8];
+    key_of(r.id, res);
+    return espm_permission(res);
+}
+
+/** The rule of `/api/v1/controller/automations/<id>[/…]` if the caller may see it. */
 static Rule *find_visible(httpd_req_t *req)
 {
-    unsigned long id = strtoul(strrchr(req->uri, '/') + 1, nullptr, 10);
+    unsigned long id = strtoul(req->uri + strlen("/api/v1/controller/automations/"), nullptr, 10);
     for (auto &r : s_rules)
-        if (r.id == id) return espm_caller_admin() || r.owner == espm_auto_caller() ? &r : nullptr;
+        if (r.id == id) return access_of(r) ? &r : nullptr;
     return nullptr;
 }
 
@@ -920,13 +909,13 @@ static esp_err_t list(httpd_req_t *req)
         cJSON_AddNumberToObject(clock, "now", (double)now);
     }
     cJSON *rules = cJSON_AddArrayToObject(json, "rules");
-    const int me = espm_auto_caller();
-    const bool admin = espm_caller_admin();
     espm_locked([&] {
         for (const Rule &r : s_rules) {
-            if (!admin && r.owner != me) continue;
+            if (!access_of(r)) continue;
             cJSON *o = rule_json(r);
-            espm_auto_owner_json(o, r.owner, me);
+            char res[8];
+            key_of(r.id, res);
+            espm_resource_json(o, res);
             const char *p = problem(r);
             cJSON_AddBoolToObject(o, "active", r.enabled && !p);
             if (p) cJSON_AddStringToObject(o, "problem", p);
@@ -969,11 +958,11 @@ static const char *apply(cJSON *body, Rule &r, bool create)
 static const char *forbidden(const Rule &r, int user)
 {
     const Trigger &t = r.trigger;
-    if (t.type == T_BUTTON && !espm_auto_allowed(user, t.node, t.ep, ESPM_PERM_READ)) return "no access to this button";
-    if (t.type == T_VALUE && !espm_auto_allowed(user, t.node, t.ep, ESPM_PERM_READ)) return "no access to this sensor";
+    if (t.type == T_BUTTON && !espm_auto_allowed(user, t.node, t.ep, ESPM_PERM_VIEW)) return "no access to this button";
+    if (t.type == T_VALUE && !espm_auto_allowed(user, t.node, t.ep, ESPM_PERM_VIEW)) return "no access to this sensor";
     for (const Action &a : r.actions) {
-        if (to_endpoint(a) && !espm_auto_allowed(user, a.node, a.ep, ESPM_PERM_WRITE))
-            return "no write access to this device";
+        if (to_endpoint(a) && !espm_auto_allowed(user, a.node, a.ep, ESPM_PERM_RUN))
+            return "you may not control this device";
         if (a.type == A_SCENE && !espm_scene_usable(user, a.scene)) return "no such scene";
     }
     return nullptr;
@@ -993,7 +982,7 @@ static esp_err_t add(httpd_req_t *req)
     if (!body) return ESP_FAIL;
     Rule r = {};
     r.enabled = true;
-    r.owner = espm_auto_caller();
+    r.owner = espm_caller_owner();
     const char *err = apply(body, r, true);
     cJSON_Delete(body);
     if (err) return espm_send_error(req, 400, err);
@@ -1003,10 +992,18 @@ static esp_err_t add(httpd_req_t *req)
         else if (s_rules.size() >= MAX_RULES) {
             status = 409;
             err = "too many automations";
+        } else if (!espm_resource_room(r.owner)) {
+            status = 409;
+            err = ESPM_NO_SHARE_ROOM;
         } else {
             r.id = s_next_id++;
             if (!s_next_id) s_next_id = 1;
-            if (!(err = save({&r}, &status))) s_rules.push_back(r);
+            if (!(err = save({&r}, &status))) {
+                char res[8];
+                key_of(r.id, res);
+                espm_resource_created(res, r.owner);
+                s_rules.push_back(r);
+            }
         }
     });
     return err ? espm_send_error(req, status, err) : send_id(req, r.id);
@@ -1025,15 +1022,28 @@ static esp_err_t change(httpd_req_t *req)
             err = "no such automation";
             return;
         }
+        const espm_perm_t access = access_of(*r);
+        const bool edits = cJSON_GetObjectItem(body, "name") || cJSON_GetObjectItem(body, "tags") ||
+                           cJSON_GetObjectItem(body, "trigger") || cJSON_GetObjectItem(body, "actions") ||
+                           cJSON_GetObjectItem(body, "enabled");
+        if (edits && !espm_perm_has(access, ESPM_PERM_EDIT)) {
+            status = 403;
+            err = "you may not change this automation";
+            return;
+        }
         Rule changed = *r;
-        if ((err = apply(body, changed, false)) || (err = espm_auto_set_owner(body, changed.owner, status))) return;
+        if ((err = apply(body, changed, false))) return;
         changed.vstate = V_UNKNOWN;
         // What's new needs the caller's access (a rule only toggled keeps its old references).
         if (cJSON_GetObjectItem(body, "trigger") || cJSON_GetObjectItem(body, "actions"))
-            if ((err = forbidden(changed, espm_auto_caller()))) {
+            if ((err = forbidden(changed, espm_caller_owner()))) {
                 status = 403;
                 return;
             }
+        char res[8];
+        key_of(r->id, res);
+        if ((err = espm_resource_apply(res, body, status))) return;
+        changed.owner = owner_of(r->id);
         if ((err = save({&changed}, &status))) return;
         *r = changed;
     });
@@ -1041,7 +1051,7 @@ static esp_err_t change(httpd_req_t *req)
     return err ? espm_send_error(req, status, err) : espm_send_ok(req);
 }
 
-/** `{"ids": [...], "enabled": bool}`: switch several of the caller's at once, in one save. */
+/** `{"ids": [...], "enabled": bool}`: switch several the caller may edit at once, in one save. */
 static esp_err_t set_enabled(httpd_req_t *req)
 {
     cJSON *body = espm_read_json(req);
@@ -1052,11 +1062,10 @@ static esp_err_t set_enabled(httpd_req_t *req)
     if (!cJSON_IsArray(ids) || !cJSON_IsBool(enabled)) err = "ids: a list, enabled: true or false";
     else
         espm_locked([&] {
-            const bool on = cJSON_IsTrue(enabled), admin = espm_caller_admin();
-            const int me = espm_auto_caller();
+            const bool on = cJSON_IsTrue(enabled);
             std::vector<Rule *> hit;
             for (Rule &r : s_rules) {
-                if (r.enabled == on || !(admin || r.owner == me)) continue;
+                if (r.enabled == on || !espm_perm_has(access_of(r), ESPM_PERM_EDIT)) continue;
                 cJSON *id;
                 cJSON_ArrayForEach(id, ids) if (cJSON_IsNumber(id) && id->valueint == r.id) hit.push_back(&r);
             }
@@ -1071,16 +1080,40 @@ static esp_err_t set_enabled(httpd_req_t *req)
     return err ? espm_send_error(req, status, err) : espm_send_ok(req);
 }
 
+/** POST /api/v1/controller/automations/<id>/run: its actions now, without trigger or conditions, enabled or not. */
+static esp_err_t run_now(httpd_req_t *req)
+{
+    if (strcmp(strrchr(req->uri, '/') + 1, "run")) return espm_send_error(req, 404, "run");
+    int found = espm_locked([&] {
+        Rule *r = find_visible(req);
+        if (!r) return -1;
+        if (!espm_perm_has(access_of(*r), ESPM_PERM_RUN)) return -2;
+        ESP_LOGI(TAG, "Rule %u: run by hand", r->id);
+        run(*r);
+        return 0;
+    });
+    if (found == -2) return espm_send_error(req, 403, "you may not run this automation");
+    if (found < 0) return espm_send_error(req, 404, "no such automation");
+    return espm_send_ok(req);
+}
+
 static esp_err_t remove(httpd_req_t *req)
 {
-    bool found = espm_locked([&] {
+    int id = espm_locked([&] {
         Rule *r = find_visible(req);
-        if (!r) return false;
+        if (!r) return -1;
+        if (!espm_perm_has(access_of(*r), ESPM_PERM_OWN)) return -2;
+        const int removed = r->id;
         erase(r->id);
         s_rules.erase(s_rules.begin() + (r - s_rules.data()));
-        return true;
+        return removed;
     });
-    return found ? espm_send_ok(req) : espm_send_error(req, 404, "no such automation");
+    if (id == -2) return espm_send_error(req, 403, "only its owner can delete it");
+    if (id < 0) return espm_send_error(req, 404, "no such automation");
+    char res[8];
+    key_of((uint16_t)id, res);
+    espm_resource_removed(res);
+    return espm_send_ok(req);
 }
 
 struct AutomationRoutes {
@@ -1089,6 +1122,7 @@ struct AutomationRoutes {
         espm_route(HTTP_GET, "/api/v1/controller/automations", list, ESPM_ACCOUNT);
         espm_route(HTTP_POST, "/api/v1/controller/automations", add, ESPM_ACCOUNT);
         espm_route(HTTP_PUT, "/api/v1/controller/automations", set_enabled, ESPM_ACCOUNT);
+        espm_route(HTTP_POST, "/api/v1/controller/automations/*", run_now, ESPM_ACCOUNT);
         espm_route(HTTP_PUT, "/api/v1/controller/automations/*", change, ESPM_ACCOUNT);
         espm_route(HTTP_DELETE, "/api/v1/controller/automations/*", remove, ESPM_ACCOUNT);
     }

@@ -102,7 +102,8 @@ export default defineFeature({
 			file: 'WifiWidget.svelte',
 			title: 'Wi-Fi',
 			tab: 'System',
-			order: 20
+			order: 20,
+			access: 'admin'
 		});
 	}
 });

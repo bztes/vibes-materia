@@ -2,11 +2,37 @@
 #pragma once
 
 #include <stdint.h>
+#include <string>
 #include <esp_err.h>
 #include <cJSON.h>
 #include <esp_matter.h>
 
 #include "espm_config.h"
+#include <nvs.h>
+
+// ---------------------------------------------------------------------------------------------
+// Storage
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Free space kept in the default NVS partition, which Matter (fabrics, keys), Wi-Fi and Thread
+ * share with our data: what we store may not take it, so they can always write.
+ */
+static constexpr size_t ESPM_NVS_RESERVE = 8 * 1024;
+/**
+ * Writing `bytes` (a string or blob) as `key` leaves ESPM_NVS_RESERVE free in the default partition.
+ * No larger than what is there already: always (it frees space). Else refuse the write with
+ * ESP_ERR_NVS_NOT_ENOUGH_SPACE.
+ */
+bool espm_nvs_fits(nvs_handle_t h, const char *key, size_t bytes);
+/** A failed save for the client: 409 the hub's storage is full (espm_nvs_fits), else 500. */
+inline const char *espm_save_problem(esp_err_t err, int &status)
+{
+    status = err == ESP_ERR_NVS_NOT_ENOUGH_SPACE ? 409 : 500;
+    return status == 409 ? "the hub's storage is full" : "saving failed";
+}
+/** With 409: no room for another access list (espm_resource_room). */
+static constexpr const char *ESPM_NO_SHARE_ROOM = "the hub can't keep more shares";
 
 #if ESPM_HTTP
 #include <esp_http_server.h>
@@ -22,15 +48,42 @@ void espm_http_init();
 /** Start serving: called last in app_main, after every plugin added its routes. */
 void espm_http_start();
 
-/** Who may call a route. */
-enum espm_access_t : uint8_t {
-    /** Anybody, no token. */
-    ESPM_PUBLIC,
-    /** The device API token or a web interface session of an admin (on devices without accounts, every session). */
-    ESPM_ADMIN,
-    /** Any session, admin or not: the handler checks what the caller may see or do (espm_permission). */
-    ESPM_ACCOUNT,
+/**
+ * Capabilities (hubs: ESPM_USERS), given to accounts and groups: an account has its own and those
+ * of its groups. `admin` (ESPM_CAP_ADMIN) is the platform's; features declare theirs
+ * (`out.capability()`), each a bit ESPM_CAP_<NAME> of this build in the generated espm_caps.h.
+ * Bits differ between builds: accounts keep capabilities by name. Admins – the built-in one, the
+ * API token, every session on devices without accounts, accounts with `admin` – have them all,
+ * full access to everything, and alone manage accounts and groups, the network and the system.
+ */
+#include "espm_caps.h"
+static_assert(ESPM_CAP_COUNT <= 31, "bit 31 of espm_access_t is ESPM_PUBLIC");
+
+/** A capability of this build: its name and the first letter of the resources it owns (0: none). */
+struct espm_cap_info_t {
+    const char *name;
+    char resource;
 };
+/** Bit i is ESPM_CAPS[i]. */
+extern const espm_cap_info_t ESPM_CAPS[ESPM_CAP_COUNT];
+/** The bit of the capability called `name`, 0: none of this build. */
+espm_caps_t espm_cap_named(const char *name);
+/** The capabilities as a JSON array of names. */
+cJSON *espm_caps_json(espm_caps_t caps);
+/** A JSON array of names → capabilities; false: not one, or a name this build doesn't have. */
+bool espm_caps_parse(const cJSON *json, espm_caps_t &caps);
+
+/**
+ * Who may call a route: ESPM_PUBLIC (anybody, no token), ESPM_ACCOUNT (any session: the handler
+ * checks what the caller may see or do, espm_permission), or sessions with all the capabilities
+ * given (ESPM_ADMIN, ESPM_CAP_…).
+ */
+typedef uint32_t espm_access_t;
+static constexpr espm_access_t ESPM_ACCOUNT = 0;
+/** Admins: accounts and groups, network, system. */
+static constexpr espm_access_t ESPM_ADMIN = ESPM_CAP_ADMIN;
+/** Outside of every capability's bits. */
+static constexpr espm_access_t ESPM_PUBLIC = 1u << 31;
 
 /**
  * Add a route. Callers authenticate with `Authorization: Bearer <token>`. `uri` may end in `*`
@@ -40,22 +93,82 @@ void espm_route(httpd_method_t method, const char *uri, espm_handler_t handler,
                 espm_access_t access = ESPM_ADMIN, void *ctx = nullptr);
 
 /**
- * Permissions of accounts (hubs: ESPM_USERS). Resources are names like `n17` (a paired node) with
- * children after a dot (`n17.2`, its endpoint 2); a child without a grant of its own inherits its
- * parent's.
+ * Access to resources (hubs: ESPM_USERS). Resources are names like `n17` (a paired device), `s3`
+ * (a scene), `r5` (an automation), with children after a dot (`n17.2`, endpoint 2 of the device).
+ * Every resource has an owner and is shared with accounts (`u<id>`), groups (`g<id>`) or everyone
+ * (`*`) at a level; a child without a share of its own for someone has its parent's. The owner, admins
+ * and accounts with the capability of the resource's kind (espm_resource_cap) have full access.
  */
-enum espm_perm_t : uint8_t { ESPM_PERM_NONE, ESPM_PERM_READ, ESPM_PERM_WRITE };
+/** Unix-like permission bits; shares are `r--` (4), `r-x` (5) or `rwx` (7). */
+typedef uint8_t espm_perm_t;
+enum : espm_perm_t {
+    /** Run it: control a device, run a scene, run an automation's actions by hand. */
+    ESPM_PERM_X = 1,
+    /** Change it: rename and tag a device; a scene's or automation's settings, switch an automation on or off. */
+    ESPM_PERM_W = 2,
+    /** See it: a device's state and history, a scene, an automation. */
+    ESPM_PERM_R = 4,
+    /** Owners, admins and capabilities: also share, give to another owner, delete. */
+    ESPM_PERM_OWN = 8,
+
+    ESPM_PERM_NONE = 0,
+    ESPM_PERM_VIEW = ESPM_PERM_R,
+    ESPM_PERM_RUN = ESPM_PERM_R | ESPM_PERM_X,
+    ESPM_PERM_EDIT = ESPM_PERM_R | ESPM_PERM_W | ESPM_PERM_X,
+    ESPM_PERM_FULL = ESPM_PERM_EDIT | ESPM_PERM_OWN,
+};
+/** `have` has every bit of `need`. */
+inline bool espm_perm_has(espm_perm_t have, espm_perm_t need) { return (have & need) == need; }
+
+/** The capability that gives full access to every resource like this one (ESPM_CAP_ALL: none does). */
+inline espm_caps_t espm_resource_cap(const char *resource)
+{
+    for (int i = 0; i < ESPM_CAP_COUNT; i++)
+        if (ESPM_CAPS[i].resource && ESPM_CAPS[i].resource == resource[0]) return 1u << i;
+    return ESPM_CAP_ALL;
+}
 
 /** What the caller of the current request may do with `resource` (admins and the API token: everything). */
 espm_perm_t espm_permission(const char *resource);
-/** The caller may read `resource` or one of its children (`n17` with a grant on `n17.2` only). */
+/** The caller may see `resource` or one of its children (`n17` shared only with `n17.2`). */
 bool espm_permission_any(const char *resource);
-/** The caller of the current request is an admin (or uses the API token). */
-bool espm_caller_admin();
+/** What account `user` (0: the built-in admin) may do with `resource`, from any task. */
+espm_perm_t espm_access(int user, const char *resource);
+/** The caller of the current request has all of `caps` (admins and the API token: everything). */
+bool espm_caller_can(espm_caps_t caps);
 /** The account of the current request's session: 0 the built-in admin, -1 the API token or none. */
 int espm_caller_user();
-/** Drop all grants on `resource` and its children, e.g. of a removed node. */
-void espm_permissions_forget(const char *resource);
+/** The caller's account for owning things: the API token counts as the built-in admin. */
+inline int espm_caller_owner()
+{
+    int user = espm_caller_user();
+    return user < 0 ? 0 : user;
+}
+/** The owner of `resource` (0: the built-in admin, also when it has none). */
+int espm_owner(const char *resource);
+/** The account still exists (0, the built-in admin, always does). */
+bool espm_account_exists(int user);
+/** A new resource belongs to `owner` and is shared with nobody. Check espm_resource_room first. */
+void espm_resource_created(const char *resource, int owner);
+/** The hub can keep the access list of a new resource of `owner` (the built-in admin's need none). */
+bool espm_resource_room(int owner);
+/** Drop the owner and shares of `resource` and its children, e.g. of a removed node. */
+void espm_resource_removed(const char *resource);
+/**
+ * Add `owner` (name and `ownerId`), `mine`, `access` (the caller's) and, with full access, `share`
+ * (`{"u3": 5, "g1": 4, "*": 4}`) of `resource` to `o`.
+ */
+void espm_resource_json(cJSON *o, const char *resource);
+/** The shares of `resource` alone (no owner), e.g. of an endpoint. */
+cJSON *espm_shares_json(const char *resource);
+/**
+ * From a request body: `owner` (an account id: with the capability of the kind) and `share`
+ * (replaces all shares; with full access) of `resource`. Null: done (or nothing to do), else the
+ * problem and its HTTP status.
+ */
+const char *espm_resource_apply(const char *resource, cJSON *body, int &status);
+/** Replace the shares of `resource` (a child, e.g. `n17.2`) with `share`; full access to `parent` needed. */
+const char *espm_shares_apply(const char *resource, const char *parent, cJSON *share, int &status);
 
 /** Context passed to espm_route (e.g. the peripheral instance). */
 void *espm_route_ctx(httpd_req_t *req);
@@ -83,14 +196,23 @@ bool espm_password_check(const char *stored, const char *password);
 // Accounts (espm_users.cpp), stored in the default NVS partition: configuration updates don't touch them.
 /** The account with this name and password, or -1. Not the built-in admin. */
 int espm_users_login(const char *name, const char *password);
-/** 1 admin, 0 user, -1 no such account (deleted). */
-int espm_users_role(int user);
-const char *espm_users_name(int user);
+/** The account's capabilities (ESPM_CAP_…, its own and its groups'), -1: no such account (deleted). */
+int espm_users_caps(int user);
+/** The account's name, "" if there is none. */
+std::string espm_users_name(int user);
 /** The account has a generated password it must change (POST /api/v1/auth/password) first. */
 bool espm_users_must_change(int user);
-espm_perm_t espm_users_permission(int user, const char *resource);
-bool espm_users_permission_any(int user, const char *resource);
-void espm_users_forget(const char *resource);
+espm_perm_t espm_users_access(int user, const char *resource);
+bool espm_users_access_any(int user, const char *resource);
+int espm_users_owner(const char *resource);
+void espm_users_created(const char *resource, int owner);
+bool espm_users_room(int owner);
+void espm_users_removed(const char *resource);
+/** Owner, `mine`, `access` and `share` for the caller (see espm_resource_json). */
+void espm_users_resource_json(cJSON *o, const char *resource, int caller);
+cJSON *espm_users_shares_json(const char *resource);
+const char *espm_users_apply(const char *resource, cJSON *body, int caller, int &status);
+const char *espm_users_shares_apply(const char *resource, const char *parent, cJSON *share, int caller, int &status);
 #endif
 
 /** Serve a gzipped page at `uri` (the web interface). */

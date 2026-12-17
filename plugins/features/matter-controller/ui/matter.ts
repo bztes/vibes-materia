@@ -3,16 +3,17 @@
  * commands/writes the dashboard sends. Cluster and device type IDs come from `#sdk/matter`.
  */
 import { api } from '#sdk/device-ui';
+import type { Level, Owned, Share } from './access';
 import { CLUSTER, DEVICE_TYPE, deviceTypeName, isUtility } from '#sdk/matter';
 
 export { CLUSTER };
 
-/** What a user (not admin) may do; missing for admins. */
-export type Access = 'none' | 'read' | 'write';
-
 export interface Endpoint {
 	id: number;
-	access?: Access;
+	/** What the account may do with it; missing: everything. */
+	access?: Level;
+	/** Its own shares, with full access to its device. */
+	share?: Share;
 	/** What the endpoint is. */
 	deviceTypes: number[];
 	/** What it can do: its server clusters. Missing from hubs with older firmware. */
@@ -58,11 +59,10 @@ export interface Endpoint {
 	switchFeatures?: number | null;
 }
 
-export interface Node {
+/** `access`: for the device (its endpoints may have their own); `share`: with full access. */
+export interface Node extends Owned {
 	id: number;
 	name: string;
-	/** The device's own grant (its endpoints may have their own). */
-	access?: Access;
 	state: 'connecting' | 'online' | 'offline';
 	online: boolean;
 	/** Read every minute while online, if the device has the diagnostics clusters. */
@@ -115,23 +115,6 @@ export function ago(seconds: number): string {
 	return `${d} day${d === 1 ? '' : 's'} ago`;
 }
 
-/** `{"n<node>": level, "n<node>.<endpoint>": level, "s<scene>": level}`, level 0 none, 1 read, 2 write. */
-export type Grants = Record<string, number>;
-
-/** An account of the hub (`/api/v1/auth/accounts`). */
-export interface Account {
-	id: number;
-	name: string;
-	admin: boolean;
-	/** The admin whose password is set in the app. */
-	builtin?: boolean;
-	/** Still has a generated password. */
-	mustChange?: boolean;
-	grants?: Grants;
-	/** Only in the answer to creating it or resetting its password. */
-	password?: string;
-}
-
 /** Longest tag of a device or an automation (the hub's `ESPM_MAX_TAG_LEN`). */
 export const MAX_TAG_LEN = 24;
 
@@ -139,8 +122,18 @@ export const MAX_TAG_LEN = 24;
 export const allTags = (items: { tags?: string[] }[]) =>
 	[...new Set(items.flatMap((n) => n.tags ?? []))].sort((a, b) => a.localeCompare(b));
 
-/** Rename a device and/or replace its tags (admins). */
-export function updateNode(id: number, changes: { name?: string; tags?: string[] }) {
+/** Rename a device and/or replace its tags (edit access), share it (full access). */
+export function updateNode(
+	id: number,
+	changes: {
+		name?: string;
+		tags?: string[];
+		owner?: number;
+		share?: Share;
+		/** Per endpoint: its own shares. */
+		endpoints?: Record<number, Share>;
+	}
+) {
 	return api(`/api/v1/controller/nodes/${id}`, { method: 'PUT', body: changes });
 }
 

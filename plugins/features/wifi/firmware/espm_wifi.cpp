@@ -70,7 +70,7 @@ static esp_err_t status(httpd_req_t *req)
 struct WifiRoutes {
     WifiRoutes()
     {
-        espm_route(HTTP_GET, "/api/v1/wifi", status);
+        espm_route(HTTP_GET, "/api/v1/wifi", status, ESPM_ADMIN);
     }
 };
 static WifiRoutes s_routes;

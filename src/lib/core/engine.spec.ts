@@ -99,6 +99,25 @@ describe('hub', () => {
 		expect(main.files['main/app_main.cpp']).toContain('espm_time_sync(ESPM_CTRL_NTP);');
 	});
 
+	it('gives accounts the capabilities of the enabled features, a bit each per build', () => {
+		const hub = createConfig('hub', 'Hub');
+		const names = () => assemble(hub).capabilities.map((c) => c.name);
+		expect(names()).toEqual(['admin', 'devices']);
+		hub.features['matter-controller'].automations = true;
+		expect(names()).toEqual(['admin', 'devices', 'scenes', 'automations']);
+		const a = assemble(hub);
+		const header = generate(a, (ref) => `// ${ref.dir}/${ref.file}`, 1)[0].files[
+			'main/espm_caps.h'
+		];
+		expect(header).toContain('#define ESPM_CAP_ADMIN (1u << 0)');
+		expect(header).toContain('#define ESPM_CAP_AUTOMATIONS (1u << 3)');
+		expect(header).toContain('#define ESPM_CAP_ALL 0xfu');
+		expect(header).toContain(
+			`#define ESPM_CAP_TABLE {{"admin", 0}, {"devices", 'n'}, {"scenes", 's'}, {"automations", 'r'}}`
+		);
+		expect(uiSpec(a).capabilities.map((c) => c.name)).toEqual(names());
+	});
+
 	it('puts value targets of plugins into the web interface', () => {
 		const hub = createConfig('hub', 'Hub');
 		enableFeature(hub, 'history');

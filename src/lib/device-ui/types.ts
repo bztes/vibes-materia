@@ -1,3 +1,4 @@
+import type { Capability } from '#sdk/types.ts';
 import type { Component } from 'svelte';
 
 export interface ShellPage {
@@ -18,8 +19,8 @@ export interface ShellWidget {
 	tab?: string;
 	/** Full width, no card and title. */
 	plain?: boolean;
-	/** `account`: every account sees it; default: admins only. */
-	access?: 'admin' | 'account';
+	/** `account`: every account sees it; else those with the capability (default `admin`). */
+	access?: 'account' | Capability;
 	props: Record<string, unknown>;
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	component: Component<any>;

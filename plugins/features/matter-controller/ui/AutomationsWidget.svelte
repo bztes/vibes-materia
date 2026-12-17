@@ -1,9 +1,9 @@
 <!--
-  Automations of the account (admins: everyone's), run by the hub (espm_automations.cpp): a time
-  (repeating or once), a button of a Matter switch or a sensor value controls devices or scenes.
-  One kind per list (a tab each), a card per tag; timed ones also show as the coming week
-  (UpcomingView, its own card). Made and edited in AutomationDialog. Only what the account may use
-  is offered. A plain widget: it draws its own cards (Card); the "+" (AddMenu, the same on every
+  Automations the account may see (its own and those shared with it), run by the hub
+  (espm_automations.cpp): a time (repeating or once), a button of a Matter switch or a sensor
+  value controls devices or scenes. One kind per list (a tab each), a card per tag; timed ones
+  also show as the coming week (UpcomingView, its own card). Made and edited in AutomationDialog.
+  Only what the account may control is offered. A plain widget: it draws its own cards (Card); the "+" (AddMenu, the same on every
   page of the controller) goes into the page header, without one (a preview) above the cards.
 -->
 <script lang="ts">
@@ -18,7 +18,9 @@
 		pageHeader,
 		Toggle
 	} from '#sdk/device-ui';
+	import Users from '@lucide/svelte/icons/users';
 	import AddMenu from './AddMenu.svelte';
+	import { allowed, EDIT, isShared, RUN } from './access';
 	import AutomationDialog from './AutomationDialog.svelte';
 	import UpcomingView from './UpcomingView.svelte';
 	import { AutomationData } from './data.svelte';
@@ -76,6 +78,13 @@
 			api(`/api/v1/controller/automations/${rule.id}`, { method: 'PUT', body: { enabled } })
 		);
 
+	/** Its actions once now, as if triggered. */
+	const runNow = (rule: Rule) =>
+		run(async () => {
+			await api(`/api/v1/controller/automations/${rule.id}/run`, { method: 'POST' });
+			status = { tone: 'ok', text: `${rule.name || 'Automation'} ran.` };
+		});
+
 	const setAllEnabled = (list: Rule[], enabled: boolean) =>
 		run(() =>
 			api('/api/v1/controller/automations', {
@@ -102,8 +111,8 @@
 		return 0;
 	};
 	const matches = (rule: Rule, q: string) =>
-		[rule.name, when(rule), ...rule.actions.map(then), rule.owner, ...(rule.tags ?? [])].some((s) =>
-			s.toLowerCase().includes(q)
+		[rule.name, when(rule), ...rule.actions.map(then), rule.owner ?? '', ...(rule.tags ?? [])].some(
+			(s) => s.toLowerCase().includes(q)
 		);
 	const tags = $derived(allTags(ruleList));
 	const groups = $derived.by(() => {
@@ -149,7 +158,7 @@
 		<Toggle
 			checked={rule.enabled}
 			label="Enabled"
-			disabled={busy}
+			disabled={busy || !allowed(rule.access, EDIT)}
 			onchange={(on) => setEnabled(rule, on)}
 		/>
 		<div class="grid min-w-0 flex-1 gap-0.5 text-sm" class:text-muted={!rule.enabled}>
@@ -170,8 +179,17 @@
 				Last run: {rule.lastRun ? agoText(rule.lastRun, rules.current?.clock.now) : 'never'}
 			</span>
 		</div>
-		{#if !rule.mine}<Badge>{rule.owner}</Badge>{/if}
-		<Button size="sm" variant="ghost" disabled={busy} onclick={() => (editing = rule)}>Edit</Button>
+		{#if !rule.mine}<Badge>{rule.owner}</Badge>{:else if isShared(rule.share)}<Users
+				size={14}
+				class="shrink-0 text-muted"
+				aria-label="Shared"
+			/>{/if}
+		{#if allowed(rule.access, RUN)}
+			<Button size="sm" variant="ghost" disabled={busy} onclick={() => runNow(rule)}>Run</Button>
+		{/if}
+		<Button size="sm" variant="ghost" disabled={busy} onclick={() => (editing = rule)}
+			>{allowed(rule.access, EDIT) ? 'Edit' : 'View'}</Button
+		>
 	</li>
 {/snippet}
 
@@ -209,7 +227,7 @@
 						<Toggle
 							checked={group.rules.every((r) => r.enabled)}
 							label="All of {group.title} enabled"
-							disabled={busy}
+							disabled={busy || !group.rules.some((r) => allowed(r.access, EDIT))}
 							onchange={(on) => setAllEnabled(group.rules, on)}
 						/>
 					{/snippet}

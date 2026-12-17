@@ -1,25 +1,23 @@
 <!--
   The device web interface: login, pages (hash routing), the widget grid and the popup host. The header shows the page's
-  title and the actions its widgets put there (`pageHeader`); the page list (those marked `menu`, the admin page, last) is a sidebar, below md a drawer behind the menu button; the user menu (own password, logging out) is at its foot, in the header without a page list. `#/` is the dashboard (the page with
+  title and the actions its widgets put there (`pageHeader`); the page list (those marked `menu`, the admin page, last) is a sidebar, below md a drawer behind the menu button; the account link is at its foot, in the header without a page list. `#/` is the dashboard (the page with
   path `/`); a page whose widgets have several tabs has them as subpages (`#/admin/<tab>`), listed under it in the
-  page list (beside it with the sidebar collapsed; above the widgets without a page list); a `?query` is for the page (`route.query`). Hub accounts
-  change their own password here; with a generated one (new account, reset) they must first.
+  page list (beside it with the sidebar collapsed; above the widgets without a page list); a `?query` is for the page (`route.query`).
+  `#/account` is the account page (`AccountPage`), opened from the account link. Hub accounts logged in with a generated password
+  (new account, reset) must first choose their own.
 -->
 <script lang="ts">
-	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import ChevronUp from '@lucide/svelte/icons/chevron-up';
-	import KeyRound from '@lucide/svelte/icons/key-round';
-	import LogOut from '@lucide/svelte/icons/log-out';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Menu from '@lucide/svelte/icons/menu';
 	import PanelLeftClose from '@lucide/svelte/icons/panel-left-close';
 	import PanelLeftOpen from '@lucide/svelte/icons/panel-left-open';
 	import X from '@lucide/svelte/icons/x';
 	import { onMount, untrack } from 'svelte';
 	import {
+		Avatar,
 		ApiError,
 		Button,
 		Card,
-		MenuItem,
 		Notice,
 		PopupHost,
 		api,
@@ -28,10 +26,16 @@
 		onUnauthorized,
 		providePageHeader,
 		route as hashRoute,
+		can,
+		roleName,
 		session,
 		setToken,
-		Stored
+		Stored,
+		CAPABILITIES
 	} from '#sdk/device-ui';
+	import type { Capability } from '#sdk/types.ts';
+	import AccountPage from './AccountPage.svelte';
+	import PasswordForm from './PasswordForm.svelte';
 	import type { ShellPage, ShellProps } from './types';
 
 	let { device, pages, widgets, preview = false }: ShellProps = $props();
@@ -46,18 +50,14 @@
 	let user = $state('');
 	let password = $state('');
 	let loginError = $state('');
-	/** Changing the own password: `forced` while the password is a generated one. */
-	let changing = $state<'forced' | 'voluntary'>();
-	let pw = $state({ current: '', next: '', confirm: '' });
-	let pwError = $state('');
-	let pwDone = $state(false);
-	let pwBusy = $state(false);
-	/** Just logged in with the generated password: it is the current one, no need to ask again. */
-	let currentKnown = $state(false);
+	/** Logged in with a generated password: choosing an own one comes first. */
+	let mustChange = $state(false);
+	/** That generated password, when just typed: no need to ask for it again. */
+	let generated = $state('');
 
-	/** Hubs have accounts: admins, and users who see only what they have grants for. */
+	/** Hubs have accounts: each sees the widgets of its capabilities, and the devices it has grants for. */
 	const accounts = $derived(device.kind === 'hub');
-	const allowed = $derived(widgets.filter((w) => session.admin || w.access === 'account'));
+	const allowed = $derived(widgets.filter((w) => can(w.access ?? 'admin')));
 	const shown = $derived(pages.filter((p) => allowed.some((w) => w.page === p.id)));
 	const route = $derived(hashRoute.path);
 	const onPage = (path: string) =>
@@ -66,9 +66,11 @@
 	const home = $derived(shown.find((p) => p.path === '/') ?? shown[0]);
 	const navPages = $derived(shown.filter((p) => !p.menu));
 	const menuPages = $derived(shown.filter((p) => p.menu));
-	const current = $derived(shown.find((p) => onPage(p.path)) ?? home);
+	/** The account page isn't one of the pages: none of them is current there. */
+	const onAccount = $derived(route === '/account');
+	const current = $derived(onAccount ? undefined : (shown.find((p) => onPage(p.path)) ?? home));
 	/** The page list (sidebar, drawer below md), once there are pages to tell apart. */
-	const showNav = $derived(authed && !changing && shown.length > 1 && !!current);
+	const showNav = $derived(authed && !mustChange && shown.length > 1 && !!home);
 	const onCurrent = $derived(allowed.filter((w) => w.page === current?.id));
 
 	const slug = (tab: string) => tab.toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -90,7 +92,6 @@
 	});
 	const visible = $derived(onCurrent.filter((w) => tabName(w) === tab));
 
-	let menuOpen = $state(false);
 	/** The page list's drawer below md. */
 	let navOpen = $state(false);
 	/** The sidebar from md on: thin (icons only) when collapsed; remembered per browser. */
@@ -128,50 +129,18 @@
 
 	interface Identity {
 		user?: string;
+		id?: number;
 		admin?: boolean;
+		caps?: Capability[];
 		mustChange?: boolean;
 	}
-	/** Older firmware doesn't tell: then it's the admin. */
+	/** Older firmware doesn't tell: then it's the admin; before capabilities, admins had all. */
 	function identify(who: Identity) {
 		session.user = who.user ?? 'admin';
+		session.id = who.id ?? 0;
 		session.admin = who.admin ?? true;
-		changing = who.mustChange ? 'forced' : undefined;
-	}
-	/** The built-in admin's password is set in the app; accounts change theirs here. */
-	const ownPassword = $derived(accounts && session.user !== 'admin');
-
-	function startChange() {
-		pw = { current: '', next: '', confirm: '' };
-		pwError = '';
-		pwDone = false;
-		currentKnown = false;
-		changing = 'voluntary';
-	}
-
-	async function changePassword(e: SubmitEvent) {
-		e.preventDefault();
-		pwError = '';
-		if (pw.next.length < 8 || pw.next.length > 64)
-			pwError = 'The new password needs 8–64 characters.';
-		else if (pw.next !== pw.confirm) pwError = 'The new passwords don’t match.';
-		else if (pw.next === pw.current) pwError = 'Choose a password different from the current one.';
-		if (pwError) return;
-		pwBusy = true;
-		try {
-			const res = await api<{ token: string }>('/api/v1/auth/password', {
-				body: { current: pw.current, password: pw.next }
-			});
-			setToken(res.token);
-			pw = { current: '', next: '', confirm: '' };
-			changing = undefined;
-			currentKnown = false;
-			pwDone = true;
-		} catch (err) {
-			pwError = errorText(err);
-			currentKnown = false; // let them check it
-		} finally {
-			pwBusy = false;
-		}
+		session.caps = who.caps ?? (session.admin ? [...CAPABILITIES] : []);
+		mustChange = !!who.mustChange;
 	}
 
 	onMount(() => {
@@ -218,8 +187,7 @@
 			setToken(res.token);
 			identify(res);
 			// A generated password is the current one: no need to type it again.
-			pw = { current: res.mustChange ? password : '', next: '', confirm: '' };
-			currentKnown = !!res.mustChange;
+			generated = res.mustChange ? password : '';
 			password = '';
 			authed = true;
 		} catch (err) {
@@ -227,16 +195,11 @@
 		}
 	}
 
-	function closeMenuOutside(e: MouseEvent) {
-		if (menuOpen && !(e.target as Element).closest('[data-user-menu]')) menuOpen = false;
-	}
-
 	function logout() {
-		menuOpen = false;
 		api('/api/v1/auth/logout', { method: 'POST' }).catch(() => {});
 		setToken('');
 		identify({});
-		pwDone = false;
+		generated = '';
 		authed = false;
 	}
 </script>
@@ -309,60 +272,35 @@
 	{/each}
 {/snippet}
 
-<!-- The user menu: in the header without a page list, else at the sidebar's foot (opening above it, beside it when thin). -->
+<!-- The account link (to `#/account`): in the header without a page list, else at the sidebar's foot. -->
 {#snippet userMenu(place: 'header' | 'side' | 'thin')}
-	<div class="relative" data-user-menu>
-		<button
-			type="button"
-			class={[
-				'flex cursor-pointer items-center gap-1.5 text-sm font-medium text-fg hover:bg-surface-2',
-				place === 'header' && 'h-9 rounded-lg px-2.5',
-				place === 'side' && 'w-full gap-2 rounded-md px-2.5 py-1.5',
-				place === 'thin' && 'w-full justify-center rounded-md py-1.5'
-			]}
-			aria-haspopup="menu"
-			aria-expanded={menuOpen}
-			aria-label={place === 'thin' ? session.user : undefined}
-			title={place === 'thin' ? session.user : undefined}
-			onclick={() => (menuOpen = !menuOpen)}
-		>
-			<span
-				class="grid size-6 shrink-0 place-items-center rounded-full bg-accent-soft text-xs font-semibold text-accent"
-				>{session.user.slice(0, 1).toUpperCase()}</span
-			>
-			{#if place === 'header'}
-				<span class="max-w-32 truncate max-sm:hidden">{session.user}</span>
-				<ChevronDown size={14} class="text-muted" />
-			{:else if place === 'side'}
-				<span class="min-w-0 flex-1 truncate text-left">{session.user}</span>
-				<ChevronUp size={14} class="shrink-0 text-muted" />
-			{/if}
-		</button>
-		{#if menuOpen}
-			<div
-				role="menu"
-				class={[
-					'absolute z-30 grid w-56 gap-0.5 rounded-lg border border-border bg-surface p-1 shadow-card',
-					place === 'header' && 'top-full right-0 mt-1',
-					place === 'side' && 'bottom-full left-0 mb-1',
-					place === 'thin' && 'bottom-0 left-full ml-3'
-				]}
-			>
-				<div class="px-2.5 pt-1.5 pb-2 text-xs text-muted">
-					Logged in as <strong class="text-fg">{session.user}</strong>
-					{#if accounts}· {session.admin ? 'admin' : 'user'}{/if}
-				</div>
-				{#if !changing && ownPassword}
-					<MenuItem onclick={() => ((menuOpen = false), (navOpen = false), startChange())}>
-						<KeyRound size={16} class="text-muted" /> Change password
-					</MenuItem>
-				{/if}
-				<MenuItem onclick={logout}>
-					<LogOut size={16} class="text-muted" /> Log out
-				</MenuItem>
-			</div>
+	<a
+		href="#/account"
+		class={[
+			'flex min-w-0 items-center gap-2 text-sm font-medium text-fg no-underline',
+			onAccount ? 'bg-accent-soft' : 'hover:bg-surface-2',
+			place === 'header' && 'h-9 rounded-lg px-2',
+			place === 'side' && 'w-full rounded-md px-2 py-1.5',
+			place === 'thin' && 'w-full justify-center rounded-md py-1.5'
+		]}
+		aria-current={onAccount ? 'page' : undefined}
+		aria-label={place === 'side' ? undefined : `Account: ${session.user}`}
+		title={place === 'thin' ? session.user : undefined}
+		onclick={() => (navOpen = false)}
+	>
+		<Avatar name={session.user} size="sm" solid />
+		{#if place === 'header'}
+			<span class="max-w-32 truncate max-sm:hidden">{session.user}</span>
+		{:else if place === 'side'}
+			<span class="grid min-w-0 flex-1 leading-tight">
+				<span class="truncate">{session.user}</span>
+				<span class="truncate text-xs font-normal text-muted"
+					>{accounts ? roleName(session.caps) || 'User' : 'Account'}</span
+				>
+			</span>
+			<ChevronRight size={16} class="shrink-0 text-muted" />
 		{/if}
-	</div>
+	</a>
 {/snippet}
 
 {#snippet pageList(thin = false)}
@@ -375,10 +313,7 @@
 	</nav>
 {/snippet}
 
-<svelte:window
-	onclick={closeMenuOutside}
-	onkeydown={(e) => e.key === 'Escape' && (menuOpen = navOpen = false)}
-/>
+<svelte:window onkeydown={(e) => e.key === 'Escape' && (navOpen = false)} />
 
 <!-- Header on top, below it the sidebar and the page, each scrolling on its own. -->
 <div class="flex h-dvh flex-col bg-bg font-sans text-fg antialiased">
@@ -407,7 +342,9 @@
 				{#if showNav}
 					<h1 class="m-0 flex min-w-0 items-center gap-2 text-base font-semibold">
 						<span class="text-muted max-sm:hidden" aria-hidden="true">/</span>
-						{#if tabs.length > 1}
+						{#if onAccount}
+							<span class="truncate">Account</span>
+						{:else if tabs.length > 1}
 							<span class="shrink-0 font-normal text-muted max-sm:hidden">{current?.title}</span>
 							<span class="text-muted max-sm:hidden" aria-hidden="true">/</span>
 							<span class="truncate">{tab}</span>
@@ -417,10 +354,12 @@
 					</h1>
 				{/if}
 			</div>
-			{#if authed && (pageHead.actions.length || !showNav)}
+			{#if authed && ((pageHead.actions.length && !onAccount) || !showNav)}
 				<div class="ml-auto flex shrink-0 items-center gap-1">
-					{#each pageHead.actions as action (action)}{@render action()}{/each}
-					{#if !showNav}{@render userMenu('header')}{/if}
+					{#if !onAccount}
+						{#each pageHead.actions as action (action)}{@render action()}{/each}
+					{/if}
+					{#if !showNav && !mustChange}{@render userMenu('header')}{/if}
 				</div>
 			{/if}
 		</div>
@@ -522,62 +461,29 @@
 						{#if loginError}<p class="m-0 text-sm text-err">{loginError}</p>{/if}
 						<Button variant="primary" type="submit">Log in</Button>
 					</form>
-				{:else if authed && changing}
-					<form
-						class="mx-auto mt-12 grid max-w-xs gap-3 rounded-card border border-border bg-surface p-6 shadow-card"
-						onsubmit={changePassword}
+				{:else if authed && mustChange}
+					<div
+						class="mx-auto mt-6 grid max-w-sm gap-4 rounded-card border border-border bg-surface p-5 shadow-card sm:mt-12 sm:p-6"
 					>
-						<h1 class="m-0 text-lg font-semibold">
-							{changing === 'forced' ? 'Choose your password' : 'Change password'}
-						</h1>
-						<p class="m-0 text-sm text-muted">
-							{changing === 'forced'
-								? `${session.user}, you logged in with a generated password. Set your own to continue.`
-								: `For ${session.user}. Other sessions of this account are logged out.`}
-						</p>
-						<input type="text" autocomplete="username" value={session.user} hidden readonly />
-						{#if !currentKnown}
-							<input
-								type="password"
-								autocomplete="current-password"
-								placeholder="Current password"
-								required
-								class="h-10 rounded-lg border border-border-strong bg-surface px-3"
-								bind:value={pw.current}
-							/>
-						{/if}
-						<input
-							type="password"
-							autocomplete="new-password"
-							placeholder="New password (8–64 characters)"
-							required
-							minlength="8"
-							maxlength="64"
-							class="h-10 rounded-lg border border-border-strong bg-surface px-3"
-							bind:value={pw.next}
-						/>
-						<input
-							type="password"
-							autocomplete="new-password"
-							placeholder="Repeat new password"
-							required
-							class="h-10 rounded-lg border border-border-strong bg-surface px-3"
-							bind:value={pw.confirm}
-						/>
-						{#if pwError}<p class="m-0 text-sm text-err">{pwError}</p>{/if}
-						<Button variant="primary" type="submit" disabled={pwBusy}
-							>{pwBusy ? 'Saving…' : 'Save password'}</Button
+						<div class="grid gap-1">
+							<h1 class="m-0 text-lg font-semibold">Choose your password</h1>
+							<p class="m-0 text-sm text-muted">
+								{session.user}, you logged in with a generated password. Set your own to continue.
+							</p>
+						</div>
+						<PasswordForm
+							user={session.user}
+							known={generated}
+							onsaved={() => ((mustChange = false), (generated = ''))}
 						>
-						{#if changing === 'forced'}
-							<Button variant="ghost" onclick={logout}>Log out</Button>
-						{:else}
-							<Button variant="ghost" onclick={() => (changing = undefined)}>Cancel</Button>
-						{/if}
-					</form>
+							{#snippet actions()}
+								<Button variant="ghost" class="max-sm:h-11" onclick={logout}>Log out</Button>
+							{/snippet}
+						</PasswordForm>
+					</div>
+				{:else if authed && onAccount}
+					<AccountPage {name} {accounts} onlogout={logout} />
 				{:else if authed}
-					{#if pwDone}
-						<div class="mb-4"><Notice tone="ok">Your password is changed.</Notice></div>
-					{/if}
 					{#if tabs.length > 1 && !showNav}
 						<nav
 							class="mb-5 flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-lg border border-border bg-surface p-0.5"

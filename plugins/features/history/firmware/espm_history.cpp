@@ -68,7 +68,7 @@ static bool node_visible(const char *node, const char *labels)
         return espm_permission_any(res);
     }
     snprintf(res, sizeof(res), "n%s.%d", node, ep);
-    return espm_permission(res) != ESPM_PERM_NONE;
+    return espm_perm_has(espm_permission(res), ESPM_PERM_R);
 }
 
 // ---- Series ----
@@ -109,7 +109,7 @@ static void list_device(void *arg, const char *id, const char *name, const char 
     strlcpy(l.node, node ? node : "", sizeof(l.node));
     char res[32];
     snprintf(res, sizeof(res), "n%s", l.node);
-    bool visible = l.node[0] ? espm_permission_any(res) : espm_caller_admin();
+    bool visible = l.node[0] ? espm_permission_any(res) : espm_caller_can(ESPM_CAP_ADMIN);
     l.series = visible ? add_device(l.devices, id, name, l.node) : nullptr;
 }
 
@@ -167,7 +167,7 @@ static bool walk(Walk &w, decltype(espm_metric_sink_t::metric) metric)
 /** The caller may read this series of the walked device. */
 static bool series_visible(const Walk &w, const char *labels)
 {
-    return w.node[0] ? node_visible(w.node, labels) : espm_caller_admin();
+    return w.node[0] ? node_visible(w.node, labels) : espm_caller_can(ESPM_CAP_ADMIN);
 }
 
 static void url_encode(const char *in, char *out, size_t len)

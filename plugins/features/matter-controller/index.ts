@@ -1,4 +1,5 @@
 import { defineFeature } from '#sdk';
+import { AUTOMATIONS, DEVICES, SCENES } from './capabilities';
 
 /**
  * CHIP project configuration of a hub. esp-matter 1.5's pairing_command.cpp uses `PeerAddress`
@@ -72,7 +73,7 @@ export default defineFeature({
 			type: 'boolean',
 			key: 'automations',
 			label: 'Automations and scenes',
-			help: 'Every account sets up its own automations – “switch button pressed → desk lamp: toggle”, “every weekday at 7:00 → morning scene”, “window opens for 2 minutes → heating off” – and scenes, for the devices it may control. Buttons work for switches without bindings too (e.g. IKEA BILRESA).',
+			help: 'Every account sets up its own automations – “switch button pressed → desk lamp: toggle”, “every weekday at 7:00 → morning scene”, “window opens for 2 minutes → heating off” – and scenes, for the devices it may control, and shares them with accounts or groups. Buttons work for switches without bindings too (e.g. IKEA BILRESA).',
 			default: false
 		},
 		{
@@ -154,6 +155,8 @@ export default defineFeature({
 	},
 	contribute({ settings, cfg }, out) {
 		const ota = settings.deviceUpdates !== 'off';
+		out.capability(DEVICES);
+		if (settings.automations) out.capability(SCENES, AUTOMATIONS);
 		out
 			.firmware()
 			.source('espm_controller.cpp', 'espm_controller.h', 'espm_links.cpp', 'espm_ble_fix.c')
@@ -218,7 +221,7 @@ export default defineFeature({
 				path: '/api/v1/controller/nodes',
 				summary: 'Paired devices',
 				description:
-					'Any account: a user (not admin) gets only the devices and endpoints it has grants for, each with its `access` (`read` or `write`). After pairing (and at boot) the hub reads every device’s endpoints – their `deviceTypes` (what they are) and server `clusters` (what they can do) – and subscribes to the attributes it knows: `on`, `level`, `colorTemperature` (mireds, with the light’s range `colorTempMin`/`colorTempMax`), `closedPercent`, `lockState`, thermostat (`localTemperature`, `outdoorTemperature`, `systemMode`, `heatingSetpoint`, `coolingSetpoint`, `controlSequence`), `fanMode`, and the sensors `temperature`, `humidity`, `stateValue`, `occupied`, `illuminance` (lx), `pressure` (hPa), `power` (W) and `energy` (kWh, imported in total), and of switches `switchFeatures` (the Switch FeatureMap). An endpoint lists only the attributes the device reported; `null` means the device reports no value. `state` is `connecting`, `online` or `offline`. Per device: its `tags`, `vendor`, `product` and `softwareVersion` (read when it connects), `update` for devices that take Matter updates (`state`: `idle`, `querying`, `downloading`, `applying` …, `progress` %, and `available`: the version waiting for approval), `battery` (%) and/or `batteryLevel` (`ok`, `warning`, `critical`) for battery-powered ones, `lastSeenAgo` (s since its last report) and `lastSeen` (Unix time, once the hub’s clock is set). While online, the hub reads the device’s `diagnostics` every minute (`uptime` s, `rebootCount`, `heapFree` and `heapHighWatermark` bytes), if it has them.',
+					'Any account: the devices it may see – with the `devices` capability all – each with its `owner` (`ownerId`, `mine`) and `access` (Unix permission bits: `4` r-- view, `5` r-x also control it, `7` rwx also rename and tag it, `15` full – also share and remove it), with full access also `share` (`{"u3": 5, "g1": 4, "*": 4}`: accounts, groups, everyone); only the endpoints it may see, each with its `access` (and with full access its own `share`). After pairing (and at boot) the hub reads every device’s endpoints – their `deviceTypes` (what they are) and server `clusters` (what they can do) – and subscribes to the attributes it knows: `on`, `level`, `colorTemperature` (mireds, with the light’s range `colorTempMin`/`colorTempMax`), `closedPercent`, `lockState`, thermostat (`localTemperature`, `outdoorTemperature`, `systemMode`, `heatingSetpoint`, `coolingSetpoint`, `controlSequence`), `fanMode`, and the sensors `temperature`, `humidity`, `stateValue`, `occupied`, `illuminance` (lx), `pressure` (hPa), `power` (W) and `energy` (kWh, imported in total), and of switches `switchFeatures` (the Switch FeatureMap). An endpoint lists only the attributes the device reported; `null` means the device reports no value. `state` is `connecting`, `online` or `offline`. Per device: its `tags`, `vendor`, `product` and `softwareVersion` (read when it connects), `update` for devices that take Matter updates (`state`: `idle`, `querying`, `downloading`, `applying` …, `progress` %, and `available`: the version waiting for approval), `battery` (%) and/or `batteryLevel` (`ok`, `warning`, `critical`) for battery-powered ones, `lastSeenAgo` (s since its last report) and `lastSeen` (Unix time, once the hub’s clock is set). While online, the hub reads the device’s `diagnostics` every minute (`uptime` s, `rebootCount`, `heapFree` and `heapHighWatermark` bytes), if it has them.',
 				auth: 'token',
 				response: {
 					nodes: [
@@ -365,9 +368,9 @@ export default defineFeature({
 			{
 				method: 'PUT',
 				path: '/api/v1/controller/nodes/*',
-				summary: 'Rename a device or set its tags (`/api/v1/controller/nodes/<id>`)',
+				summary: 'Rename, tag or share a device (`/api/v1/controller/nodes/<id>`)',
 				description:
-					'Either or both. Tags group devices on the dashboard: up to 24 characters each, no commas, about 60 characters together.',
+					'Any of them. `name` and `tags` with edit access: tags group devices on the dashboard, up to 24 characters each, no commas, about 60 characters together. With full access `share` (replaces its shares) and `endpoints` (`{"2": {"u3": 0}}`: an endpoint’s own shares, `0` takes away what the device’s share gives); `owner` (an account id) with the `devices` capability.',
 				auth: 'token',
 				params: [
 					{
@@ -381,7 +384,21 @@ export default defineFeature({
 						type: 'object',
 						description: 'List of tags, e.g. `["Living room", "Lights"]` (replaces the old ones)',
 						in: 'body'
-					}
+					},
+					{
+						name: 'share',
+						type: 'object',
+						description:
+							'Who may view, run or edit it, e.g. `{"g1": 5, "*": 4}` (Unix bits: 4 view, 5 run, 7 edit)',
+						in: 'body'
+					},
+					{
+						name: 'endpoints',
+						type: 'object',
+						description: 'Per endpoint its own shares, e.g. `{"2": {"u3": 0}}`',
+						in: 'body'
+					},
+					{ name: 'owner', type: 'number', description: 'Its new owner (account id)', in: 'body' }
 				],
 				response: { ok: true }
 			},
@@ -389,7 +406,8 @@ export default defineFeature({
 				method: 'DELETE',
 				path: '/api/v1/controller/nodes/*',
 				summary: 'Remove a device (`/api/v1/controller/nodes/<id>`)',
-				description: 'Also drops the grants of accounts on it.',
+				description:
+					'Full access: its owner or an account with the `devices` capability. Also drops its sharing.',
 				auth: 'token',
 				response: { ok: true }
 			},
@@ -441,6 +459,7 @@ export default defineFeature({
 				tab: 'Devices',
 				wide: true,
 				order: 10,
+				access: 'devices',
 				props: { deviceUpdates: ota, automations: settings.automations === true }
 			},
 			{
@@ -449,7 +468,10 @@ export default defineFeature({
 				title: 'Accounts',
 				tab: 'Accounts',
 				wide: true,
-				order: 30
+				plain: true,
+				order: 30,
+				access: 'admin',
+				props: { automations: settings.automations === true }
 			}
 		);
 		if (settings.automations) {
@@ -464,7 +486,7 @@ export default defineFeature({
 					path: '/api/v1/controller/automations',
 					summary: 'Automations',
 					description:
-						'Any account: its own automations; admins see all. Each runs with its owner’s current access – `active` is false and `problem` says why when it can’t (e.g. a grant was taken away). `clock` is the hub’s local time (`minute` of the day, `weekday` 0 = Sunday, `now` Unix time), once it is set.',
+						'Any account: the automations it may see – its own, those shared with it (`access`: `4` r-- view, `5` r-x also run its actions by hand, `7` rwx also switch it on or off and change it, `15` full), with the `automations` capability all. With full access also `share`. Each runs with its owner’s current access – `active` is false and `problem` says why when it can’t (e.g. a share was taken away). `clock` is the hub’s local time (`minute` of the day, `weekday` 0 = Sunday, `now` Unix time), once it is set.',
 					auth: 'token',
 					response: {
 						clock: { synced: true, minute: 452, weekday: 5, zone: 'CET', now: 1793950320 },
@@ -475,7 +497,10 @@ export default defineFeature({
 								name: 'Hallway',
 								enabled: true,
 								owner: 'anna',
+								ownerId: 3,
 								mine: true,
+								access: 15,
+								share: { g1: 5 },
 								active: true,
 								trigger: { type: 'button', node: 22, endpoint: 1, gesture: 'press' },
 								actions: [{ type: 'endpoint', node: 16, endpoint: 1, command: 'toggle' }]
@@ -486,7 +511,10 @@ export default defineFeature({
 								tags: ['Bedroom'],
 								enabled: true,
 								owner: 'anna',
+								ownerId: 3,
 								mine: true,
+								access: 15,
+								share: {},
 								active: true,
 								trigger: { type: 'time', minute: 420, days: 62 },
 								actions: [{ type: 'scene', scene: 1, command: 'activate' }]
@@ -538,8 +566,7 @@ export default defineFeature({
 					method: 'PUT',
 					path: '/api/v1/controller/automations',
 					summary: 'Enable or disable several automations',
-					description:
-						'Those of the given ones the caller may change (its own; admins: all), saved together.',
+					description: 'Those of the given ones the caller may edit, saved together.',
 					auth: 'token',
 					params: [
 						{
@@ -557,7 +584,16 @@ export default defineFeature({
 					path: '/api/v1/controller/automations/*',
 					summary: 'Change an automation (`/api/v1/controller/automations/<id>`)',
 					description:
-						'Its owner or an admin: the fields given (`name`, `tags`, `enabled`, `trigger`, `actions`) replace the old ones. Admins may also give it to another account with `owner` (its id, `ownerId` in the list; 0: the built-in admin).',
+						'The fields given replace the old ones: `enabled`, `name`, `tags`, `trigger`, `actions` with edit access (new devices and scenes need the caller’s own access); `share` (`{"u3": 5, "g1": 4, "*": 4}`: accounts, groups, everyone; Unix bits `4` view, `5` run, `7` edit) with full access; `owner` (an account id, 0: the built-in admin) with the `automations` capability.',
+					auth: 'token',
+					response: { ok: true }
+				},
+				{
+					method: 'POST',
+					path: '/api/v1/controller/automations/*',
+					summary: 'Run an automation once now (`/api/v1/controller/automations/<id>/run`)',
+					description:
+						'With run access: its actions now, without trigger or conditions, enabled or not – with its owner’s access.',
 					auth: 'token',
 					response: { ok: true }
 				},
@@ -565,7 +601,7 @@ export default defineFeature({
 					method: 'DELETE',
 					path: '/api/v1/controller/automations/*',
 					summary: 'Delete an automation (`/api/v1/controller/automations/<id>`)',
-					description: 'Its owner or an admin.',
+					description: 'Full access: its owner or an account with the `automations` capability.',
 					auth: 'token',
 					response: { ok: true }
 				},
@@ -574,7 +610,7 @@ export default defineFeature({
 					path: '/api/v1/controller/scenes',
 					summary: 'Scenes',
 					description:
-						'Any account: its own scenes and those granted to it (`s<id>`); admins see all. `access`: `read` (run only) or `write` (also change and delete). A member sets an endpoint `on` or off, optionally with `level` (1–254) and `colorTemperature` (mireds). `active`: all members are as the scene sets them.',
+						'Any account: the scenes it may see – its own, those shared with it, with the `scenes` capability all. `access`: Unix permission bits `4` r-- view, `5` r-x run it, `7` rwx change it or `15` full (also share and delete; then with `share`). A member sets an endpoint `on` or off, optionally with `level` (1–254) and `colorTemperature` (mireds). `active`: all members are as the scene sets them.',
 					auth: 'token',
 					response: {
 						max: 16,
@@ -583,8 +619,10 @@ export default defineFeature({
 								id: 1,
 								name: 'Movie night',
 								owner: 'anna',
+								ownerId: 3,
 								mine: true,
-								access: 'write',
+								access: 15,
+								share: { '*': 5 },
 								active: false,
 								members: [
 									{ node: 16, endpoint: 1, on: true, level: 60, colorTemperature: 400 },
@@ -624,7 +662,7 @@ export default defineFeature({
 					path: '/api/v1/controller/scenes/*',
 					summary: 'Change a scene (`/api/v1/controller/scenes/<id>`)',
 					description:
-						'Its owner, an admin or an account with write access: `name` and/or `members`. Admins may also give it to another account with `owner` (its id, `ownerId` in the list; 0: the built-in admin).',
+						'`name` and/or `members` with edit access (members only devices the caller may control); `share` (`{"u3": 5, "g1": 4, "*": 4}`) with full access; `owner` (an account id, 0: the built-in admin) with the `scenes` capability.',
 					auth: 'token',
 					response: { ok: true }
 				},
@@ -633,7 +671,7 @@ export default defineFeature({
 					path: '/api/v1/controller/scenes/*',
 					summary: 'Activate a scene (`/api/v1/controller/scenes/<id>/activate`)',
 					description:
-						'Its owner, an admin or an account with access, with the caller’s access: `skipped` endpoints it may not control. Activating remembers how the endpoints were; deactivating sets that back, or turns them off when it isn’t known.',
+						'With run access, with the caller’s access: `skipped` endpoints it may not control. Activating remembers how the endpoints were; deactivating sets that back, or turns them off when it isn’t known.',
 					auth: 'token',
 					response: { ok: true, skipped: 0 }
 				},
@@ -642,7 +680,7 @@ export default defineFeature({
 					path: '/api/v1/controller/scenes/*',
 					summary: 'Delete a scene (`/api/v1/controller/scenes/<id>`)',
 					description:
-						'Its owner, an admin or an account with write access. Automations using it stop running it; grants on it are dropped.',
+						'Full access: its owner or an account with the `scenes` capability. Automations using it stop running it.',
 					auth: 'token',
 					response: { ok: true }
 				}

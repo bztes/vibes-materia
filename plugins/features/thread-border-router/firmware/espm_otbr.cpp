@@ -305,9 +305,9 @@ static esp_err_t form(httpd_req_t *req)
 struct OtbrRoutes {
     OtbrRoutes()
     {
-        espm_route(HTTP_GET, "/api/v1/thread", status);
-        espm_route(HTTP_GET, "/api/v1/thread/dataset", dataset);
-        espm_route(HTTP_POST, "/api/v1/thread/form", form);
+        espm_route(HTTP_GET, "/api/v1/thread", status, ESPM_ADMIN);
+        espm_route(HTTP_GET, "/api/v1/thread/dataset", dataset, ESPM_ADMIN);
+        espm_route(HTTP_POST, "/api/v1/thread/form", form, ESPM_ADMIN);
     }
 };
 static OtbrRoutes s_routes;

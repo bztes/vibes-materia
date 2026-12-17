@@ -4,7 +4,9 @@
 -->
 <script lang="ts">
 	import Sparkles from '@lucide/svelte/icons/sparkles';
+	import Users from '@lucide/svelte/icons/users';
 	import { errorText, Notice } from '#sdk/device-ui';
+	import { allowed, EDIT, isShared, RUN } from './access';
 	import type { Scene } from './automations';
 	import { hold } from './hold';
 	import { runScene } from './scenes';
@@ -42,12 +44,12 @@
 {#if scenes.length}
 	<div class="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2">
 		{#each scenes as scene (scene.id)}
-			{@const editable = scene.access === 'write'}
+			{@const editable = allowed(scene.access, EDIT)}
 			<button
 				type="button"
 				aria-pressed={scene.active}
 				aria-keyshortcuts={editable ? 'Shift+Enter' : undefined}
-				disabled={busy}
+				disabled={busy || !allowed(scene.access, RUN)}
 				title={(scene.active ? 'Active: the devices are as it sets them' : 'Activate') +
 					(editable ? ' · hold to edit' : '')}
 				class={[
@@ -61,7 +63,10 @@
 			>
 				<span class="flex w-full items-start gap-2">
 					<Sparkles size={18} class="mt-0.5 shrink-0" />
-					<span class="line-clamp-2 text-base font-semibold">{scene.name}</span>
+					<span class="line-clamp-2 flex-1 text-base font-semibold">{scene.name}</span>
+					{#if scene.mine && isShared(scene.share)}
+						<Users size={14} class="mt-1 shrink-0 opacity-60" aria-label="Shared" />
+					{/if}
 				</span>
 				<span class={['text-xs', scene.active ? 'opacity-80' : 'text-muted']}>
 					{scene.active ? 'On' : `${scene.members.length} device(s)`}{#if !scene.mine}

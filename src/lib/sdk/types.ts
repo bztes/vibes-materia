@@ -315,11 +315,45 @@ export interface UiWidget {
 	props?: Record<string, unknown>;
 	order?: number;
 	/**
-	 * Who sees it on hubs with accounts: `admin` (default) or `account` – every account, also users
-	 * with grants (the widget shows only what the API gives them).
+	 * Who sees it on hubs with accounts: accounts with this capability (default `admin`, who have
+	 * every one), or `account` – every account (the widget shows only what the
+	 * API gives them). Match the firmware route's (`espm_access_t`).
 	 */
-	access?: 'admin' | 'account';
+	access?: 'account' | Capability;
 }
+
+/**
+ * What an account of a hub may do besides using what is shared with it, given to accounts and
+ * groups: `admin` (the platform's) or one a feature declares (`out.capability()`), e.g. `devices`.
+ */
+export type Capability = string;
+
+/**
+ * A capability a feature brings (`out.capability()`). Accounts and groups keep it by its name, so
+ * names never change; bits are given per build (firmware: `ESPM_CAP_<NAME>` in `espm_caps.h`).
+ */
+export interface CapabilityDef {
+	/** Lowercase letters and digits, e.g. `scenes`. */
+	name: Capability;
+	label: string;
+	description: string;
+	/**
+	 * The first letter of the resources it gives full access to (`s`: every scene `s<id>`), like
+	 * owning each of them.
+	 */
+	resource?: string;
+}
+
+/**
+ * Every capability: accounts and groups, the network and the system. Admins have every other
+ * capability too.
+ */
+export const ADMIN_CAPABILITY: CapabilityDef = {
+	name: 'admin',
+	label: 'Admin',
+	description:
+		'Everything: accounts and groups, network, settings, firmware updates, restart, factory reset'
+};
 
 /**
  * A component a plugin puts into other widgets, at a *spot* they offer (`<Spot name=… />` of
@@ -476,6 +510,8 @@ export interface Contributor {
 	valueTarget(...targets: UiValueTarget[]): void;
 	/** Features only. */
 	page(page: UiPage): void;
+	/** Features only: capabilities to give accounts and groups of hubs. */
+	capability(...caps: CapabilityDef[]): void;
 	part(part: PartDef): void;
 	wire(...wires: Wire[]): void;
 	note(text: string): void;

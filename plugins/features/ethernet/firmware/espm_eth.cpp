@@ -78,7 +78,7 @@ static esp_err_t status(httpd_req_t *req)
 }
 
 struct EthRoutes {
-    EthRoutes() { espm_route(HTTP_GET, "/api/v1/ethernet", status); }
+    EthRoutes() { espm_route(HTTP_GET, "/api/v1/ethernet", status, ESPM_ADMIN); }
 };
 static EthRoutes s_routes;
 #endif

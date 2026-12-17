@@ -152,6 +152,23 @@ const char *espm_hostname(void)
 // ---------------------------------------------------------------------------------------------
 #include "espm.h"
 
+bool espm_nvs_fits(nvs_handle_t h, const char *key, size_t bytes)
+{
+    nvs_type_t type;
+    size_t old = 0;
+    if (nvs_find_key(h, key, &type) == ESP_OK) {
+        if (type == NVS_TYPE_BLOB) nvs_get_blob(h, key, nullptr, &old);
+        else if (type == NVS_TYPE_STR) nvs_get_str(h, key, nullptr, &old);
+    }
+    if (bytes <= old) return true;
+    nvs_stats_t stats;
+    if (nvs_get_stats(NVS_DEFAULT_PART_NAME, &stats) != ESP_OK) return true; // NVS itself will tell
+    // Entries of 32 bytes: the data, a header per page it spans, a blob's index. The new value is
+    // written before the old one goes: it takes all of its size until then.
+    const size_t needed = (bytes + 31) / 32 + 2 + bytes / 4000;
+    return stats.available_entries >= needed + ESPM_NVS_RESERVE / 32;
+}
+
 #if ESPM_HTTP
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>

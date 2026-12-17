@@ -1,7 +1,7 @@
 <!--
   The dashboard: devices grouped by their tags (a device with several shows in each group), with
   the scenes whose devices all share a group's tag at its top and the others in a row above. Held
-  (or right-clicked, Shift+Enter), a scene or (admins) a device card opens its settings. Its
+  (or right-clicked, Shift+Enter), a scene or (device managers) a device card opens its settings. Its
   "+" (AddMenu, the same on every page of the controller) goes into the page header.
 -->
 <script lang="ts">
@@ -20,16 +20,17 @@
 	import ThermometerSun from '@lucide/svelte/icons/thermometer-sun';
 	import WifiOff from '@lucide/svelte/icons/wifi-off';
 	import { untrack, type Component } from 'svelte';
-	import { Spot, Poll, Toggle, errorText, pageHeader, session } from '#sdk/device-ui';
+	import { Spot, Poll, Toggle, errorText, pageHeader, can } from '#sdk/device-ui';
 	import AddMenu from './AddMenu.svelte';
 	import DeviceDialog from './DeviceDialog.svelte';
 	import EndpointControls from './EndpointControls.svelte';
 	import SceneDialog from './SceneDialog.svelte';
 	import SceneTiles from './SceneTiles.svelte';
-	import { switchables, type Scene } from './automations';
+	import { canRun, switchables, type Scene } from './automations';
 	import { sceneTags } from './scenes';
 	import ReadingTile from './ReadingTile.svelte';
 	import { hold } from './hold';
+	import { allowed, EDIT } from './access';
 	import {
 		controllableEndpoints,
 		controlsOf,
@@ -73,6 +74,8 @@
 	let errors = $state<Record<number, string>>({});
 
 	const all = $derived(nodes.current?.nodes ?? []);
+	/** Hold a card to open its settings: rename and tag it with edit access, share it with full. */
+	const editable = (n: Node) => allowed(n.access, EDIT);
 	/** Only devices with something to switch, set or read; the rest live in the admin page. */
 	const list = $derived(all.filter((n) => controllableEndpoints(n).length));
 	const hidden = $derived(all.length - list.length);
@@ -182,12 +185,12 @@
 	{@const single = ctrl.length === 1 ? ctrl[0] : undefined}
 	{@const Icon = ICONS[deviceKind(ctrl[0] ?? endpoints[0])]}
 	<li
-		title={session.admin ? 'Hold to edit' : undefined}
-		aria-keyshortcuts={session.admin ? 'Shift+Enter' : undefined}
-		{@attach session.admin ? hold(() => deviceDialog?.edit(node)) : undefined}
+		title={editable(node) ? 'Hold to edit' : undefined}
+		aria-keyshortcuts={editable(node) ? 'Shift+Enter' : undefined}
+		{@attach editable(node) ? hold(() => deviceDialog?.edit(node)) : undefined}
 		class={[
 			'flex min-w-0 flex-col gap-4 rounded-2xl border p-4 shadow-card transition-colors',
-			session.admin && 'touch-manipulation select-none [-webkit-touch-callout:none]',
+			editable(node) && 'touch-manipulation select-none [-webkit-touch-callout:none]',
 			active ? 'border-accent/25 bg-accent-soft/50' : 'border-border bg-surface',
 			!online && 'opacity-70'
 		]}
@@ -232,13 +235,7 @@
 				</span>
 			{/if}
 			{#if single && hasSwitch(single)}
-				{@render power(
-					node,
-					single,
-					!online || single.access === 'read',
-					run,
-					`${node.name} power`
-				)}
+				{@render power(node, single, !online || !canRun(single), run, `${node.name} power`)}
 			{/if}
 		</div>
 
@@ -246,14 +243,14 @@
 			<EndpointControls
 				node={node.id}
 				ep={single}
-				disabled={!online || single.access === 'read'}
+				disabled={!online || !canRun(single)}
 				{run}
 				hide={[CLUSTER.onOff]}
 			/>
 		{:else}
 			{@const names = labels(ctrl)}
 			{#each ctrl as ep, i (ep.id)}
-				{@const disabled = !online || ep.access === 'read'}
+				{@const disabled = !online || !canRun(ep)}
 				<section class="grid min-w-0 gap-3 border-t border-border/70 pt-3" aria-label={names[i]}>
 					<div class="flex items-center justify-between gap-3">
 						<span class="min-w-0 truncate text-sm font-medium">{names[i]}</span>
@@ -297,7 +294,7 @@
 			<section class="grid gap-2" aria-label="Scenes">
 				<h3 class="m-0 flex items-baseline gap-2 px-1 text-base font-semibold">
 					Scenes
-					{#if sceneList.some((s) => s.access === 'write')}
+					{#if sceneList.some((s) => allowed(s.access, EDIT))}
 						<span class="truncate text-xs font-normal text-muted">Hold one to edit it</span>
 					{/if}
 				</h3>
@@ -328,7 +325,7 @@
 	<p class="text-sm text-muted">
 		{hidden
 			? 'None of the devices has anything to control here.'
-			: session.admin
+			: can('devices')
 				? 'No devices yet – pair one with +.'
 				: 'No devices shared with you yet – ask an admin of this hub.'}
 	</p>
@@ -336,7 +333,7 @@
 	<p class="text-sm text-err">{nodes.error}</p>
 {/if}
 
-{#if session.admin}
+{#if all.some(editable)}
 	<DeviceDialog bind:this={deviceDialog} nodes={all} onchanged={() => nodes.refresh()} />
 {/if}
 {#if scenes}

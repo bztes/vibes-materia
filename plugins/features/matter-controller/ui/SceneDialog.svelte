@@ -6,10 +6,11 @@
 <script lang="ts">
 	import {
 		api,
-		Badge,
 		Button,
+		ConfirmDialog,
 		Checkbox,
 		Dialog,
+		DialogTab,
 		errorText,
 		Input,
 		Notice,
@@ -19,7 +20,8 @@
 	import { kelvin, WARMTH_TRACK } from './actions';
 	import Range from './clusters/Range.svelte';
 	import { CLUSTER, hasCluster } from './matter';
-	import OwnerSelect from './OwnerSelect.svelte';
+	import SharePanel from './SharePanel.svelte';
+	import { allowed, FULL } from './access';
 	import {
 		endpointName,
 		levelToPercent,
@@ -53,9 +55,8 @@
 
 	let open = $state(false);
 	let editing = $state<Scene>();
-	let confirmDelete = $state(false);
 	let name = $state('');
-	let owner = $state<number>();
+	let sharing = $state<SharePanel>();
 	let rows = $state<Row[]>([]);
 	let adding = $state('');
 	let busy = $state(false);
@@ -67,9 +68,7 @@
 	function reset(scene?: Scene) {
 		editing = scene;
 		name = scene?.name ?? '';
-		owner = scene?.ownerId;
 		adding = '';
-		confirmDelete = false;
 		error = undefined;
 		open = true;
 	}
@@ -130,32 +129,39 @@
 
 	function save() {
 		const id = editing?.id;
-		const body = {
-			name: name.trim(),
-			members: members(),
-			owner: owner !== editing?.ownerId ? owner : undefined
-		};
-		void run(() =>
-			id
-				? api(`/api/v1/controller/scenes/${id}`, { method: 'PUT', body })
-				: api('/api/v1/controller/scenes', { body })
-		);
+		const body = { name: name.trim(), members: members() };
+		void run(async () => {
+			if (!id) return api('/api/v1/controller/scenes', { body });
+			await api(`/api/v1/controller/scenes/${id}`, {
+				method: 'PUT',
+				body: { ...body, ...sharing?.changes() }
+			});
+		});
 	}
 
 	const remove = (scene: Scene) =>
 		run(() => api(`/api/v1/controller/scenes/${scene.id}`, { method: 'DELETE' }));
 </script>
 
-<Dialog bind:open wide title={editing ? 'Edit scene' : 'New scene'} onsubmit={save}>
-	<div class="grid gap-3">
+<Dialog
+	bind:open
+	wide
+	title={editing ? 'Edit scene' : 'New scene'}
+	onsubmit={save}
+	submit={editing ? 'Save' : 'Add'}
+	submitDisabled={busy || !rows.length || !name.trim()}
+	tabs={editing
+		? [
+				{ id: 'scene', label: 'Scene' },
+				{ id: 'sharing', label: 'Sharing' }
+			]
+		: undefined}
+>
+	<DialogTab id="scene" class="grid gap-3">
 		<label class="grid gap-1 text-sm">
 			<span class="text-muted">Name</span>
 			<Input maxlength={31} bind:value={name} placeholder="e.g. Movie night" required />
 		</label>
-		{#if editing && open}<OwnerSelect bind:value={owner} />{/if}
-		{#if editing && !editing.mine}
-			<p class="m-0 text-xs text-muted">Belongs to <Badge>{editing.owner}</Badge></p>
-		{/if}
 		{#each rows as row, i (row.key)}
 			{@const ep = epOf(row.key)}
 			<div class="grid gap-2 rounded-md border border-border bg-surface p-2 text-sm">
@@ -239,24 +245,21 @@
 		{#if !rows.length}
 			<p class="m-0 text-sm text-muted">Add the devices the scene sets.</p>
 		{/if}
-		{#if error}<Notice tone="err">{error}</Notice>{/if}
-	</div>
-	{#snippet footer()}
-		<Button variant="primary" type="submit" disabled={busy || !rows.length || !name.trim()}
-			>{editing ? 'Save' : 'Add scene'}</Button
-		>
-		<Button variant="ghost" onclick={() => (open = false)}>Cancel</Button>
-		{#if editing}
+		{#if editing && allowed(editing.access, FULL)}
 			{@const scene = editing}
-			{#if confirmDelete}
-				<Button variant="danger" class="ml-auto" disabled={busy} onclick={() => remove(scene)}
-					>Delete {scene.name}</Button
-				>
-			{:else}
-				<Button variant="ghost" class="ml-auto text-err" onclick={() => (confirmDelete = true)}
-					>Delete…</Button
-				>
-			{/if}
+			<ConfirmDialog
+				label="Delete scene…"
+				disabled={busy}
+				title="Delete {scene.name}?"
+				confirm="Delete"
+				onconfirm={() => remove(scene)}
+			/>
 		{/if}
-	{/snippet}
+	</DialogTab>
+	{#if editing}
+		<DialogTab id="sharing">
+			<SharePanel bind:this={sharing} item={editing} kind="scene" />
+		</DialogTab>
+	{/if}
+	{#if error}<div class="mt-3"><Notice tone="err">{error}</Notice></div>{/if}
 </Dialog>

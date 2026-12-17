@@ -1,6 +1,6 @@
 <!--
   The "+" of the controller's pages (dashboard, automations, devices), the same on each: asks
-  first what to add – a scene, an automation of each kind, (admins) a paired device – as tiles in
+  first what to add – a scene, an automation of each kind, (device managers) a paired device – as tiles in
   a dialog, then opens its dialog. What can't be added now stays there, disabled with its reason.
   Fetches what it needs when opened.
 -->
@@ -9,7 +9,7 @@
 	import PlugZap from '@lucide/svelte/icons/plug-zap';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import type { Component } from 'svelte';
-	import { api, Button, Dialog, errorText, session } from '#sdk/device-ui';
+	import { api, Button, Dialog, errorText, can } from '#sdk/device-ui';
 	import AutomationDialog from './AutomationDialog.svelte';
 	import PairDialog from './PairDialog.svelte';
 	import SceneDialog from './SceneDialog.svelte';
@@ -104,7 +104,7 @@
 				}))
 			);
 		}
-		if (session.admin)
+		if (can('devices'))
 			items.push({
 				label: 'Pair device',
 				description: 'A new Matter device, with its pairing code',
@@ -161,6 +161,6 @@
 		/>
 	{/if}
 {/if}
-{#if session.admin}
+{#if can('devices')}
 	<PairDialog bind:open={pairing} onpaired={onchanged} />
 {/if}

@@ -1,11 +1,27 @@
 <!--
-  A device's settings (admins): rename it, tag it (the dashboard can group by tags), link it to other
-  devices or remove it from the hub's fabric. Opened with `edit(node)`.
+  A device's settings, in tabs: rename and tag it (edit access; the dashboard can group by tags) or
+  remove it from the hub's fabric (full access), link it to other devices (devices capability),
+  share it.
+  Opened with `edit(node)`.
 -->
 <script lang="ts">
-	import { api, Button, Dialog, errorText, Input, Notice } from '#sdk/device-ui';
-	import { allTags, updateNode, type Node } from './matter';
+	import {
+		api,
+		ConfirmDialog,
+		can,
+		Dialog,
+		DialogTab,
+		errorText,
+		Input,
+		Notice,
+		type DialogTabDef
+	} from '#sdk/device-ui';
+	import { allowed, FULL } from './access';
+	import { visibleEndpoints } from './clusters';
+	import { linkGroups } from './links';
+	import { allTags, typeName, updateNode, type Node } from './matter';
 	import LinksEditor from './LinksEditor.svelte';
+	import SharePanel, { type ShareEndpoint } from './SharePanel.svelte';
 	import TagsInput from './TagsInput.svelte';
 
 	let {
@@ -25,17 +41,27 @@
 	}
 	let draft = $state<Draft>();
 	let open = $state(false);
-	let confirmDelete = $state(false);
 	let busy = $state(false);
 	let error = $state<string>();
+	let sharing = $state<SharePanel>();
 
 	const known = $derived(allTags(nodes));
 	const editing = $derived(nodes.find((n) => n.id === draft?.id));
+	const linkable = $derived.by(() => {
+		const n = editing;
+		if (!n || !can('devices')) return false;
+		const eps = n.endpoints.filter((ep) => ep.clientClusters?.length);
+		return eps.some((ep) => linkGroups(n, ep, nodes, eps.length > 1).length);
+	});
+	const tabs = $derived<DialogTabDef[]>([
+		{ id: 'general', label: 'General' },
+		...(linkable ? [{ id: 'links', label: 'Links' }] : []),
+		{ id: 'sharing', label: 'Sharing' }
+	]);
 
 	export function edit(n: Node) {
 		draft = { id: n.id, name: n.name, tags: [...(n.tags ?? [])] };
 		open = true;
-		confirmDelete = false;
 		error = undefined;
 	}
 
@@ -57,7 +83,20 @@
 		const d = draft;
 		if (!d) return;
 		const name = d.name.trim();
-		void run(() => updateNode(d.id, { name, tags: d.tags }), `${name} saved.`);
+		void run(async () => {
+			await updateNode(d.id, { name, tags: d.tags, ...sharing?.changes() });
+		}, `${name} saved.`);
+	}
+
+	function shareEndpoints(n: Node): ShareEndpoint[] | undefined {
+		const eps = visibleEndpoints(n);
+		return eps.length > 1
+			? eps.map((ep) => ({
+					id: ep.id,
+					label: `${typeName(ep) || 'Part'} · ${ep.id}`,
+					share: ep.share ?? {}
+				}))
+			: undefined;
 	}
 
 	function remove() {
@@ -70,9 +109,16 @@
 	}
 </script>
 
-<Dialog bind:open title="Edit device" onsubmit={save}>
+<Dialog
+	bind:open
+	title="Edit device"
+	onsubmit={save}
+	submit={busy ? 'Saving…' : 'Save'}
+	submitDisabled={busy}
+	{tabs}
+>
 	{#if draft}
-		<div class="grid gap-3">
+		<DialogTab id="general" class="grid gap-3">
 			<label class="grid gap-1 text-sm">
 				<span class="text-muted">Name</span>
 				<Input maxlength={31} required bind:value={draft.name} />
@@ -81,29 +127,32 @@
 				<span class="text-muted">Tags – the dashboard can group devices by them</span>
 				<TagsInput bind:tags={draft.tags} {known} id="espm-tags" />
 			</div>
-			{#if editing && open}<LinksEditor node={editing} {nodes} />{/if}
-			{#if confirmDelete}
-				<p class="m-0 text-sm text-muted">
+			{#if editing && allowed(editing.access, FULL)}
+				<ConfirmDialog
+					label="Remove device…"
+					disabled={busy}
+					title="Remove {editing.name}?"
+					confirm="Remove"
+					onconfirm={remove}
+				>
 					The hub asks the device to leave its network and forgets it, with its automations and the
-					accounts’ access to it.
-				</p>
+					sharing of it.
+				</ConfirmDialog>
 			{/if}
-			{#if error}<Notice tone="err">{error}</Notice>{/if}
-		</div>
-	{/if}
-	{#snippet footer()}
-		<Button variant="primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
-		<Button variant="ghost" onclick={() => (open = false)}>Cancel</Button>
+		</DialogTab>
 		{#if editing}
-			{#if confirmDelete}
-				<Button variant="danger" class="ml-auto" disabled={busy} onclick={remove}
-					>Remove {editing.name}</Button
-				>
-			{:else}
-				<Button variant="ghost" class="ml-auto text-err" onclick={() => (confirmDelete = true)}
-					>Remove…</Button
-				>
+			{#if linkable}
+				<DialogTab id="links"><LinksEditor node={editing} {nodes} /></DialogTab>
 			{/if}
+			<DialogTab id="sharing">
+				<SharePanel
+					bind:this={sharing}
+					item={editing}
+					kind="device"
+					endpoints={shareEndpoints(editing)}
+				/>
+			</DialogTab>
 		{/if}
-	{/snippet}
+		{#if error}<div class="mt-3"><Notice tone="err">{error}</Notice></div>{/if}
+	{/if}
 </Dialog>

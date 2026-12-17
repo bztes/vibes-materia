@@ -8,8 +8,15 @@
 	import { resolve } from '$app/paths';
 	import { Code, CodeBlock } from '#lib/ui/index.ts';
 	import Shell from '#lib/device-ui/Shell.svelte';
-	import { Card, PopupHost, registerSpotItems, registerValueTargets } from '#sdk/device-ui';
 	import {
+		Card,
+		PopupHost,
+		registerCapabilities,
+		registerSpotItems,
+		registerValueTargets
+	} from '#sdk/device-ui';
+	import {
+		capabilityStories,
 		spotStories,
 		valueTargetStories,
 		mockFetch,
@@ -56,6 +63,7 @@
 
 	// Installed right away (not in an effect): widgets start fetching in their own effects, which run first.
 	mockFetch(() => (shell ? merged : { ...spotApi, ...story?.api }));
+	registerCapabilities(capabilityStories);
 	registerSpotItems(spotStories);
 	registerValueTargets(valueTargetStories.map((s) => s.target));
 	const link = (dir: string, name: string) =>

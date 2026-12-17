@@ -1,4 +1,5 @@
 /** Automations and scenes of the hub (`/api/v1/controller/automations`, `/api/v1/controller/scenes`). */
+import { allowed, type Owned, RUN } from './access';
 import { ACTIONS, actionsFor, type ActionDef, type ActionId, type Op } from './actions';
 import type { SelectGroup } from '#sdk/device-ui';
 import { CLUSTER, ago, hasCluster, typeName, type Endpoint, type Node } from './matter';
@@ -80,16 +81,13 @@ export function presetOf(a: Action): { id: ActionId; arg?: number } | undefined 
 		};
 }
 
-export interface Rule {
+/** Runs with its owner's access. */
+export interface Rule extends Owned {
 	id: number;
 	name: string;
 	/** For grouping the list; up to `MAX_RULE_TAGS`. */
 	tags?: string[];
 	enabled: boolean;
-	owner: string;
-	/** The owner's account id, 0: the built-in admin. */
-	ownerId?: number;
-	mine: boolean;
 	active: boolean;
 	problem?: string;
 	trigger: Trigger;
@@ -118,15 +116,10 @@ export interface Member {
 	colorTemperature?: number;
 }
 
-export interface Scene {
+/** Runs with the access of whoever runs it. */
+export interface Scene extends Owned {
 	id: number;
 	name: string;
-	owner: string;
-	/** The owner's account id, 0: the built-in admin. */
-	ownerId?: number;
-	mine: boolean;
-	/** `read`: may only run it (granted by an admin). */
-	access: 'read' | 'write';
 	active: boolean;
 	members: Member[];
 }
@@ -139,8 +132,8 @@ export interface Choice {
 	label: string;
 }
 
-/** Admins get no `access`: everything. */
-export const canWrite = (ep: Endpoint) => !ep.access || ep.access === 'write';
+/** The account may control the endpoint. */
+export const canRun = (ep: Endpoint) => allowed(ep.access, RUN);
 
 export function endpointsWith(
 	nodes: Node[],
@@ -149,9 +142,7 @@ export function endpointsWith(
 	writable = false
 ): Choice[] {
 	return nodes.flatMap((node) => {
-		const eps = node.endpoints.filter(
-			(ep) => hasCluster(ep, cluster) && (!writable || canWrite(ep))
-		);
+		const eps = node.endpoints.filter((ep) => hasCluster(ep, cluster) && (!writable || canRun(ep)));
 		return eps.map((ep) => ({
 			key: `${node.id}:${ep.id}`,
 			node,
@@ -169,7 +160,7 @@ export const switchables = (nodes: Node[]) => endpointsWith(nodes, CLUSTER.onOff
 /** Endpoints an automation can control. */
 export function controllables(nodes: Node[]): Choice[] {
 	return nodes.flatMap((node) => {
-		const eps = node.endpoints.filter((ep) => canWrite(ep) && actionsFor(ep).length);
+		const eps = node.endpoints.filter((ep) => canRun(ep) && actionsFor(ep).length);
 		return eps.map((ep) => ({
 			key: `${node.id}:${ep.id}`,
 			node,

@@ -4,7 +4,7 @@
  * (`link.ts`): updates from the app or through a hub, a tunnel, a hub's relay – each compiled in
  * only when chosen.
  */
-import type { ApiRoute, Contributor } from '#sdk';
+import { ADMIN_CAPABILITY, type ApiRoute, type Contributor } from '#sdk';
 import type { BuildInfo } from './assemble';
 import { platformCfg } from './cfg';
 import { UPDATE_INTERVAL } from './device';
@@ -25,7 +25,7 @@ export const canPull = (r: Resolved) => r.config.kind === 'hub' && r.has('ip');
 /** A Matter device: updates over Matter (OTA Requestor), from its hub's OTA provider. */
 export const matterOta = (r: Resolved) => KINDS[r.config.kind].matterDevice;
 
-/** Hubs keep accounts of their own (admins, and users with grants per paired device and endpoint). */
+/** Hubs keep accounts and groups of their own (with capabilities; devices, scenes and automations are shared with them). */
 export const hasAccounts = (r: Resolved) => r.config.kind === 'hub';
 
 export const CORE_API: ApiRoute[] = [
@@ -159,24 +159,47 @@ const ACCOUNT_EXAMPLE = {
 	id: 3,
 	name: 'anna',
 	admin: false,
-	mustChange: false,
-	grants: { n17: 2, n18: 1, 'n18.2': 0 }
+	caps: [],
+	allCaps: ['devices', 'scenes'],
+	groups: [1],
+	mustChange: false
 };
 
+const GROUP_EXAMPLE = { id: 1, name: 'Parents', caps: ['devices', 'scenes'], members: [3] };
+
+const CAPS_PARAM = {
+	name: 'caps',
+	type: 'object',
+	description:
+		'Its own capabilities: a list of names – `admin` and those of the hub’s features, e.g. `devices`, `scenes`, `automations`',
+	in: 'body'
+} as const;
+
 /**
- * Account management of hubs (admins only). Grants: `{"<resource>": 0 none | 1 read | 2 write}`,
- * resources `n<node>` (a paired device), `n<node>.<endpoint>` (overrides the device's grant) and `s<scene>`.
+ * Accounts and groups of hubs. Capabilities, an account's own and its groups': `admin` (every
+ * capability, the rest of the hub) and the features' (`out.capability()`), e.g. `devices`.
+ * Devices, scenes and automations are shared with accounts and groups on themselves.
  */
 export const ACCOUNTS_API: ApiRoute[] = [
 	{
 		method: 'GET',
 		path: '/api/v1/auth/accounts',
-		summary: 'Accounts of the web interface',
+		summary: 'Accounts and groups of the web interface',
 		description:
-			'The built-in `admin` (password from the app, id 0) and the accounts created on the hub. Grants: `{"<resource>": 0 none | 1 read | 2 write}` with resources `n<node>` (a paired device) and `n<node>.<endpoint>` (overrides the device’s grant), and `s<scene>` (read: run it, write: also change it).',
+			'Any account gets the `id` and `name` of every account and group – whom to share with. Admins (`admin` capability) also get: per account `caps` (its own), `allCaps` (with its groups’), `groups` (ids), `admin` (every capability: full access to everything) and `mustChange`; per group `caps` and `members` (account ids). Capabilities: `admin` (every capability: accounts and groups, Wi-Fi, Ethernet, Thread, the hub’s own Matter pairing, settings, firmware, reboot, factory reset, metrics) and those of the hub’s features, e.g. `devices` (pair devices; full access to all of them), `scenes`, `automations` (full access to all). Names of capabilities a feature that is switched off brought stay with an account and come back with it. The built-in `admin` (password from the app) is id 0.',
 		auth: 'token',
 		response: {
-			accounts: [{ id: 0, name: 'admin', admin: true, builtin: true }, ACCOUNT_EXAMPLE]
+			accounts: [
+				{
+					id: 0,
+					name: 'admin',
+					admin: true,
+					caps: ['devices', 'scenes', 'automations', 'admin'],
+					builtin: true
+				},
+				ACCOUNT_EXAMPLE
+			],
+			groups: [GROUP_EXAMPLE]
 		}
 	},
 	{
@@ -184,7 +207,7 @@ export const ACCOUNTS_API: ApiRoute[] = [
 		path: '/api/v1/auth/accounts',
 		summary: 'Create an account',
 		description:
-			'The hub generates the password and returns it once (`password`). The account must change it at the first login (`mustChange`); until then its session may only call `/api/v1/auth/password`, `/me` and `/logout`.',
+			'The hub generates the password and returns it once (`password`). The account must change it at the first login (`mustChange`); until then its session may only call `/api/v1/auth/password`, `/me` and `/logout`. Admins only.',
 		auth: 'token',
 		params: [
 			{
@@ -194,8 +217,8 @@ export const ACCOUNTS_API: ApiRoute[] = [
 				required: true,
 				in: 'body'
 			},
-			{ name: 'admin', type: 'boolean', description: 'Admin (all rights)', in: 'body' },
-			{ name: 'grants', type: 'object', description: 'Read/write grants of a user', in: 'body' }
+			CAPS_PARAM,
+			{ name: 'groups', type: 'object', description: 'Group ids, e.g. `[1]`', in: 'body' }
 		],
 		response: { ...ACCOUNT_EXAMPLE, mustChange: true, password: 'h7KmQ2xR9pLw4z' }
 	},
@@ -204,7 +227,7 @@ export const ACCOUNTS_API: ApiRoute[] = [
 		path: '/api/v1/auth/accounts/*',
 		summary: 'Change an account (`/api/v1/auth/accounts/<id>`)',
 		description:
-			'Fields left out stay. `resetPassword` generates a new password (returned once as `password`, to be changed at the next login) and ends the account’s sessions.',
+			'Admins only. Fields left out stay. `resetPassword` generates a new password (returned once as `password`, to be changed at the next login) and ends the account’s sessions.',
 		auth: 'token',
 		params: [
 			{
@@ -213,8 +236,8 @@ export const ACCOUNTS_API: ApiRoute[] = [
 				description: 'Generate a new password',
 				in: 'body'
 			},
-			{ name: 'admin', type: 'boolean', description: 'Admin (all rights)', in: 'body' },
-			{ name: 'grants', type: 'object', description: 'Replaces all grants', in: 'body' }
+			CAPS_PARAM,
+			{ name: 'groups', type: 'object', description: 'Group ids (replaces them)', in: 'body' }
 		],
 		response: ACCOUNT_EXAMPLE
 	},
@@ -247,6 +270,43 @@ export const ACCOUNTS_API: ApiRoute[] = [
 		method: 'DELETE',
 		path: '/api/v1/auth/accounts/*',
 		summary: 'Delete an account (`/api/v1/auth/accounts/<id>`)',
+		description:
+			'Admins only. What it owns stays (its automations stop until they get another owner); what was shared with it is dropped.',
+		auth: 'token',
+		response: { ok: true }
+	},
+	{
+		method: 'POST',
+		path: '/api/v1/auth/groups',
+		summary: 'Create a group',
+		description:
+			'Members get what is shared with the group (`g<id>`) and its capabilities. Admins only. Up to 8 groups.',
+		auth: 'token',
+		params: [
+			{ name: 'name', type: 'string', description: '1–23 characters', required: true, in: 'body' },
+			{ ...CAPS_PARAM, description: 'Capabilities of its members: a list of their names' },
+			{ name: 'members', type: 'object', description: 'Account ids, e.g. `[3, 4]`', in: 'body' }
+		],
+		response: GROUP_EXAMPLE
+	},
+	{
+		method: 'PUT',
+		path: '/api/v1/auth/groups/*',
+		summary: 'Change a group (`/api/v1/auth/groups/<id>`)',
+		description: 'Admins only. Fields left out stay; `members` replaces them.',
+		auth: 'token',
+		params: [
+			{ name: 'name', type: 'string', description: '1–23 characters', in: 'body' },
+			{ ...CAPS_PARAM, description: 'Capabilities of its members: a list of their names' },
+			{ name: 'members', type: 'object', description: 'Account ids', in: 'body' }
+		],
+		response: GROUP_EXAMPLE
+	},
+	{
+		method: 'DELETE',
+		path: '/api/v1/auth/groups/*',
+		summary: 'Delete a group (`/api/v1/auth/groups/<id>`)',
+		description: 'Admins only. Its members stay; what was shared with the group is dropped.',
 		auth: 'token',
 		response: { ok: true }
 	}
@@ -347,6 +407,7 @@ export function platform(r: Resolved, out: Contributor, build?: BuildInfo) {
 	// A Matter device also takes its updates over Matter.
 	const matterDevice = matterOta(r);
 	const settingsSchema = deviceSettingsSchema(r, { pull });
+	out.capability(ADMIN_CAPABILITY);
 
 	for (const slot of r.slots) {
 		const fw = out.firmware(slot.id);
@@ -384,7 +445,7 @@ export function platform(r: Resolved, out: Contributor, build?: BuildInfo) {
 				ESPM_MATTER_MANUAL_CODE: platformCfg('manual', ''),
 				ESPM_MATTER_SERVER: matterDevice,
 				ESPM_HTTP: http,
-				// Accounts with roles and per-device grants, managed on the hub itself (espm_users.cpp).
+				// Accounts and groups with capabilities, and sharing, managed on the hub itself (espm_users.cpp).
 				ESPM_USERS: http && hasAccounts(r),
 				// A hub pulls its own updates (and switches that on or off); Matter devices get theirs
 				// over Matter. Both report what they run.
@@ -506,7 +567,8 @@ export function platform(r: Resolved, out: Contributor, build?: BuildInfo) {
 			file: 'RelayWidget.svelte',
 			title: 'Hub relay',
 			tab: 'System',
-			order: 60
+			order: 60,
+			access: 'admin'
 		});
 	if (matterDevice)
 		out.ui({
@@ -514,7 +576,8 @@ export function platform(r: Resolved, out: Contributor, build?: BuildInfo) {
 			file: 'MatterWidget.svelte',
 			title: 'Matter pairing',
 			tab: 'Matter',
-			order: 5
+			order: 5,
+			access: 'admin'
 		});
 
 	const first = r.slots.filter((s) => s.id !== MAIN && s.flashFirst);

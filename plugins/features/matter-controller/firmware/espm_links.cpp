@@ -578,8 +578,8 @@ static esp_err_t put_links(httpd_req_t *req)
 struct LinkRoutes {
     LinkRoutes()
     {
-        espm_route(HTTP_GET, "/api/v1/controller/links", get_links);
-        espm_route(HTTP_PUT, "/api/v1/controller/links", put_links);
+        espm_route(HTTP_GET, "/api/v1/controller/links", get_links, ESPM_CAP_DEVICES);
+        espm_route(HTTP_PUT, "/api/v1/controller/links", put_links, ESPM_CAP_DEVICES);
     }
 };
 static LinkRoutes s_routes;

@@ -10,6 +10,7 @@ import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import type { Plugin, Rolldown } from 'vite';
 import type { Assembly } from '#lib/core/assemble.ts';
+import type { CapabilityDef, UiWidget } from '#sdk/types.ts';
 import { uiSources } from './sources.ts';
 
 export interface UiSpec {
@@ -21,12 +22,13 @@ export interface UiSpec {
 		wide?: boolean;
 		tab?: string;
 		plain?: boolean;
-		access?: 'admin' | 'account';
+		access?: UiWidget['access'];
 		props: Record<string, unknown>;
 		module: string;
 	}[];
 	spotItems: { spot: string; module: string }[];
 	valueTargets: { module: string }[];
+	capabilities: CapabilityDef[];
 }
 
 export function uiSpec(a: Assembly): UiSpec {
@@ -44,7 +46,12 @@ export function uiSpec(a: Assembly): UiSpec {
 			module: `${w.dir}/ui/${w.file}`
 		})),
 		spotItems: a.spotItems.map((x) => ({ spot: x.spot, module: `${x.dir}/ui/${x.file}` })),
-		valueTargets: a.valueTargets.map((x) => ({ module: `${x.dir}/ui/${x.file}` }))
+		valueTargets: a.valueTargets.map((x) => ({ module: `${x.dir}/ui/${x.file}` })),
+		capabilities: a.capabilities.map(({ name, label, description }) => ({
+			name,
+			label,
+			description
+		}))
 	};
 }
 
@@ -62,7 +69,11 @@ function entry(spec: UiSpec): string {
 import { mount } from 'svelte';
 import './main.css';
 import Shell from './src/lib/device-ui/Shell.svelte';
-import { registerSpotItems, registerValueTargets } from './src/lib/sdk/device-ui/index.ts';
+import {
+	registerCapabilities,
+	registerSpotItems,
+	registerValueTargets
+} from './src/lib/sdk/device-ui/index.ts';
 ${modules.map((m) => `import ${mod(m)} from './${m}';`).join('\n')}
 ${icons.map((i) => `import ${icon(i)} from '@lucide/svelte/icons/${i}';`).join('\n')}
 
@@ -71,6 +82,8 @@ ${spec.spotItems.map(({ module, spot }) => `\t{ spot: ${JSON.stringify(spot)}, c
 ]);
 
 registerValueTargets([${spec.valueTargets.map(({ module }) => mod(module)).join(', ')}]);
+
+registerCapabilities(${JSON.stringify(spec.capabilities)});
 
 mount(Shell, {
 	target: document.getElementById('app'),

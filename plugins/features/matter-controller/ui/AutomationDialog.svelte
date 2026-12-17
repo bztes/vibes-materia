@@ -5,11 +5,12 @@
 -->
 <script lang="ts">
 	import Plus from '@lucide/svelte/icons/plus';
-	import { api, Button, Dialog, errorText, Input, Notice } from '#sdk/device-ui';
+	import { api, ConfirmDialog, Dialog, DialogTab, errorText, Input, Notice } from '#sdk/device-ui';
 	import { untrack } from 'svelte';
 	import ActionEditor from './ActionEditor.svelte';
 	import ButtonTrigger from './ButtonTrigger.svelte';
-	import OwnerSelect from './OwnerSelect.svelte';
+	import SharePanel from './SharePanel.svelte';
+	import { allowed, EDIT, FULL } from './access';
 	import SensorTrigger from './SensorTrigger.svelte';
 	import TagsInput from './TagsInput.svelte';
 	import TimedTrigger from './TimedTrigger.svelte';
@@ -49,9 +50,10 @@
 	const kindDef = KINDS.find((k) => k.id === kind)!;
 
 	let open = $state(true);
-	let confirmDelete = $state(false);
 	let name = $state(start?.name ?? '');
-	let owner = $state(start?.ownerId);
+	let sharing = $state<SharePanel>();
+	/** Shared with the account only to view or switch on and off: nothing to save here. */
+	const readOnly = !!start && !allowed(start.access, EDIT);
 	let tags = $state([...(start?.tags ?? [])]);
 	/** What starts it: the kind's form, its `value` none while incomplete. */
 	const form =
@@ -116,14 +118,16 @@
 			tags,
 			enabled,
 			trigger,
-			actions,
-			owner: owner !== start?.ownerId ? owner : undefined
+			actions
 		};
 		void run(
-			() =>
-				start
-					? api(`/api/v1/controller/automations/${start.id}`, { method: 'PUT', body })
-					: api('/api/v1/controller/automations', { body }),
+			async () => {
+				if (!start) return api('/api/v1/controller/automations', { body });
+				await api(`/api/v1/controller/automations/${start.id}`, {
+					method: 'PUT',
+					body: { ...body, ...sharing?.changes() }
+				});
+			},
 			start ? 'Automation saved.' : 'Automation added.'
 		);
 	}
@@ -146,8 +150,16 @@
 	title="{start ? 'Edit' : 'New'} {kindDef.title.toLowerCase()} automation"
 	onsubmit={save}
 	onclose={close}
+	submit={readOnly ? undefined : start ? 'Save' : 'Add'}
+	submitDisabled={busy || !trigger || !actionReady}
+	tabs={start
+		? [
+				{ id: 'automation', label: 'Automation' },
+				{ id: 'sharing', label: 'Sharing' }
+			]
+		: undefined}
 >
-	<div class="grid gap-3">
+	<DialogTab id="automation" class="grid gap-3">
 		<Input
 			maxlength={31}
 			aria-label="Name"
@@ -158,7 +170,11 @@
 			<span class="text-muted">Tags (optional) – the list can group automations by them</span>
 			<TagsInput bind:tags known={knownTags} max={MAX_RULE_TAGS} id="espm-rule-tags" />
 		</div>
-		{#if start}<OwnerSelect bind:value={owner} />{/if}
+		{#if readOnly}
+			<Notice tone="info"
+				>{start?.owner} shared this automation with you to look at, not to change.</Notice
+			>
+		{/if}
 		<section class={card} aria-label="When">
 			<header class={cardHead}>
 				<span class={cardTitle}><kindDef.icon size={14} /> When</span>
@@ -200,23 +216,20 @@
 				{thenSummary}
 			</p>
 		{/if}
-		{#if error}<Notice tone="err">{error}</Notice>{/if}
-	</div>
-	{#snippet footer()}
-		<Button variant="primary" type="submit" disabled={busy || !trigger || !actionReady}
-			>{start ? 'Save' : 'Add automation'}</Button
-		>
-		<Button variant="ghost" onclick={close}>Cancel</Button>
-		{#if start}
-			{#if confirmDelete}
-				<Button variant="danger" class="ml-auto" disabled={busy} onclick={() => remove(start.id)}
-					>Delete automation</Button
-				>
-			{:else}
-				<Button variant="ghost" class="ml-auto text-err" onclick={() => (confirmDelete = true)}
-					>Delete…</Button
-				>
-			{/if}
+		{#if start && allowed(start.access, FULL)}
+			<ConfirmDialog
+				label="Delete automation…"
+				disabled={busy}
+				title="Delete this automation?"
+				confirm="Delete"
+				onconfirm={() => remove(start.id)}
+			/>
 		{/if}
-	{/snippet}
+	</DialogTab>
+	{#if start}
+		<DialogTab id="sharing">
+			<SharePanel bind:this={sharing} item={start} kind="automation" />
+		</DialogTab>
+	{/if}
+	{#if error}<div class="mt-3"><Notice tone="err">{error}</Notice></div>{/if}
 </Dialog>

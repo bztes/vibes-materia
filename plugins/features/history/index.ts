@@ -88,7 +88,7 @@ export default defineFeature({
 				path: '/api/v1/history/series',
 				summary: 'Series with a history',
 				description:
-					'This device’s (admins only) and the paired devices’ the caller may read, with their current value.',
+					'This device’s (`admin` capability) and the paired devices’ the caller may read, with their current value.',
 				auth: 'token',
 				response: {
 					source: 'clickhouse',

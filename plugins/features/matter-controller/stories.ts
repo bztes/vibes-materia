@@ -1,4 +1,5 @@
 import type { Story } from '#sdk/device-ui';
+import * as caps from './capabilities';
 import AccountsWidget from './ui/AccountsWidget.svelte';
 import AutomationsWidget from './ui/AutomationsWidget.svelte';
 import DevicesWidget from './ui/DevicesWidget.svelte';
@@ -82,7 +83,8 @@ const SCENES = {
 			owner: 'admin',
 			ownerId: 0,
 			mine: true,
-			access: 'write',
+			access: 15,
+			share: { '*': 5 },
 			active: true,
 			members: [{ node: 16, endpoint: 1, on: true, level: 230, colorTemperature: 250 }]
 		},
@@ -92,7 +94,8 @@ const SCENES = {
 			owner: 'admin',
 			ownerId: 0,
 			mine: true,
-			access: 'write',
+			access: 15,
+			share: { g1: 7, g2: 5 },
 			active: false,
 			members: [
 				{ node: 16, endpoint: 1, on: true, level: 50, colorTemperature: 454 },
@@ -105,17 +108,38 @@ const SCENES = {
 			owner: 'anna',
 			ownerId: 2,
 			mine: false,
-			access: 'write',
+			access: 15,
+			share: {},
 			active: false,
 			members: [{ node: 19, endpoint: 1, on: true }]
 		}
 	]
 };
 
+/** The previews' hub has automations: every capability. */
+export const capabilities = [caps.DEVICES, caps.SCENES, caps.AUTOMATIONS];
+const ALL_CAPS = ['devices', 'scenes', 'automations', 'admin'];
+
+/** A family: parents add devices and share with everyone, kids use what is shared with them. */
 const ACCOUNTS = {
 	accounts: [
-		{ id: 0, name: 'admin', admin: true, builtin: true },
-		{ id: 2, name: 'anna', admin: false }
+		{ id: 0, name: 'admin', admin: true, caps: ALL_CAPS, allCaps: ALL_CAPS, builtin: true },
+		{ id: 1, name: 'maria', admin: true, caps: ALL_CAPS, allCaps: ALL_CAPS, groups: [1] },
+		{
+			id: 4,
+			name: 'tom',
+			admin: false,
+			caps: [],
+			allCaps: ['devices', 'scenes', 'automations'],
+			groups: [1]
+		},
+		{ id: 2, name: 'anna', admin: false, caps: [], allCaps: [], groups: [2] },
+		{ id: 5, name: 'lea', admin: false, caps: [], allCaps: [], groups: [2] },
+		{ id: 3, name: 'guest', admin: false, caps: [], allCaps: [], groups: [], mustChange: true }
+	],
+	groups: [
+		{ id: 1, name: 'Parents', caps: ['devices', 'scenes', 'automations'], members: [1, 4] },
+		{ id: 2, name: 'Kids', caps: [], members: [2, 5] }
 	]
 };
 
@@ -134,6 +158,7 @@ const AUTOMATIONS_API = {
 				owner: 'admin',
 				ownerId: 0,
 				mine: true,
+				access: 15,
 				active: true,
 				trigger: { type: 'once', at: STORY_NOW + 8 * 60 },
 				actions: [{ type: 'endpoint', node: 19, endpoint: 1, command: 'off' }]
@@ -146,6 +171,7 @@ const AUTOMATIONS_API = {
 				owner: 'admin',
 				ownerId: 0,
 				mine: true,
+				access: 15,
 				active: true,
 				trigger: { type: 'button', node: 22, endpoint: 1, gesture: 'press' },
 				actions: [{ type: 'endpoint', node: 16, endpoint: 1, command: 'toggle' }]
@@ -159,6 +185,7 @@ const AUTOMATIONS_API = {
 				owner: 'admin',
 				ownerId: 0,
 				mine: true,
+				access: 15,
 				active: true,
 				trigger: { type: 'time', minute: 420, days: 0x3e },
 				actions: [{ type: 'scene', scene: 1, command: 'activate' }]
@@ -172,6 +199,7 @@ const AUTOMATIONS_API = {
 				owner: 'admin',
 				ownerId: 0,
 				mine: true,
+				access: 15,
 				active: false,
 				trigger: { type: 'time', minute: 1350, days: 0x7f },
 				actions: [{ type: 'endpoint', node: 16, endpoint: 1, command: 'level', level: 25 }]
@@ -184,6 +212,7 @@ const AUTOMATIONS_API = {
 				owner: 'anna',
 				ownerId: 2,
 				mine: false,
+				access: 15,
 				active: false,
 				problem: 'no access to the device any more',
 				trigger: { type: 'button', node: 22, endpoint: 2, gesture: 'double' },
@@ -198,6 +227,7 @@ const AUTOMATIONS_API = {
 				owner: 'admin',
 				ownerId: 0,
 				mine: true,
+				access: 15,
 				active: true,
 				trigger: {
 					type: 'value',
@@ -228,6 +258,7 @@ const AUTOMATIONS_API = {
 				owner: 'admin',
 				ownerId: 0,
 				mine: true,
+				access: 15,
 				active: true,
 				trigger: {
 					type: 'value',
@@ -425,11 +456,14 @@ export default [
 						name: 'Desk lamp',
 						state: 'online',
 						online: true,
-						access: 'write',
+						owner: 'tom',
+						ownerId: 4,
+						mine: false,
+						access: 5,
 						endpoints: [
 							{
 								id: 1,
-								access: 'write',
+								access: 5,
 								deviceTypes: [0x0101],
 								clusters: [0x03, 0x04, 0x06, 0x08, 0x1d],
 								on: true,
@@ -442,10 +476,13 @@ export default [
 						name: 'Relay board',
 						state: 'online',
 						online: true,
-						access: 'read',
+						owner: 'admin',
+						ownerId: 0,
+						mine: false,
+						access: 4,
 						endpoints: [
-							{ id: 1, access: 'read', deviceTypes: [0x010a], on: true },
-							{ id: 2, access: 'write', deviceTypes: [0x010a], on: false }
+							{ id: 1, access: 4, deviceTypes: [0x010a], on: true },
+							{ id: 2, access: 5, deviceTypes: [0x010a], on: false }
 						]
 					}
 				]
@@ -458,24 +495,23 @@ export default [
 		component: AccountsWidget,
 		tab: 'Accounts',
 		wide: true,
+		plain: true,
+		props: { automations: true },
 		api: {
-			'/api/v1/auth/accounts': {
-				accounts: [
-					{ id: 0, name: 'admin', admin: true, builtin: true },
-					{ id: 1, name: 'maria', admin: true, grants: {} },
-					{ id: 2, name: 'anna', admin: false, grants: { n16: 2, n19: 1, 'n19.2': 2, s2: 1 } },
-					{ id: 3, name: 'guest', admin: false, mustChange: true, grants: {} }
-				]
-			},
+			'/api/v1/auth/accounts': ACCOUNTS,
 			'POST /api/v1/auth/accounts': {
-				id: 4,
+				id: 6,
 				name: 'new',
 				admin: false,
+				caps: [],
+				allCaps: [],
+				groups: [],
 				mustChange: true,
-				grants: {},
 				password: 'h7KmQ2xR9pLw4z'
 			},
+			'POST /api/v1/auth/groups': { id: 3, name: 'Guests', caps: [], members: [] },
 			'/api/v1/controller/scenes': SCENES,
+			'/api/v1/controller/automations': AUTOMATIONS_API['/api/v1/controller/automations'],
 			'/api/v1/controller/nodes': {
 				nodes: [
 					{
@@ -483,6 +519,10 @@ export default [
 						name: 'Desk lamp',
 						state: 'online',
 						online: true,
+						ownerId: 1,
+						owner: 'maria',
+						access: 15,
+						share: { '*': 5 },
 						endpoints: [{ id: 1, deviceTypes: [0x0101], clusters: [0x06, 0x08] }]
 					},
 					{
@@ -490,16 +530,24 @@ export default [
 						name: 'Relay board',
 						state: 'online',
 						online: true,
+						ownerId: 4,
+						owner: 'tom',
+						access: 15,
+						share: { g1: 7, u2: 4 },
 						endpoints: [
-							{ id: 1, deviceTypes: [0x010a] },
-							{ id: 2, deviceTypes: [0x010a] }
+							{ id: 1, deviceTypes: [0x010a], share: {} },
+							{ id: 2, deviceTypes: [0x010a], share: { u2: 5 } }
 						]
 					},
 					{
 						id: 21,
-						name: 'Bedroom blind',
+						name: 'Front door lock',
 						state: 'offline',
 						online: false,
+						ownerId: 1,
+						owner: 'maria',
+						access: 15,
+						share: { g1: 5 },
 						endpoints: []
 					}
 				]

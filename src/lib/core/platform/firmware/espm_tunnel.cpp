@@ -324,7 +324,7 @@ static esp_err_t status(httpd_req_t *req)
 
 void espm_tunnel_init()
 {
-    espm_route(HTTP_GET, "/api/v1/tunnel", status);
+    espm_route(HTTP_GET, "/api/v1/tunnel", status, ESPM_ADMIN);
 }
 
 void espm_tunnel_start()

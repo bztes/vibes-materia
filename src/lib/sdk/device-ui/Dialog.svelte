@@ -1,6 +1,10 @@
 <!--
   A modal dialog (native `<dialog>`), filling the screen below sm (its body a flex column there, for content to grow with `flex-1`): content is only rendered while open, so forms start fresh.
-  With `onsubmit`, body and footer are one form – the footer's submit button sends it.
+  With `onsubmit`, body and footer are one form – the footer's submit button sends it. With
+  `submit` too, a GNOME-style header bar instead: Cancel, the title, the submit button – no footer
+  needed (a destructive action goes at the end of the content).
+  With `tabs`, a tab strip under the title: wrap each tab's content in `DialogTab`. All tabs stay
+  rendered (hidden), so one Save sends them all; a field that fails validation shows its tab.
 -->
 <script lang="ts">
 	import X from '@lucide/svelte/icons/x';
@@ -8,6 +12,7 @@
 	import type { Snippet } from 'svelte';
 	import { tv } from 'tailwind-variants';
 	import { blockCardHeader } from './card-header.svelte';
+	import { provideDialogTab, type DialogTabDef } from './dialog-tab.svelte';
 
 	let {
 		open = $bindable(false),
@@ -16,7 +21,12 @@
 		children,
 		footer,
 		onsubmit,
-		onclose
+		onclose,
+		submit,
+		submitDisabled = false,
+		cancel = 'Cancel',
+		tabs,
+		tab = $bindable()
 	}: {
 		open?: boolean;
 		title: string;
@@ -25,7 +35,19 @@
 		footer?: Snippet;
 		onsubmit?: () => void;
 		onclose?: () => void;
+		/** With `onsubmit`: the label of the submit button in the header bar, e.g. "Save". */
+		submit?: string;
+		submitDisabled?: boolean;
+		/** The header bar's button that closes without saving. */
+		cancel?: string;
+		/** Shown when there are two or more. */
+		tabs?: DialogTabDef[];
+		/** The tab shown, the first on every open. */
+		tab?: string;
 	} = $props();
+
+	const shownTabs = $derived(tabs && tabs.length > 1 ? tabs : undefined);
+	provideDialogTab(() => (shownTabs ? (tab ?? shownTabs[0].id) : undefined));
 
 	blockCardHeader();
 
@@ -33,14 +55,26 @@
 
 	$effect(() => {
 		if (!el) return;
-		if (open && !el.open) el.showModal();
-		else if (!open && el.open) el.close();
+		if (open && !el.open) {
+			tab = tabs?.[0]?.id;
+			el.showModal();
+		} else if (!open && el.open) el.close();
 	});
 
 	function closed() {
 		if (!open) return;
 		open = false;
 		onclose?.();
+	}
+
+	/** A field of a hidden tab failed validation: show its tab and the browser's message there. */
+	function invalid(e: Event) {
+		const panel = (e.target as HTMLElement).closest<HTMLElement>('[data-dialog-tab]');
+		const id = panel?.dataset.dialogTab;
+		if (!id || id === tab) return;
+		tab = id;
+		const form = e.currentTarget as HTMLFormElement;
+		requestAnimationFrame(() => form.reportValidity());
 	}
 
 	const dialog = tv({
@@ -50,16 +84,49 @@
 </script>
 
 {#snippet body()}
-	<header class="flex items-center gap-3 border-b border-border px-4 py-3">
-		<h2 class="m-0 min-w-0 flex-1 truncate text-base font-semibold">{title}</h2>
-		<Button
-			variant="ghost"
-			size="icon"
-			class="text-muted hover:text-fg"
-			aria-label="Close"
-			onclick={closed}><X size={18} /></Button
+	{#if submit && onsubmit}
+		<header
+			class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-border bg-surface-2/50 px-2 py-2"
 		>
-	</header>
+			<Button variant="ghost" class="justify-self-start" onclick={closed}>{cancel}</Button>
+			<h2 class="m-0 min-w-0 truncate text-center text-base font-semibold">{title}</h2>
+			<Button variant="primary" type="submit" class="justify-self-end" disabled={submitDisabled}
+				>{submit}</Button
+			>
+		</header>
+	{:else}
+		<header class="flex items-center gap-3 border-b border-border px-4 py-3">
+			<h2 class="m-0 min-w-0 flex-1 truncate text-base font-semibold">{title}</h2>
+			<Button
+				variant="ghost"
+				size="icon"
+				class="text-muted hover:text-fg"
+				aria-label="Close"
+				onclick={closed}><X size={18} /></Button
+			>
+		</header>
+	{/if}
+	{#if shownTabs}
+		<div
+			role="tablist"
+			class="flex justify-center gap-1 overflow-x-auto border-b border-border px-2"
+		>
+			{#each shownTabs as t (t.id)}
+				{@const active = t.id === (tab ?? shownTabs[0].id)}
+				<button
+					type="button"
+					role="tab"
+					aria-selected={active}
+					class={[
+						'-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium transition-colors',
+						active ? 'border-accent text-fg' : 'border-transparent text-muted hover:text-fg'
+					]}
+					onclick={() => (tab = t.id)}
+					>{#if t.icon}<t.icon size={15} />{/if}{t.label}</button
+				>
+			{/each}
+		</div>
+	{/if}
 	<div class="min-h-0 flex-1 overflow-y-auto p-4 max-sm:flex max-sm:flex-col">
 		{@render children()}
 	</div>
@@ -84,6 +151,7 @@
 			<form
 				class="flex max-h-[calc(100dvh-2rem)] flex-col max-sm:h-full max-sm:max-h-none"
 				onsubmit={(e) => (e.preventDefault(), onsubmit())}
+				oninvalidcapture={invalid}
 			>
 				{@render body()}
 			</form>

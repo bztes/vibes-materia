@@ -42,7 +42,7 @@ static uint32_t s_clock;
 /** The caller of the request being handled (the server runs one request at a time, in its task). */
 struct Caller {
     bool known;
-    bool admin;
+    espm_caps_t caps;
     int user; // -1: the API token
 };
 static Caller s_caller;
@@ -158,12 +158,44 @@ void espm_session_clear(int user)
     if (changed) save_sessions();
 }
 
-/** 1 admin, 0 account, -1 gone. */
-static int role_of(int user)
+const espm_cap_info_t ESPM_CAPS[ESPM_CAP_COUNT] = ESPM_CAP_TABLE;
+
+espm_caps_t espm_cap_named(const char *name)
 {
-    if (user == 0) return 1;
+    for (int i = 0; i < ESPM_CAP_COUNT; i++)
+        if (!strcmp(name, ESPM_CAPS[i].name)) return 1u << i;
+    return 0;
+}
+
+cJSON *espm_caps_json(espm_caps_t caps)
+{
+    cJSON *arr = cJSON_CreateArray();
+    for (int i = 0; i < ESPM_CAP_COUNT; i++)
+        if (caps & (1u << i)) cJSON_AddItemToArray(arr, cJSON_CreateString(ESPM_CAPS[i].name));
+    return arr;
+}
+
+bool espm_caps_parse(const cJSON *json, espm_caps_t &caps)
+{
+    if (!cJSON_IsArray(json)) return false;
+    espm_caps_t out = 0;
+    const cJSON *item;
+    cJSON_ArrayForEach(item, json)
+    {
+        espm_caps_t cap = cJSON_IsString(item) ? espm_cap_named(item->valuestring) : 0;
+        if (!cap) return false;
+        out |= cap;
+    }
+    caps = out;
+    return true;
+}
+
+/** The account's capabilities, -1: gone. */
+static int caps_of(int user)
+{
+    if (user == 0) return ESPM_CAP_ALL;
 #if ESPM_USERS
-    return espm_users_role(user);
+    return espm_users_caps(user);
 #else
     return -1;
 #endif
@@ -176,19 +208,22 @@ static Caller identify(httpd_req_t *req)
         strncmp(header, "Bearer ", 7) != 0 || !header[7])
         return {};
     const char *token = header + 7;
-    if (ESPM_API_TOKEN[0] && secret_eq(token, ESPM_API_TOKEN)) return {true, true, -1};
+    if (ESPM_API_TOKEN[0] && secret_eq(token, ESPM_API_TOKEN)) return {true, ESPM_CAP_ALL, -1};
     load_sessions();
     for (auto &s : s_sessions) {
         if (!s.token[0] || !secret_eq(token, s.token)) continue;
         s_used[&s - s_sessions] = ++s_clock;
-        int role = role_of(s.user);
-        if (role < 0) return {};
-        return {true, role == 1, s.user};
+        int caps = caps_of(s.user);
+        if (caps < 0) return {};
+        return {true, (espm_caps_t)caps, s.user};
     }
     return {};
 }
 
-bool espm_caller_admin() { return s_caller.known && s_caller.admin; }
+bool espm_caller_can(espm_caps_t caps)
+{
+    return s_caller.known && (s_caller.caps & caps) == caps;
+}
 
 int espm_caller_user() { return s_caller.known ? s_caller.user : -1; }
 
@@ -206,9 +241,9 @@ static const char *const WHILE_CHANGING[] = {"/api/v1/auth/me", "/api/v1/auth/lo
 espm_perm_t espm_permission(const char *resource)
 {
     if (!s_caller.known) return ESPM_PERM_NONE;
-    if (s_caller.admin) return ESPM_PERM_WRITE;
+    if (espm_caller_can(espm_resource_cap(resource))) return ESPM_PERM_FULL;
 #if ESPM_USERS
-    return espm_users_permission(s_caller.user, resource);
+    return espm_users_access(s_caller.user, resource);
 #else
     return ESPM_PERM_NONE;
 #endif
@@ -217,18 +252,105 @@ espm_perm_t espm_permission(const char *resource)
 bool espm_permission_any(const char *resource)
 {
     if (!s_caller.known) return false;
-    if (s_caller.admin) return true;
+    if (espm_caller_can(espm_resource_cap(resource))) return true;
 #if ESPM_USERS
-    return espm_users_permission_any(s_caller.user, resource);
+    return espm_users_access_any(s_caller.user, resource);
 #else
     return false;
 #endif
 }
 
-void espm_permissions_forget(const char *resource)
+espm_perm_t espm_access(int user, const char *resource)
+{
+    if (user <= 0) return ESPM_PERM_FULL;
+#if ESPM_USERS
+    return espm_users_access(user, resource);
+#else
+    return ESPM_PERM_NONE;
+#endif
+}
+
+int espm_owner(const char *resource)
 {
 #if ESPM_USERS
-    espm_users_forget(resource);
+    return espm_users_owner(resource);
+#else
+    return 0;
+#endif
+}
+
+bool espm_account_exists(int user)
+{
+#if ESPM_USERS
+    return user == 0 || espm_users_caps(user) >= 0;
+#else
+    return user == 0;
+#endif
+}
+
+void espm_resource_created(const char *resource, int owner)
+{
+#if ESPM_USERS
+    espm_users_created(resource, owner);
+#endif
+}
+
+bool espm_resource_room(int owner)
+{
+#if ESPM_USERS
+    return espm_users_room(owner);
+#else
+    return true;
+#endif
+}
+
+void espm_resource_removed(const char *resource)
+{
+#if ESPM_USERS
+    espm_users_removed(resource);
+#endif
+}
+
+void espm_resource_json(cJSON *o, const char *resource)
+{
+    const int me = espm_caller_owner();
+#if ESPM_USERS
+    espm_users_resource_json(o, resource, me);
+#else
+    cJSON_AddStringToObject(o, "owner", "admin");
+    cJSON_AddNumberToObject(o, "ownerId", 0);
+    cJSON_AddBoolToObject(o, "mine", me == 0);
+    cJSON_AddNumberToObject(o, "access", ESPM_PERM_FULL);
+#endif
+}
+
+cJSON *espm_shares_json(const char *resource)
+{
+#if ESPM_USERS
+    return espm_users_shares_json(resource);
+#else
+    return cJSON_CreateObject();
+#endif
+}
+
+const char *espm_resource_apply(const char *resource, cJSON *body, int &status)
+{
+#if ESPM_USERS
+    return espm_users_apply(resource, body, espm_caller_owner(), status);
+#else
+    if (!cJSON_GetObjectItem(body, "owner") && !cJSON_GetObjectItem(body, "share")) return nullptr;
+    status = 400;
+    return "this device has no accounts";
+#endif
+}
+
+const char *espm_shares_apply(const char *resource, const char *parent, cJSON *share, int &status)
+{
+#if ESPM_USERS
+    return espm_users_shares_apply(resource, parent, share, espm_caller_owner(), status);
+#else
+    status = 400;
+    return "this device has no accounts";
 #endif
 }
 
@@ -245,7 +367,8 @@ static esp_err_t dispatch(httpd_req_t *req)
     cors(req);
     s_caller = identify(req);
     if (route->access != ESPM_PUBLIC && !s_caller.known) return espm_send_error(req, 401, "unauthorized");
-    if (route->access == ESPM_ADMIN && !s_caller.admin) return espm_send_error(req, 403, "admins only");
+    if (route->access != ESPM_PUBLIC && !espm_caller_can((espm_caps_t)route->access))
+        return espm_send_error(req, 403, "not allowed for this account");
     if (route->access != ESPM_PUBLIC && must_change_password()) {
         bool allowed = false;
         for (auto *uri : WHILE_CHANGING) allowed |= !strcmp(route->uri, uri);
@@ -303,18 +426,21 @@ extern const uint8_t ui_end[] asm("_binary_ui_html_gz_end");
 static void add_identity(cJSON *json, int user)
 {
 #if ESPM_USERS
-    cJSON_AddStringToObject(json, "user", user > 0 ? espm_users_name(user) : "admin");
+    cJSON_AddStringToObject(json, "user", user > 0 ? espm_users_name(user).c_str() : "admin");
 #else
     cJSON_AddStringToObject(json, "user", "admin");
 #endif
-    cJSON_AddBoolToObject(json, "admin", role_of(user) == 1);
+    cJSON_AddNumberToObject(json, "id", user);
+    int caps = caps_of(user);
+    cJSON_AddBoolToObject(json, "admin", caps == ESPM_CAP_ALL);
+    cJSON_AddItemToObject(json, "caps", espm_caps_json(caps < 0 ? 0 : caps));
 #if ESPM_USERS
     if (user > 0 && espm_users_must_change(user)) cJSON_AddBoolToObject(json, "mustChange", true);
 #endif
 }
 
 /**
- * POST /api/v1/auth/login {"user", "password"} → {"token", "user", "admin", "mustChange"?}: a
+ * POST /api/v1/auth/login {"user", "password"} → {"token", "user", "admin", "caps", "mustChange"?}: a
  * session for the web interface. `user` "admin" (or none) is the built-in admin with the password
  * set in the app. `mustChange`: a generated password – the session may only change it.
  */
