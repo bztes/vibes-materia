@@ -107,24 +107,24 @@
 		</header>
 	{/if}
 	{#if shownTabs}
-		<div
-			role="tablist"
-			class="flex justify-center gap-1 overflow-x-auto border-b border-border px-2"
-		>
-			{#each shownTabs as t (t.id)}
-				{@const active = t.id === (tab ?? shownTabs[0].id)}
-				<button
-					type="button"
-					role="tab"
-					aria-selected={active}
-					class={[
-						'-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium transition-colors',
-						active ? 'border-accent text-fg' : 'border-transparent text-muted hover:text-fg'
-					]}
-					onclick={() => (tab = t.id)}
-					>{#if t.icon}<t.icon size={15} />{/if}{t.label}</button
-				>
-			{/each}
+		<!-- The strip overlaps the border (not its tabs: they'd overflow it and scroll vertically). -->
+		<div class="border-b border-border">
+			<div role="tablist" class="-mb-px flex justify-center gap-1 overflow-x-auto px-2">
+				{#each shownTabs as t (t.id)}
+					{@const active = t.id === (tab ?? shownTabs[0].id)}
+					<button
+						type="button"
+						role="tab"
+						aria-selected={active}
+						class={[
+							'flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium transition-colors',
+							active ? 'border-accent text-fg' : 'border-transparent text-muted hover:text-fg'
+						]}
+						onclick={() => (tab = t.id)}
+						>{#if t.icon}<t.icon size={15} />{/if}{t.label}</button
+					>
+				{/each}
+			</div>
 		</div>
 	{/if}
 	<div class="min-h-0 flex-1 overflow-y-auto p-4 max-sm:flex max-sm:flex-col">
