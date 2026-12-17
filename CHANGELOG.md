@@ -1,5 +1,11 @@
 # vibes-espmatter
 
+## 0.16.1
+
+### Patch Changes
+
+- [`f3c057b`](https://github.com/bztes/vibes-materia/commit/f3c057bfe1327b08e8ffb30acc7c333f1ed78d3f) Thanks [@bztes](https://github.com/bztes)! - Device web interface builds again for hubs with the Matter controller
+
 ## 0.16.0
 
 ### Minor Changes
