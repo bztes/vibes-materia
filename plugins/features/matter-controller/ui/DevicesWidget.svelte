@@ -9,7 +9,6 @@
 		api,
 		Badge,
 		Button,
-		Dialog,
 		errorText,
 		formatDuration,
 		Input,
@@ -18,10 +17,9 @@
 		Poll
 	} from '#sdk/device-ui';
 	import { visibleEndpoints } from './clusters';
-	import { ago, allTags, typeName, updateNode, type Node } from './matter';
+	import { ago, typeName, type Node } from './matter';
 	import AddMenu from './AddMenu.svelte';
-	import LinksEditor from './LinksEditor.svelte';
-	import TagsInput from './TagsInput.svelte';
+	import DeviceDialog from './DeviceDialog.svelte';
 
 	let {
 		deviceUpdates = false,
@@ -35,22 +33,13 @@
 
 	const nodes = new Poll<{ nodes: Node[] }>('/api/v1/controller/nodes', 10000);
 
-	interface Draft {
-		id: number;
-		name: string;
-		tags: string[];
-	}
-	let draft = $state<Draft>();
-	let editOpen = $state(false);
-	let confirmDelete = $state(false);
+	let deviceDialog = $state<DeviceDialog>();
 	let busy = $state(false);
 	let status = $state<{ tone: 'ok' | 'err'; text: string }>();
 	let filter = $state('');
 
 	const list = $derived(nodes.current?.nodes ?? []);
 	const searchable = $derived(list.length > 4);
-	const known = $derived(allTags(list));
-	const editing = $derived(list.find((n) => n.id === draft?.id));
 	const shown = $derived.by(() => {
 		const q = filter.trim().toLowerCase();
 		if (!q) return list;
@@ -59,42 +48,18 @@
 		);
 	});
 
-	function edit(n: Node) {
-		draft = { id: n.id, name: n.name, tags: [...(n.tags ?? [])] };
-		editOpen = true;
-		confirmDelete = false;
-		status = undefined;
-	}
-
 	async function run(fn: () => Promise<unknown>, done: string) {
 		busy = true;
 		status = undefined;
 		try {
 			await fn();
 			status = { tone: 'ok', text: done };
-			editOpen = false;
 			await nodes.refresh();
 		} catch (e) {
 			status = { tone: 'err', text: errorText(e) };
 		} finally {
 			busy = false;
 		}
-	}
-
-	function save() {
-		const d = draft;
-		if (!d) return;
-		const name = d.name.trim();
-		void run(() => updateNode(d.id, { name, tags: d.tags }), `${name} saved.`);
-	}
-
-	function remove() {
-		const n = editing;
-		if (!n) return;
-		void run(
-			() => api(`/api/v1/controller/nodes/${n.id}`, { method: 'DELETE' }),
-			`${n.name} removed. If it was offline, factory-reset it before pairing it again.`
-		);
 	}
 
 	function checkUpdate(n: Node) {
@@ -195,7 +160,14 @@
 								>{n.update.available ? 'Install update' : 'Check for update'}</Button
 							>
 						{/if}
-						<Button size="sm" variant="ghost" onclick={() => edit(n)}>Edit</Button>
+						<Button
+							size="sm"
+							variant="ghost"
+							onclick={() => {
+								status = undefined;
+								deviceDialog?.edit(n);
+							}}>Edit</Button
+						>
 					</div>
 				</div>
 				{#if n.tags?.length}
@@ -228,47 +200,18 @@
 			</li>
 		{/each}
 	</ul>
-	{#if status && !editOpen}<div class="mt-3">
+	{#if status}<div class="mt-3">
 			<Notice tone={status.tone}>{status.text}</Notice>
 		</div>{/if}
 {:else if nodes.error}
 	<p class="text-sm text-err">{nodes.error}</p>
 {/if}
 
-<Dialog bind:open={editOpen} title="Edit device" onsubmit={save}>
-	{#if draft}
-		<div class="grid gap-3">
-			<label class="grid gap-1 text-sm">
-				<span class="text-muted">Name</span>
-				<Input maxlength={31} required bind:value={draft.name} />
-			</label>
-			<div class="grid gap-1 text-sm">
-				<span class="text-muted">Tags – the dashboard can group devices by them</span>
-				<TagsInput bind:tags={draft.tags} {known} id="espm-tags" />
-			</div>
-			{#if editing && editOpen}<LinksEditor node={editing} nodes={list} />{/if}
-			{#if confirmDelete}
-				<p class="m-0 text-sm text-muted">
-					The hub asks the device to leave its network and forgets it, with its automations and the
-					accounts’ access to it.
-				</p>
-			{/if}
-			{#if status?.tone === 'err'}<Notice tone="err">{status.text}</Notice>{/if}
-		</div>
-	{/if}
-	{#snippet footer()}
-		<Button variant="primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
-		<Button variant="ghost" onclick={() => (editOpen = false)}>Cancel</Button>
-		{#if editing}
-			{#if confirmDelete}
-				<Button variant="danger" class="ml-auto" disabled={busy} onclick={remove}
-					>Remove {editing.name}</Button
-				>
-			{:else}
-				<Button variant="ghost" class="ml-auto text-err" onclick={() => (confirmDelete = true)}
-					>Remove…</Button
-				>
-			{/if}
-		{/if}
-	{/snippet}
-</Dialog>
+<DeviceDialog
+	bind:this={deviceDialog}
+	nodes={list}
+	onchanged={(done) => {
+		status = { tone: 'ok', text: done };
+		return nodes.refresh();
+	}}
+/>

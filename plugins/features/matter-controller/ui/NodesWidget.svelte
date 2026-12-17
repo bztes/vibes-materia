@@ -1,6 +1,7 @@
 <!--
   The dashboard: devices grouped by their tags (a device with several shows in each group), with
-  the scenes whose devices all share a group's tag at its top and the others in a row above. Its
+  the scenes whose devices all share a group's tag at its top and the others in a row above. Held
+  (or right-clicked, Shift+Enter), a scene or (admins) a device card opens its settings. Its
   "+" (AddMenu, the same on every page of the controller) goes into the page header.
 -->
 <script lang="ts">
@@ -21,12 +22,14 @@
 	import { untrack, type Component } from 'svelte';
 	import { Spot, Poll, Toggle, errorText, pageHeader, session } from '#sdk/device-ui';
 	import AddMenu from './AddMenu.svelte';
+	import DeviceDialog from './DeviceDialog.svelte';
 	import EndpointControls from './EndpointControls.svelte';
 	import SceneDialog from './SceneDialog.svelte';
 	import SceneTiles from './SceneTiles.svelte';
 	import { switchables, type Scene } from './automations';
 	import { sceneTags } from './scenes';
 	import ReadingTile from './ReadingTile.svelte';
+	import { hold } from './hold';
 	import {
 		controllableEndpoints,
 		controlsOf,
@@ -100,6 +103,7 @@
 	});
 
 	let sceneDialog = $state<SceneDialog>();
+	let deviceDialog = $state<DeviceDialog>();
 
 	/** No page header (a preview): the "+" goes above the groups. */
 	const inHeader = pageHeader(add);
@@ -178,8 +182,12 @@
 	{@const single = ctrl.length === 1 ? ctrl[0] : undefined}
 	{@const Icon = ICONS[deviceKind(ctrl[0] ?? endpoints[0])]}
 	<li
+		title={session.admin ? 'Hold to edit' : undefined}
+		aria-keyshortcuts={session.admin ? 'Shift+Enter' : undefined}
+		{@attach session.admin ? hold(() => deviceDialog?.edit(node)) : undefined}
 		class={[
 			'flex min-w-0 flex-col gap-4 rounded-2xl border p-4 shadow-card transition-colors',
+			session.admin && 'touch-manipulation select-none [-webkit-touch-callout:none]',
 			active ? 'border-accent/25 bg-accent-soft/50' : 'border-border bg-surface',
 			!online && 'opacity-70'
 		]}
@@ -328,6 +336,9 @@
 	<p class="text-sm text-err">{nodes.error}</p>
 {/if}
 
+{#if session.admin}
+	<DeviceDialog bind:this={deviceDialog} nodes={all} onchanged={() => nodes.refresh()} />
+{/if}
 {#if scenes}
 	<SceneDialog bind:this={sceneDialog} {targets} onchanged={() => scenes.refresh()} />
 {/if}
