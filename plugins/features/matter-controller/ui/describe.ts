@@ -61,6 +61,16 @@ export interface Lists {
 	scenes: Scene[];
 }
 
+/** Something an automation can control: a device or a scene. */
+export const hasTargets = (lists: Lists) => lists.targets.length > 0 || lists.scenes.length > 0;
+
+/** For buttons and sensors: what to pair first to start one. */
+export function missingFor(lists: Lists, kind: Kind) {
+	if (kind === 'button' && !lists.buttons.length)
+		return 'Pair a switch or remote (a device with buttons) first.';
+	if (kind === 'value' && !lists.sensors.length) return 'Pair a sensor first.';
+}
+
 /** With `now`: a one-off says how long until it runs. */
 export function whenText(t: Trigger, lists: Lists, now?: number) {
 	if (t.type === 'time') return `At ${timeText(t.minute)}, ${daysText(t.days)}`;

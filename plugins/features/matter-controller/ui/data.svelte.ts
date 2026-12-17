@@ -16,14 +16,17 @@ export class AutomationData {
 	readonly nodes = new Poll<{ nodes: Node[] }>('/api/v1/controller/nodes', 30000);
 	readonly scenes = new Poll<{ scenes: Scene[] }>('/api/v1/controller/scenes', 30000);
 
-	readonly #all = $derived(this.nodes.current?.nodes ?? []);
-	readonly #buttons = $derived(endpointsWith(this.#all, CLUSTER.switch, 'button'));
-	readonly #targets = $derived(controllables(this.#all));
-	readonly #sensors = $derived(sensors(this.#all));
-	readonly lists: Lists = $derived({
-		buttons: this.#buttons,
-		targets: this.#targets,
-		sensors: this.#sensors,
-		scenes: this.scenes.current?.scenes ?? []
-	});
+	readonly lists: Lists = $derived(
+		listsOf(this.nodes.current?.nodes ?? [], this.scenes.current?.scenes ?? [])
+	);
+}
+
+/** What automations can use: buttons and sensors to start them, devices and scenes to control. */
+export function listsOf(nodes: Node[], scenes: Scene[]): Lists {
+	return {
+		buttons: endpointsWith(nodes, CLUSTER.switch, 'button'),
+		targets: controllables(nodes),
+		sensors: sensors(nodes),
+		scenes
+	};
 }

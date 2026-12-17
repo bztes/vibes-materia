@@ -441,7 +441,7 @@ export default defineFeature({
 				tab: 'Devices',
 				wide: true,
 				order: 10,
-				props: { deviceUpdates: ota }
+				props: { deviceUpdates: ota, automations: settings.automations === true }
 			},
 			{
 				page: 'settings',

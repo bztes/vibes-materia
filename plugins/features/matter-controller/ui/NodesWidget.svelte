@@ -1,7 +1,7 @@
 <!--
   The dashboard: devices grouped by their tags (a device with several shows in each group), with
   the scenes whose devices all share a group's tag at its top and the others in a row above. Its
-  "+" in the page header makes a scene or (admins) pairs a device.
+  "+" (AddMenu, the same on every page of the controller) goes into the page header.
 -->
 <script lang="ts">
 	import BatteryLow from '@lucide/svelte/icons/battery-low';
@@ -15,16 +15,13 @@
 	import Lightbulb from '@lucide/svelte/icons/lightbulb';
 	import Lock from '@lucide/svelte/icons/lock';
 	import Plug from '@lucide/svelte/icons/plug';
-	import PlugZap from '@lucide/svelte/icons/plug-zap';
-	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import Thermometer from '@lucide/svelte/icons/thermometer';
 	import ThermometerSun from '@lucide/svelte/icons/thermometer-sun';
 	import WifiOff from '@lucide/svelte/icons/wifi-off';
-	import { untrack, type Component, type ComponentProps } from 'svelte';
+	import { untrack, type Component } from 'svelte';
 	import { Spot, Poll, Toggle, errorText, pageHeader, session } from '#sdk/device-ui';
 	import AddMenu from './AddMenu.svelte';
 	import EndpointControls from './EndpointControls.svelte';
-	import PairDialog from './PairDialog.svelte';
 	import SceneDialog from './SceneDialog.svelte';
 	import SceneTiles from './SceneTiles.svelte';
 	import { switchables, type Scene } from './automations';
@@ -80,7 +77,6 @@
 
 	const targets = $derived(switchables(all));
 	const sceneList = $derived((scenes?.current?.scenes ?? []).filter((s) => s.members.length));
-	const full = $derived(!!scenes?.current && scenes.current.scenes.length >= scenes.current.max);
 	const sceneTagsOf = $derived(new Map(sceneList.map((s) => [s.id, sceneTags(s, all)])));
 	/** In no group: their devices share no tag. */
 	const looseScenes = $derived(sceneList.filter((s) => !sceneTagsOf.get(s.id)?.length));
@@ -104,32 +100,7 @@
 	});
 
 	let sceneDialog = $state<SceneDialog>();
-	let pairing = $state(false);
 
-	/** What the "+" offers. */
-	const addItems = $derived.by(() => {
-		const items: ComponentProps<typeof AddMenu>['items'] = [];
-		if (scenes)
-			items.push({
-				label: 'New scene',
-				icon: Sparkles,
-				onclick: () => sceneDialog?.create(),
-				description: 'Several devices at once, e.g. “Movie night”',
-				disabled: full
-					? `At most ${scenes.current?.max} scenes`
-					: targets.length
-						? undefined
-						: 'No devices you may switch yet'
-			});
-		if (session.admin)
-			items.push({
-				label: 'Pair device',
-				description: 'A new Matter device, with its pairing code',
-				icon: PlugZap,
-				onclick: () => (pairing = true)
-			});
-		return items;
-	});
 	/** No page header (a preview): the "+" goes above the groups. */
 	const inHeader = pageHeader(add);
 
@@ -303,9 +274,7 @@
 {/snippet}
 
 {#snippet add()}
-	{#if addItems.length}
-		<AddMenu items={addItems} />
-	{/if}
+	<AddMenu automations={withScenes} onchanged={refreshAll} />
 {/snippet}
 
 {#snippet sceneTiles(list: Scene[])}
@@ -361,7 +330,4 @@
 
 {#if scenes}
 	<SceneDialog bind:this={sceneDialog} {targets} onchanged={() => scenes.refresh()} />
-{/if}
-{#if session.admin}
-	<PairDialog bind:open={pairing} onpaired={() => nodes.refresh()} />
 {/if}

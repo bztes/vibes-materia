@@ -3,11 +3,10 @@
   (repeating or once), a button of a Matter switch or a sensor value controls devices or scenes.
   One kind per list (a tab each), a card per tag; timed ones also show as the coming week
   (UpcomingView, its own card). Made and edited in AutomationDialog. Only what the account may use
-  is offered. A plain widget: it draws its own cards (Card); the "+" (AddMenu, any kind) goes into the
-  page header, without one (a preview) above the cards.
+  is offered. A plain widget: it draws its own cards (Card); the "+" (AddMenu, the same on every
+  page of the controller) goes into the page header, without one (a preview) above the cards.
 -->
 <script lang="ts">
-	import type { ComponentProps } from 'svelte';
 	import {
 		api,
 		Badge,
@@ -25,7 +24,15 @@
 	import { AutomationData } from './data.svelte';
 	import { allTags } from './matter';
 	import { agoText, type Action, type Rule } from './automations';
-	import { KINDS, actionText, kindOf, whenText, type Kind } from './describe';
+	import {
+		KINDS,
+		actionText,
+		hasTargets,
+		kindOf,
+		missingFor,
+		whenText,
+		type Kind
+	} from './describe';
 	import { hubClock } from './schedule';
 
 	let { kind }: { kind: Kind } = $props();
@@ -34,8 +41,8 @@
 	const { rules, nodes } = data;
 	const lists = $derived(data.lists);
 
-	/** The open dialog: for a new automation (of this kind), or the edited one. */
-	let dialog = $state<{ rule?: Rule; kind?: Kind }>();
+	/** The edited automation (new ones come from the "+"). */
+	let editing = $state<Rule>();
 	let busy = $state(false);
 	let status = $state<{ tone: 'ok' | 'err'; text: string }>();
 
@@ -55,6 +62,13 @@
 	function saved(text: string) {
 		status = { tone: 'ok', text };
 		void rules.refresh();
+	}
+
+	/** Something added with the "+": an automation says so, scenes and devices are listed too. */
+	function added(text?: string) {
+		if (text) saved(text);
+		void data.scenes.refresh();
+		void data.nodes.refresh();
 	}
 
 	const setEnabled = (rule: Rule, enabled: boolean) =>
@@ -115,44 +129,19 @@
 		return groups.filter((g) => g.rules.length);
 	});
 
-	const hasTargets = $derived(lists.targets.length > 0 || lists.scenes.length > 0);
-	/** For buttons and sensors: what to pair first to start one. */
-	const missingFor = (k: Kind) =>
-		k === 'button' && !lists.buttons.length
-			? 'Pair a switch or remote (a device with buttons) first.'
-			: k === 'value' && !lists.sensors.length
-				? 'Pair a sensor first.'
-				: undefined;
-	const missing = $derived(missingFor(kind));
+	const targets = $derived(hasTargets(lists));
+	const missing = $derived(missingFor(lists, kind));
 	/** Something to control, and for buttons and sensors something to start them. */
-	const canControl = $derived(hasTargets && !missing);
+	const canControl = $derived(targets && !missing);
 	// `kind` can be unset while the page tears down (leaving it): fall back to the first.
 	const kindDef = $derived(KINDS.find((k) => k.id === kind) ?? KINDS[0]);
-	const full = $derived((rules.current?.rules.length ?? 0) >= (rules.current?.max ?? 0));
 
-	/** What the "+" offers: an automation of each kind, this page's first. */
-	const addItems = $derived.by((): ComponentProps<typeof AddMenu>['items'] => {
-		if (!rules.current || !nodes.current) return [];
-		return [kindDef, ...KINDS.filter((k) => k !== kindDef)].map((k) => ({
-			label: `${k.title} automation`,
-			description: k.text,
-			icon: k.icon,
-			onclick: () => (dialog = { kind: k.id }),
-			disabled: full
-				? `At most ${rules.current?.max} automations`
-				: !hasTargets
-					? 'No devices you may control yet'
-					: missingFor(k.id)
-		}));
-	});
 	/** No page header (a preview): the "+" goes above the cards. */
 	const inHeader = pageHeader(add);
 </script>
 
 {#snippet add()}
-	{#if addItems.length}
-		<AddMenu label="Add automation" items={addItems} />
-	{/if}
+	<AddMenu automations onchanged={added} />
 {/snippet}
 
 {#snippet ruleRow(rule: Rule, tag?: string)}
@@ -182,9 +171,7 @@
 			</span>
 		</div>
 		{#if !rule.mine}<Badge>{rule.owner}</Badge>{/if}
-		<Button size="sm" variant="ghost" disabled={busy} onclick={() => (dialog = { rule })}
-			>Edit</Button
-		>
+		<Button size="sm" variant="ghost" disabled={busy} onclick={() => (editing = rule)}>Edit</Button>
 	</li>
 {/snippet}
 
@@ -213,7 +200,7 @@
 				{#if !inHeader}{@render add()}{/if}
 			</div>
 		{/if}
-		{#if status && !dialog}<Notice tone={status.tone}>{status.text}</Notice>{/if}
+		{#if status && !editing}<Notice tone={status.tone}>{status.text}</Notice>{/if}
 
 		<div class="grid items-start gap-4 sm:grid-cols-2">
 			{#if ruleList.length}
@@ -240,7 +227,7 @@
 				<Card title={kindDef.title} wide>
 					<p class="m-0 text-sm text-muted">
 						{#if canControl}No {kindDef.title.toLowerCase()} automations yet.
-						{:else if hasTargets}{missing}
+						{:else if targets}{missing}
 						{:else}There are no devices you may control yet.{/if}
 					</p>
 				</Card>
@@ -248,7 +235,7 @@
 
 			{#if timed && clock && ruleList.length}
 				<Card title="Upcoming" wide>
-					<UpcomingView rules={ruleList} {lists} {clock} onedit={(rule) => (dialog = { rule })} />
+					<UpcomingView rules={ruleList} {lists} {clock} onedit={(rule) => (editing = rule)} />
 				</Card>
 			{/if}
 		</div>
@@ -257,14 +244,13 @@
 	<p class="text-sm text-err">{rules.error ?? nodes.error}</p>
 {/if}
 
-{#if dialog}
+{#if editing}
 	<AutomationDialog
-		rule={dialog.rule}
-		kind={dialog.kind}
+		rule={editing}
 		{lists}
 		knownTags={tags}
 		now={rules.current?.clock.now}
-		onclose={() => (dialog = undefined)}
+		onclose={() => (editing = undefined)}
 		onsaved={saved}
 	/>
 {/if}

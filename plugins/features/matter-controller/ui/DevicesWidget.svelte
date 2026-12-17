@@ -1,10 +1,10 @@
 <!--
   Paired devices (admins): state, last seen, battery, what the device is – rename it, tag it (the
   dashboard can group by tags), link it to other devices or remove it from the hub's fabric, all in
-  its edit dialog. New ones are paired in a dialog.
+  its edit dialog. New ones are paired from the "+" (AddMenu, the same on every page of the
+  controller) in the page header.
 -->
 <script lang="ts">
-	import Plus from '@lucide/svelte/icons/plus';
 	import {
 		api,
 		Badge,
@@ -14,16 +14,24 @@
 		formatDuration,
 		Input,
 		Notice,
+		pageHeader,
 		Poll
 	} from '#sdk/device-ui';
 	import { visibleEndpoints } from './clusters';
 	import { ago, allTags, typeName, updateNode, type Node } from './matter';
+	import AddMenu from './AddMenu.svelte';
 	import LinksEditor from './LinksEditor.svelte';
-	import PairDialog from './PairDialog.svelte';
 	import TagsInput from './TagsInput.svelte';
 
-	/** The hub sends devices their firmware updates (Matter OTA provider). */
-	let { deviceUpdates = false }: { deviceUpdates?: boolean } = $props();
+	let {
+		deviceUpdates = false,
+		automations = false
+	}: {
+		/** The hub sends devices their firmware updates (Matter OTA provider). */
+		deviceUpdates?: boolean;
+		/** The hub has scenes and automations: the "+" offers them too. */
+		automations?: boolean;
+	} = $props();
 
 	const nodes = new Poll<{ nodes: Node[] }>('/api/v1/controller/nodes', 10000);
 
@@ -34,13 +42,13 @@
 	}
 	let draft = $state<Draft>();
 	let editOpen = $state(false);
-	let pairing = $state(false);
 	let confirmDelete = $state(false);
 	let busy = $state(false);
 	let status = $state<{ tone: 'ok' | 'err'; text: string }>();
 	let filter = $state('');
 
 	const list = $derived(nodes.current?.nodes ?? []);
+	const searchable = $derived(list.length > 4);
 	const known = $derived(allTags(list));
 	const editing = $derived(list.find((n) => n.id === draft?.id));
 	const shown = $derived.by(() => {
@@ -133,23 +141,30 @@
 			.filter(Boolean)
 			.join(' · ');
 	};
+
+	/** No page header (a preview): the "+" goes above the list. */
+	const inHeader = pageHeader(add);
 </script>
 
+{#snippet add()}
+	<AddMenu {automations} onchanged={() => nodes.refresh()} />
+{/snippet}
+
 {#if nodes.current}
-	<div class="mb-3 flex flex-wrap items-center gap-2">
-		{#if list.length > 4}
-			<Input
-				class="flex-1"
-				type="search"
-				placeholder="Search name, product or tag…"
-				aria-label="Search devices"
-				bind:value={filter}
-			/>
-		{/if}
-		<Button variant="primary" class="ml-auto" onclick={() => (pairing = true)}
-			><Plus size={16} /> Pair device</Button
-		>
-	</div>
+	{#if searchable || !inHeader}
+		<div class="mb-3 flex flex-wrap items-center gap-2">
+			{#if searchable}
+				<Input
+					class="flex-1"
+					type="search"
+					placeholder="Search name, product or tag…"
+					aria-label="Search devices"
+					bind:value={filter}
+				/>
+			{/if}
+			{#if !inHeader}<div class="ml-auto">{@render add()}</div>{/if}
+		</div>
+	{/if}
 	<ul class="grid gap-2">
 		{#each shown as n (n.id)}
 			<li class="grid gap-2 rounded-lg border border-border bg-surface-2/50 px-3 py-2.5">
@@ -209,7 +224,7 @@
 			</li>
 		{:else}
 			<li class="text-sm text-muted">
-				{list.length ? 'No device matches.' : 'No devices yet – pair one.'}
+				{list.length ? 'No device matches.' : 'No devices yet – pair one with +.'}
 			</li>
 		{/each}
 	</ul>
@@ -219,8 +234,6 @@
 {:else if nodes.error}
 	<p class="text-sm text-err">{nodes.error}</p>
 {/if}
-
-<PairDialog bind:open={pairing} onpaired={() => nodes.refresh()} />
 
 <Dialog bind:open={editOpen} title="Edit device" onsubmit={save}>
 	{#if draft}
