@@ -1,8 +1,8 @@
 <!--
-  Makes or edits an automation of one kind (its tab's): what starts it (TimedTrigger, ButtonTrigger,
-  SensorTrigger), then the actions, the name and tags. Only what the account may use
-  is offered. Up to `MAX_ACTIONS` actions run in order. An existing one the account may run has a
-  Run button in the header: its actions once now, the dialog stays open (`onran`).
+  Makes or edits an automation of one kind (its tab's): the name and tags in a card of their own,
+  what starts it (TimedTrigger, ButtonTrigger, SensorTrigger), then the actions. Only what the
+  account may use is offered. Up to `MAX_ACTIONS` actions run in order. An existing one the account
+  may run has a Run button in the header: its actions once now, the dialog stays open (`onran`).
 -->
 <script lang="ts">
 	import Play from '@lucide/svelte/icons/play';
@@ -203,16 +203,16 @@
 		{/if}
 	{/snippet}
 	<DialogTab id="automation" class="grid gap-3">
-		<Input
-			maxlength={31}
-			aria-label="Name"
-			bind:value={name}
-			placeholder="Name (optional), e.g. Morning"
-		/>
-		<div class="grid gap-1 text-sm">
-			<span class="text-muted">Tags (optional) – the list can group automations by them</span>
-			<TagsInput bind:tags known={knownTags} max={MAX_RULE_TAGS} id="espm-rule-tags" />
-		</div>
+		<section class="{card} sm:grid-cols-2" aria-label="Name and tags">
+			<label class="grid content-start gap-1">
+				<span class={cardTitle}>Name</span>
+				<Input maxlength={31} bind:value={name} placeholder="Optional, e.g. Morning" />
+			</label>
+			<div class="grid content-start gap-1">
+				<span class={cardTitle}>Tags</span>
+				<TagsInput bind:tags known={knownTags} max={MAX_RULE_TAGS} id="espm-rule-tags" />
+			</div>
+		</section>
 		{#if readOnly}
 			<Notice tone="info"
 				>{start?.owner} shared this automation with you to look at, not to change.</Notice

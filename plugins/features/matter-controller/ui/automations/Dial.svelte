@@ -1,6 +1,7 @@
 <!--
   A dial for a number, turned with one finger. With `turn` it winds: one turn is `turn`, keep
-  turning for more (`wrap`: around, like a clock). Without, a gauge from `min` to `max`.
+  turning for more (`wrap`: around, like a clock). Without, a gauge from `min` to `max`. Under it,
+  its label between −/+ buttons, unless `bare`.
 -->
 <script lang="ts">
 	import Minus from '@lucide/svelte/icons/minus';
@@ -14,6 +15,8 @@
 		turn,
 		wrap,
 		label,
+		bare = false,
+		caption,
 		format = (v: number) => [String(v), '']
 	}: {
 		value?: number;
@@ -25,6 +28,10 @@
 		/** The period it wraps around at, e.g. 1440 minutes. */
 		wrap?: number;
 		label: string;
+		/** No row under it with the label and −/+ buttons (the label still names the slider). */
+		bare?: boolean;
+		/** A small word above the number, e.g. "for". */
+		caption?: string;
 		/** Big and small line in the middle. */
 		format?: (v: number) => [string, string];
 	} = $props();
@@ -202,9 +209,19 @@
 			class="fill-surface stroke-accent transition-[r]"
 			stroke-width="3"
 		/>
+		{#if caption}
+			<text
+				x={C}
+				y={C - 25}
+				text-anchor="middle"
+				dominant-baseline="middle"
+				font-size="15"
+				class="fill-muted">{caption}</text
+			>
+		{/if}
 		<text
 			x={C}
-			y={text[1] ? C - 6 : C}
+			y={(text[1] ? C - 6 : C) + (caption ? 6 : 0)}
 			text-anchor="middle"
 			dominant-baseline="middle"
 			font-size="26"
@@ -213,7 +230,7 @@
 		{#if text[1]}
 			<text
 				x={C}
-				y={C + 18}
+				y={C + (caption ? 24 : 18)}
 				text-anchor="middle"
 				dominant-baseline="middle"
 				font-size="15"
@@ -221,21 +238,23 @@
 			>
 		{/if}
 	</svg>
-	<div class="flex w-full items-center gap-0.5">
-		<button
-			type="button"
-			class={nudgeButton}
-			aria-label="Less"
-			tabindex="-1"
-			onclick={() => nudge(-1)}><Minus size={14} /></button
-		>
-		<span class="min-w-0 flex-1 truncate text-center text-xs text-muted">{label}</span>
-		<button
-			type="button"
-			class={nudgeButton}
-			aria-label="More"
-			tabindex="-1"
-			onclick={() => nudge(1)}><Plus size={14} /></button
-		>
-	</div>
+	{#if !bare}
+		<div class="flex w-full items-center gap-0.5">
+			<button
+				type="button"
+				class={nudgeButton}
+				aria-label="Less"
+				tabindex="-1"
+				onclick={() => nudge(-1)}><Minus size={14} /></button
+			>
+			<span class="min-w-0 flex-1 truncate text-center text-xs text-muted">{label}</span>
+			<button
+				type="button"
+				class={nudgeButton}
+				aria-label="More"
+				tabindex="-1"
+				onclick={() => nudge(1)}><Plus size={14} /></button
+			>
+		</div>
+	{/if}
 </div>

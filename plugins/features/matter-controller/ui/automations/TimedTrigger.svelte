@@ -1,19 +1,11 @@
 <!--
-  When a timed automation runs: a time of day, on the days picked – or, switched to once, on a date.
+  When a timed automation runs: a time of day, on the days picked – or, set to once, on a date.
 -->
 <script lang="ts">
-	import { Toggle } from '#sdk/device-ui';
+	import { Segmented } from '#sdk/device-ui';
 	import Dial from './Dial.svelte';
-	import { choice, clockDial, hint, panel, side } from './styles';
-	import {
-		EVERY_DAY,
-		WEEKDAYS,
-		WEEKEND,
-		WORKDAYS,
-		inText,
-		localParts,
-		onceText
-	} from '../automations';
+	import { choice, clockDial, panel, side } from './styles';
+	import { EVERY_DAY, WEEKDAYS, WEEKEND, WORKDAYS, localParts } from '../automations';
 	import type { TimedForm } from './triggers.svelte';
 
 	let {
@@ -37,10 +29,16 @@
 <div class={panel}>
 	<Dial bind:value={form.minute} {...clockDial} />
 	<div class={side}>
-		<label class="flex items-center gap-2 text-sm">
-			<Toggle checked={form.once} label="Once" onchange={(on) => form.setOnce(on)} />
-			Once
-		</label>
+		<Segmented
+			label="Repeat"
+			size="sm"
+			value={form.once ? 'once' : 'repeat'}
+			options={[
+				{ value: 'repeat', label: 'Repeat' },
+				{ value: 'once', label: 'Once' }
+			]}
+			onchange={(v) => form.setOnce(v === 'once')}
+		/>
 		{#if form.once}
 			<div class="grid grid-cols-3 gap-1">
 				<button type="button" class={choice(form.day === today)} onclick={() => (form.day = today)}
@@ -53,31 +51,27 @@
 				>
 				<input
 					type="date"
-					class="{choice(form.day !== today && form.day !== tomorrow)} px-1"
+					class={choice(form.day !== today && form.day !== tomorrow, 'px-1')}
 					aria-label="Date"
 					min={today}
 					bind:value={form.day}
 					required
 				/>
 			</div>
-			{#if form.value}
-				<p class="m-0 text-sm text-muted">
-					Runs <span class="font-medium text-fg">{onceText(form.at, now)}</span>, {inText(
-						form.at - now
-					)}
-				</p>
-			{:else}
-				<p class="m-0 text-sm text-warn">That time has passed.</p>
-			{/if}
-			<p class={hint}>Runs once, then switches itself off.</p>
+			{#if !form.value}<p class="m-0 text-xs text-warn">That time has passed.</p>{/if}
 		{:else}
 			<div class="grid grid-cols-7 gap-1" role="group" aria-label="Days">
 				{#each [1, 2, 3, 4, 5, 6, 0] as d (d)}
+					{@const on = !!(form.days & (1 << d))}
 					<button
 						type="button"
-						class={choice(!!(form.days & (1 << d)))}
-						aria-pressed={!!(form.days & (1 << d))}
-						onclick={() => (form.days ^= 1 << d)}>{WEEKDAYS[d]}</button
+						class={choice(on, 'px-0')}
+						aria-label={WEEKDAYS[d]}
+						aria-pressed={on}
+						onclick={() => (form.days ^= 1 << d)}
+						><span class="sm:hidden">{WEEKDAYS[d].slice(0, 2)}</span><span class="hidden sm:inline"
+							>{WEEKDAYS[d]}</span
+						></button
 					>
 				{/each}
 			</div>

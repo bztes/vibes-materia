@@ -3,9 +3,10 @@ import { timeText } from '../automations';
 
 export const panel = 'flex flex-wrap items-center justify-center gap-x-4 gap-y-3';
 export const side = 'grid min-w-48 flex-1 content-center gap-2';
-export const choice = (on: boolean) =>
+/** A toggle-like button; `pad` its horizontal padding. */
+export const choice = (on: boolean, pad = 'px-2') =>
 	[
-		'h-8 min-w-0 truncate rounded-md px-2 text-xs font-medium ring-1 transition-colors ring-inset',
+		`h-8 min-w-0 truncate rounded-md ${pad} text-xs font-medium ring-1 transition-colors ring-inset`,
 		on
 			? 'bg-accent-soft text-accent ring-accent'
 			: 'bg-surface text-muted ring-border-strong hover:text-fg'
@@ -21,12 +22,14 @@ export const clockDial = {
 	turn: 720,
 	wrap: 1440,
 	label: 'Time',
+	bare: true,
 	format: (v: number): [string, string] => [timeText(v), '']
 };
 export const durationDial = {
 	step: (v: number) => (v < 60 ? 1 : 5),
 	turn: 60,
 	format: (v: number): [string, string] => {
+		if (!v) return ['now', ''];
 		if (v < 60) return [String(v), 'min'];
 		const m = v % 60;
 		return [`${Math.floor(v / 60)} h`, m ? `${m} min` : ''];

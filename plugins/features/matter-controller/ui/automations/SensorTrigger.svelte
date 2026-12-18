@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { Segmented, Select } from '#sdk/device-ui';
 	import Dial from './Dial.svelte';
-	import { durationDial, hint, panel, side, withUnit } from './styles';
+	import { durationDial, panel, side, withUnit } from './styles';
 	import type { Cmp } from './watches';
 	import { deviceGroups } from '../automations';
 	import type { Lists } from './describe';
@@ -48,7 +48,15 @@
 					format={withUnit(form.watch.unit)}
 				/>
 			{/if}
-			<Dial bind:value={form.forMinutes} {...durationDial} min={0} max={1440} label="Held for" />
+			<Dial
+				bind:value={form.forMinutes}
+				{...durationDial}
+				min={0}
+				max={1440}
+				label="Held for"
+				caption={form.forMinutes ? 'for' : undefined}
+				bare
+			/>
 		</div>
 		<div class={side}>
 			<Segmented
@@ -61,7 +69,6 @@
 						]
 					: form.states.map((s) => ({ value: s.cmp, label: s.label }))}
 			/>
-			<p class={hint}>Runs when it gets there, again only after it went back.</p>
 		</div>
 	</div>
 {/if}
