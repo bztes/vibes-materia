@@ -1,5 +1,21 @@
 # vibes-espmatter
 
+## 0.16.4
+
+### Patch Changes
+
+- [`aad60f0`](https://github.com/bztes/vibes-materia/commit/aad60f048e3f477024c4490d9e5ef83463245080) Thanks [@bztes](https://github.com/bztes)! - Automations and scenes: edited one screen at a time from an overview, devices picked from a list
+
+- [`bdf7865`](https://github.com/bztes/vibes-materia/commit/bdf78652a7c951f70a94c9cc4f08e997986e17aa) Thanks [@bztes](https://github.com/bztes)! - Automation lists drop their search field
+
+- [`331bcd0`](https://github.com/bztes/vibes-materia/commit/331bcd0b1b7f31b63a581f9d42ac93fd6af35a9b) Thanks [@bztes](https://github.com/bztes)! - Automations: the week view opens from the Upcoming row, a shorter overview and lists
+
+- [`1512861`](https://github.com/bztes/vibes-materia/commit/151286110460a3f3f3240e1ed004b9e2d214aa58) Thanks [@bztes](https://github.com/bztes)! - Pairing a device goes screen by screen: scan, connecting, name, tags, sharing
+
+- [`1512861`](https://github.com/bztes/vibes-materia/commit/151286110460a3f3f3240e1ed004b9e2d214aa58) Thanks [@bztes](https://github.com/bztes)! - The QR scanner focuses its camera and reads small or blurry codes more reliably
+
+- [`1512861`](https://github.com/bztes/vibes-materia/commit/151286110460a3f3f3240e1ed004b9e2d214aa58) Thanks [@bztes](https://github.com/bztes)! - A scanned Matter QR code starts pairing right away
+
 ## 0.16.3
 
 ### Patch Changes
