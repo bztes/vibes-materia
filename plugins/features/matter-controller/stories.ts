@@ -561,7 +561,7 @@ export default [
 		tab: 'Devices',
 		wide: true,
 		api: {
-			'POST /api/v1/controller/pair': { ok: true, nodeId: 25 },
+			'POST /api/v1/controller/pair': { ok: true, nodeId: 23 },
 			'/api/v1/controller/pair': { state: 'done' },
 			'/api/v1/controller/nodes': {
 				nodes: [

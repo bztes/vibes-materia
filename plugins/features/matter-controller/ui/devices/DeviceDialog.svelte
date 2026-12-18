@@ -17,11 +17,11 @@
 		type DialogTabDef
 	} from '#sdk/device-ui';
 	import { allowed, FULL } from '../access';
-	import { visibleEndpoints } from '../clusters';
+	import { shareEndpoints } from '../clusters';
 	import { linkGroups } from './links';
-	import { allTags, typeName, updateNode, type Node } from '../matter';
+	import { allTags, updateNode, type Node } from '../matter';
 	import LinksEditor from './LinksEditor.svelte';
-	import SharePanel, { type ShareEndpoint } from '../sharing/SharePanel.svelte';
+	import SharePanel from '../sharing/SharePanel.svelte';
 	import TagsInput from '../TagsInput.svelte';
 
 	let {
@@ -86,17 +86,6 @@
 		void run(async () => {
 			await updateNode(d.id, { name, tags: d.tags, ...sharing?.changes() });
 		}, `${name} saved.`);
-	}
-
-	function shareEndpoints(n: Node): ShareEndpoint[] | undefined {
-		const eps = visibleEndpoints(n);
-		return eps.length > 1
-			? eps.map((ep) => ({
-					id: ep.id,
-					label: `${typeName(ep) || 'Part'} · ${ep.id}`,
-					share: ep.share ?? {}
-				}))
-			: undefined;
 	}
 
 	function remove() {
