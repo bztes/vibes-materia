@@ -3,6 +3,7 @@
   what starts it (TimedTrigger, ButtonTrigger, SensorTrigger), then the actions. Only what the
   account may use is offered. Up to `MAX_ACTIONS` actions run in order. An existing one the account
   may run has a Run button in the header: its actions once now, the dialog stays open (`onran`).
+  An existing one also says when it last ran and, if the hub can't run it, why.
 -->
 <script lang="ts">
 	import Play from '@lucide/svelte/icons/play';
@@ -26,7 +27,7 @@
 	import TagsInput from '../TagsInput.svelte';
 	import TimedTrigger from './TimedTrigger.svelte';
 	import { MAX_ACTIONS, draftOf, editable, resolve, type Draft } from './drafts';
-	import { MAX_RULE_TAGS, type Rule } from '../automations';
+	import { MAX_RULE_TAGS, agoText, type Rule } from '../automations';
 	import { ButtonForm, SensorForm, TimedForm } from './triggers.svelte';
 	import { KINDS, actionText, kindOf, whenText, type Kind, type Lists } from './describe';
 
@@ -257,6 +258,14 @@
 				<span class="font-semibold">{whenSummary}</span>
 				<span class="text-muted">→</span>
 				{thenSummary}
+			</p>
+		{/if}
+		{#if start}
+			{#if start.enabled && start.problem}
+				<Notice tone="warn">Not running: {start.problem}</Notice>
+			{/if}
+			<p class="m-0 text-xs text-muted">
+				Last run: {start.lastRun ? agoText(start.lastRun, now) : 'never'}
 			</p>
 		{/if}
 		{#if start && allowed(start.access, FULL)}

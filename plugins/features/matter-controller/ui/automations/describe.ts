@@ -75,6 +75,9 @@ export interface Lists {
 	scenes: Scene[];
 }
 
+/** Why timed automations wait: the hub's clock is not set. */
+export const CLOCK_UNSET = 'The hub’s clock is not set yet – timed automations start once it is.';
+
 /** Something an automation can control: a device or a scene. */
 export const hasTargets = (lists: Lists) => lists.targets.length > 0 || lists.scenes.length > 0;
 

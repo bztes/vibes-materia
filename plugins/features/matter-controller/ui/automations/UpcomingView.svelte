@@ -1,6 +1,6 @@
 <!--
   The timed automations on the hub's clock (schedule.ts), as graphs: each of the next 7 days. The
-  timed tab's Upcoming card (AutomationsWidget); a tap on a run edits its automation (`onedit`).
+  automations page's week view (AutomationsWidget, `?view=week`); a tap on a run edits its automation (`onedit`).
 -->
 <script lang="ts">
 	import { Notice } from '#sdk/device-ui';
