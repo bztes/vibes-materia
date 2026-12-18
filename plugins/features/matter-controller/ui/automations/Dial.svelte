@@ -150,11 +150,11 @@
 		'grid size-6 shrink-0 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-fg';
 </script>
 
-<div class="grid w-30 shrink-0 justify-items-center gap-1">
+<div class="grid w-40 shrink-0 justify-items-center gap-1">
 	<svg
 		bind:this={el}
 		viewBox="0 0 {SIZE} {SIZE}"
-		class="size-30 cursor-grab touch-none rounded-full outline-none select-none focus-visible:ring-2 focus-visible:ring-accent"
+		class="size-40 cursor-grab touch-none rounded-full outline-none select-none focus-visible:ring-2 focus-visible:ring-accent"
 		class:cursor-grabbing={dragging}
 		role="slider"
 		tabindex="0"

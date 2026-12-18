@@ -1,8 +1,10 @@
 <!--
   When a timed automation runs: a time of day, on the days picked – or, set to once, on a date.
+  The days: a preset, or with Custom each of them.
 -->
 <script lang="ts">
 	import { Segmented } from '#sdk/device-ui';
+	import { untrack } from 'svelte';
 	import Dial from './Dial.svelte';
 	import { choice, clockDial, panel, side } from './styles';
 	import { EVERY_DAY, WEEKDAYS, WEEKEND, WORKDAYS, localParts } from '../automations';
@@ -22,6 +24,8 @@
 		{ days: WORKDAYS, label: 'Mon–Fri' },
 		{ days: WEEKEND, label: 'Weekend' }
 	];
+	/** Picking single days: open when the days are none of the presets. */
+	let custom = $state(untrack(() => !DAY_PRESETS.some((p) => p.days === form.days)));
 	const today = $derived(localParts(now).day);
 	const tomorrow = $derived(localParts(now + 86400).day);
 </script>
@@ -60,30 +64,40 @@
 			</div>
 			{#if !form.value}<p class="m-0 text-xs text-warn">That time has passed.</p>{/if}
 		{:else}
-			<div class="grid grid-cols-7 gap-1" role="group" aria-label="Days">
-				{#each [1, 2, 3, 4, 5, 6, 0] as d (d)}
-					{@const on = !!(form.days & (1 << d))}
-					<button
-						type="button"
-						class={choice(on, 'px-0')}
-						aria-label={WEEKDAYS[d]}
-						aria-pressed={on}
-						onclick={() => (form.days ^= 1 << d)}
-						><span class="sm:hidden">{WEEKDAYS[d].slice(0, 2)}</span><span class="hidden sm:inline"
-							>{WEEKDAYS[d]}</span
-						></button
-					>
-				{/each}
-			</div>
-			<div class="grid grid-cols-3 gap-1">
+			<div class="grid grid-cols-4 gap-1" role="group" aria-label="Days">
 				{#each DAY_PRESETS as p (p.days)}
+					{@const on = !custom && form.days === p.days}
 					<button
 						type="button"
-						class={choice(form.days === p.days)}
-						onclick={() => (form.days = p.days)}>{p.label}</button
+						class={choice(on)}
+						aria-pressed={on}
+						onclick={() => ((form.days = p.days), (custom = false))}>{p.label}</button
 					>
 				{/each}
+				<button
+					type="button"
+					class={choice(custom)}
+					aria-pressed={custom}
+					onclick={() => (custom = true)}>Custom</button
+				>
 			</div>
+			{#if custom}
+				<div class="grid grid-cols-7 gap-1" role="group" aria-label="Single days">
+					{#each [1, 2, 3, 4, 5, 6, 0] as d (d)}
+						{@const on = !!(form.days & (1 << d))}
+						<button
+							type="button"
+							class={choice(on, 'px-0')}
+							aria-label={WEEKDAYS[d]}
+							aria-pressed={on}
+							onclick={() => (form.days ^= 1 << d)}
+							><span class="sm:hidden">{WEEKDAYS[d].slice(0, 2)}</span><span
+								class="hidden sm:inline">{WEEKDAYS[d]}</span
+							></button
+						>
+					{/each}
+				</div>
+			{/if}
 			{#if !form.days}<p class="m-0 text-xs text-warn">Pick at least one day.</p>{/if}
 		{/if}
 	</div>

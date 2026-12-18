@@ -4,11 +4,13 @@
   `submit` too, a GNOME-style header bar instead: Cancel, the title, the submit button – no footer
   needed (a destructive action goes at the end of the content).
   Otherwise the same grey header bar with the close button on the right. `actions`: small icon
-  buttons on its left (after Cancel in the header bar with a submit button).
+  buttons on its left (after Cancel in the header bar with a submit button). With `onback` (a
+  screen inside the dialog) a Back button takes Cancel's place.
   With `tabs`, a tab strip under the title: wrap each tab's content in `DialogTab`. All tabs stay
   rendered (hidden), so one Save sends them all; a field that fails validation shows its tab.
 -->
 <script lang="ts">
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import X from '@lucide/svelte/icons/x';
 	import Button from './Button.svelte';
 	import type { Snippet } from 'svelte';
@@ -29,7 +31,8 @@
 		submitDisabled = false,
 		cancel = 'Cancel',
 		tabs,
-		tab = $bindable()
+		tab = $bindable(),
+		onback
 	}: {
 		open?: boolean;
 		title: string;
@@ -49,6 +52,8 @@
 		tabs?: DialogTabDef[];
 		/** The tab shown, the first on every open. */
 		tab?: string;
+		/** A screen inside the dialog: Back (left) instead of Cancel, back to where it came from. */
+		onback?: () => void;
 	} = $props();
 
 	const shownTabs = $derived(tabs && tabs.length > 1 ? tabs : undefined);
@@ -93,7 +98,11 @@
 		class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-border bg-surface-2/50 px-2 py-2"
 	>
 		<div class="flex items-center gap-1 justify-self-start">
-			{#if submit && onsubmit}
+			{#if onback}
+				<Button variant="ghost" class="gap-0.5 pl-1.5" onclick={onback}
+					><ChevronLeft size={18} />Back</Button
+				>
+			{:else if submit && onsubmit}
 				<Button variant="ghost" onclick={closed}>{cancel}</Button>
 			{/if}
 			{@render actions?.()}

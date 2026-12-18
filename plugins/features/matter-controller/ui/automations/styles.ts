@@ -1,12 +1,13 @@
 /** Classes and dial formats shared by the automation dialog's parts. */
 import { timeText } from '../automations';
 
-export const panel = 'flex flex-wrap items-center justify-center gap-x-4 gap-y-3';
-export const side = 'grid min-w-48 flex-1 content-center gap-2';
-/** A toggle-like button; `pad` its horizontal padding. */
+/** A screen's dial (or two) above its choices (`side`), the whole width. */
+export const panel = 'grid justify-items-center gap-5';
+export const side = 'grid w-full gap-2';
+/** A toggle-like button, taller on phones (for a finger); `pad` its horizontal padding. */
 export const choice = (on: boolean, pad = 'px-2') =>
 	[
-		`h-8 min-w-0 truncate rounded-md ${pad} text-xs font-medium ring-1 transition-colors ring-inset`,
+		`h-10 sm:h-8 min-w-0 truncate rounded-md ${pad} text-xs font-medium ring-1 transition-colors ring-inset`,
 		on
 			? 'bg-accent-soft text-accent ring-accent'
 			: 'bg-surface text-muted ring-border-strong hover:text-fg'
@@ -36,3 +37,13 @@ export const durationDial = {
 	}
 };
 export const hint = 'm-0 text-xs text-muted';
+
+/** The overview of a dialog with screens: lines (NavRow) in a list, under a section title. */
+export const list =
+	'grid divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface';
+export const sectionTitle = 'm-0 px-1 text-xs font-semibold tracking-wide text-muted uppercase';
+/** An option in a list, tapped to pick it (`on`: picked). */
+export const optionRow = (on: boolean) => [
+	'flex min-h-12 w-full cursor-pointer items-center gap-3 px-3 py-2 text-left transition-colors disabled:cursor-default disabled:opacity-50',
+	on ? 'bg-accent-soft/50' : 'hover:bg-surface-2/60'
+];

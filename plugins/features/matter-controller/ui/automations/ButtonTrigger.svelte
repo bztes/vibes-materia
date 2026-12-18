@@ -1,6 +1,7 @@
 <!-- What starts a button automation: a button and a gesture. -->
 <script lang="ts">
-	import { Segmented, Select } from '#sdk/device-ui';
+	import { Segmented } from '#sdk/device-ui';
+	import Picker from './Picker.svelte';
 	import { deviceGroups, type Gesture } from '../automations';
 	import { GESTURES, type Lists } from './describe';
 	import type { ButtonForm } from './triggers.svelte';
@@ -10,13 +11,7 @@
 	const groups = $derived(deviceGroups(lists.buttons));
 </script>
 
-<Select
-	aria-label="Button"
-	placeholder="Button…"
-	value={form.button}
-	{groups}
-	onchange={({ currentTarget: { value: v } }) => (form.button = v)}
-/>
+<Picker {groups} value={form.button} label="Button" onpick={(v) => (form.button = v)} />
 {#if form.button}
 	<Segmented
 		label="Gesture"

@@ -1,28 +1,38 @@
 <!--
-  Making or editing a scene (set by the hub, espm_scenes.cpp): which endpoints it switches and how.
-  Opened with `create()` or `edit(scene)`; new members
-  start from the endpoint's current state.
+  Making or editing a scene (set by the hub, espm_scenes.cpp): which endpoints it switches and how,
+  one thing per screen. The overview has its name and a line per device (NavRow) – a tap opens that
+  device's screen: on or off, and whether to set its brightness and warmth. Devices are added and
+  removed on a checklist screen; a new scene starts there, then its overview with Add.
+  Opened with `create()` or `edit(scene)`; new members start from the endpoint's current state.
 -->
 <script lang="ts">
+	import Check from '@lucide/svelte/icons/check';
+	import Lightbulb from '@lucide/svelte/icons/lightbulb';
+	import LightbulbOff from '@lucide/svelte/icons/lightbulb-off';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Users from '@lucide/svelte/icons/users';
 	import {
 		api,
 		Button,
 		ConfirmDialog,
-		Checkbox,
 		Dialog,
-		DialogTab,
 		errorText,
 		Input,
 		Notice,
-		Select,
+		Segmented,
 		Toggle
 	} from '#sdk/device-ui';
+	import type { Snippet } from 'svelte';
 	import { kelvin, WARMTH_TRACK } from '../actions';
 	import Range from '../clusters/Range.svelte';
 	import { CLUSTER, hasCluster } from '../matter';
+	import AddRow from './AddRow.svelte';
+	import NavRow from './NavRow.svelte';
+	import ScreenHeading from './ScreenHeading.svelte';
 	import SharePanel from '../sharing/SharePanel.svelte';
-	import { allowed, FULL } from '../access';
+	import { allowed, FULL, shareLine } from '../access';
 	import {
+		deviceGroups,
 		endpointName,
 		levelToPercent,
 		percentToLevel,
@@ -31,6 +41,7 @@
 		type Member,
 		type Scene
 	} from '../automations';
+	import { list, optionRow, sectionTitle } from './styles';
 
 	let {
 		targets,
@@ -53,23 +64,33 @@
 		mireds?: number;
 	}
 
+	/** The screen shown; `device`: the one of `current`. */
+	type Screen = 'overview' | 'devices' | 'device' | 'sharing';
+
 	let open = $state(false);
 	let editing = $state<Scene>();
 	let name = $state('');
 	let sharing = $state<SharePanel>();
 	let rows = $state<Row[]>([]);
-	let adding = $state('');
+	let screen = $state<Screen>('overview');
+	/** A new one, walked through until its overview. */
+	let guided = $state(false);
+	let current = $state('');
 	let busy = $state(false);
 	let error = $state<string>();
 
 	const epOf = (key: string) => targets.find((t) => t.key === key)?.ep;
-	const unused = $derived(targets.filter((t) => !rows.some((r) => r.key === t.key)));
+	const groups = $derived(deviceGroups(targets));
+	const row = $derived(rows.find((r) => r.key === current));
+	const picked = $derived(new Set(rows.map((r) => r.key)));
+	const full = $derived(rows.length >= MAX_MEMBERS);
 
 	function reset(scene?: Scene) {
 		editing = scene;
 		name = scene?.name ?? '';
-		adding = '';
 		error = undefined;
+		guided = !scene;
+		screen = scene ? 'overview' : 'devices';
 		open = true;
 	}
 
@@ -88,10 +109,12 @@
 		}));
 	}
 
-	/** Add an endpoint as it is now. */
-	function add(key: string) {
+	/** Add an endpoint as it is now, or take it out again. */
+	function toggle(key: string) {
+		const i = rows.findIndex((r) => r.key === key);
+		if (i >= 0) return void rows.splice(i, 1);
 		const ep = epOf(key);
-		if (!ep) return;
+		if (!ep || full) return;
 		rows.push({
 			key,
 			on: ep.on ?? true,
@@ -100,7 +123,29 @@
 				: undefined,
 			mireds: hasCluster(ep, CLUSTER.colorControl) ? (ep.colorTemperature ?? undefined) : undefined
 		});
-		adding = '';
+	}
+
+	function show(to: Screen, key?: string) {
+		error = undefined;
+		if (key !== undefined) current = key;
+		screen = to;
+	}
+
+	function removeRow(key: string) {
+		rows = rows.filter((r) => r.key !== key);
+		show('overview');
+	}
+
+	/** What a member does, in short. */
+	function summary(r: Row) {
+		if (!r.on) return 'Off';
+		return [
+			'On',
+			r.brightness !== undefined && `${r.brightness} %`,
+			r.mireds !== undefined && `${kelvin(r.mireds)} K`
+		]
+			.filter(Boolean)
+			.join(' · ');
 	}
 
 	function members(): Member[] {
@@ -139,127 +184,193 @@
 		});
 	}
 
+	function submit() {
+		if (screen === 'overview') return save();
+		guided = false;
+		show('overview');
+	}
+
 	const remove = (scene: Scene) =>
 		run(() => api(`/api/v1/controller/scenes/${scene.id}`, { method: 'DELETE' }));
+
+	const title = $derived.by(() => {
+		if (screen === 'devices') return 'Devices';
+		if (screen === 'device') return endpointName(targets, ...splitKey(current));
+		if (screen === 'sharing') return 'Sharing';
+		return editing ? editing.name || 'Scene' : 'New scene';
+	});
+	const submitLabel = $derived(
+		screen !== 'overview' ? (guided ? 'Next' : 'Done') : editing ? 'Save' : 'Add'
+	);
+	const submitDisabled = $derived(
+		busy || (screen === 'overview' ? !rows.length || !name.trim() : guided && !rows.length)
+	);
+	/** Back to the overview; none there or on a new one's first screen (Cancel instead). */
+	const back = $derived(screen === 'overview' || guided ? undefined : () => show('overview'));
 </script>
 
-<Dialog
-	bind:open
-	wide
-	title={editing ? 'Edit scene' : 'New scene'}
-	onsubmit={save}
-	submit={editing ? 'Save' : 'Add'}
-	submitDisabled={busy || !rows.length || !name.trim()}
-	tabs={editing
-		? [
-				{ id: 'scene', label: 'Scene' },
-				{ id: 'sharing', label: 'Sharing' }
-			]
-		: undefined}
->
-	<DialogTab id="scene" class="grid gap-3">
-		<label class="grid gap-1 text-sm">
-			<span class="text-muted">Name</span>
-			<Input maxlength={31} bind:value={name} placeholder="e.g. Movie night" required />
-		</label>
-		{#each rows as row, i (row.key)}
+<!-- Whether a device's setting is set by the scene, and to what (`range`). -->
+{#snippet optional(label: string, set: boolean, ontoggle: (on: boolean) => void, range: Snippet)}
+	<div class={list}>
+		<div class="flex min-h-12 items-center gap-3 px-3">
+			<span class="flex-1 text-sm font-medium">{label}</span>
+			<Toggle {label} checked={set} onchange={ontoggle} />
+		</div>
+		<div class="px-3 py-3">
+			{#if set}
+				{@render range()}
+			{:else}
+				<p class="m-0 text-sm text-muted">Stays as it is.</p>
+			{/if}
+		</div>
+	</div>
+{/snippet}
+
+<Dialog bind:open {title} onsubmit={submit} onback={back} submit={submitLabel} {submitDisabled}>
+	<div class="flex flex-1 flex-col gap-5">
+		{#if screen === 'devices'}
+			<ScreenHeading
+				text="Which devices does it set?"
+				hint="Each starts as it is now – adjust it afterwards."
+			/>
+			{#each groups as g, i (i)}
+				<section class="grid gap-1.5">
+					{#if g.label}<h4 class={sectionTitle}>{g.label}</h4>{/if}
+					<div class={list}>
+						{#each g.options as o (o.value)}
+							{@const on = picked.has(o.value)}
+							<button
+								type="button"
+								role="checkbox"
+								aria-checked={on}
+								disabled={!on && full}
+								class={optionRow(on)}
+								onclick={() => toggle(o.value)}
+							>
+								<span
+									class={[
+										'grid size-5 shrink-0 place-items-center rounded-md border',
+										on ? 'border-accent bg-accent text-accent-fg' : 'border-border-strong'
+									]}
+									>{#if on}<Check size={14} strokeWidth={3} />{/if}</span
+								>
+								<span class="grid min-w-0 flex-1 gap-0.5">
+									<span class="truncate text-sm font-medium">{o.label}</span>
+									{#if o.description}<span class="truncate text-xs text-muted">{o.description}</span
+										>{/if}
+								</span>
+							</button>
+						{/each}
+					</div>
+				</section>
+			{/each}
+		{:else if screen === 'device' && row}
 			{@const ep = epOf(row.key)}
-			<div class="grid gap-2 rounded-md border border-border bg-surface p-2 text-sm">
-				<div class="flex items-center gap-2">
-					<Toggle bind:checked={row.on} label="On" />
-					<span class="min-w-0 flex-1 font-medium">
-						{endpointName(targets, ...splitKey(row.key))}
-						<span class="font-normal text-muted">{row.on ? 'on' : 'off'}</span>
-					</span>
-					<Button
-						size="sm"
-						variant="ghost"
-						aria-label="Remove from the scene"
-						onclick={() => rows.splice(i, 1)}>Remove</Button
+			<Segmented
+				label="On or off"
+				bind:value={() => (row.on ? 'on' : 'off'), (v) => (row.on = v === 'on')}
+				options={[
+					{ value: 'on', label: 'On' },
+					{ value: 'off', label: 'Off' }
+				]}
+			/>
+			{#if row.on && ep && hasCluster(ep, CLUSTER.levelControl)}
+				{#snippet brightness()}
+					<Range
+						label="Brightness"
+						format={(v) => `${v} %`}
+						min={1}
+						value={row.brightness!}
+						onchange={(v) => (row.brightness = v)}
+					/>
+				{/snippet}
+				{@render optional(
+					'Set the brightness',
+					row.brightness !== undefined,
+					(c) => (row.brightness = c ? levelToPercent(ep.level ?? 204) : undefined),
+					brightness
+				)}
+			{/if}
+			{#if row.on && ep && hasCluster(ep, CLUSTER.colorControl)}
+				{#snippet warmth()}
+					<Range
+						label="Warmth"
+						format={(k) => `${k} K`}
+						track={WARMTH_TRACK}
+						min={kelvin(ep.colorTempMax || 500)}
+						max={kelvin(ep.colorTempMin || 153)}
+						step={100}
+						value={kelvin(row.mireds!)}
+						onchange={(k) => (row.mireds = Math.round(1e6 / k))}
+					/>
+				{/snippet}
+				{@render optional(
+					'Set the warmth',
+					row.mireds !== undefined,
+					(c) => (row.mireds = c ? (ep.colorTemperature ?? 370) : undefined),
+					warmth
+				)}
+			{/if}
+			<Button
+				variant="ghost"
+				class="mt-auto self-center text-err hover:text-err"
+				onclick={() => removeRow(row.key)}><Trash2 size={16} /> Remove from the scene</Button
+			>
+		{/if}
+
+		{#if editing}
+			<div class="grid gap-4" class:hidden={screen !== 'sharing'}>
+				<SharePanel bind:this={sharing} item={editing} kind="scene" />
+			</div>
+		{/if}
+
+		{#if screen === 'overview'}
+			<label class="grid gap-1.5">
+				<span class={sectionTitle}>Name</span>
+				<Input maxlength={31} bind:value={name} placeholder="e.g. Movie night" required />
+			</label>
+
+			<section class="grid gap-1.5">
+				<h3 class={sectionTitle}>Devices</h3>
+				<div class={list}>
+					{#each rows as r (r.key)}
+						<NavRow
+							icon={r.on ? Lightbulb : LightbulbOff}
+							label={endpointName(targets, ...splitKey(r.key))}
+							value={summary(r)}
+							onclick={() => show('device', r.key)}
+						/>
+					{/each}
+					<AddRow onclick={() => show('devices')}
+						>{rows.length ? 'Add or remove devices' : 'Add devices'}</AddRow
 					>
 				</div>
-				{#if row.on && ep && hasCluster(ep, CLUSTER.levelControl)}
-					<div class="flex items-start gap-2">
-						<Checkbox
-							class="mt-0.5"
-							aria-label="Set the brightness"
-							checked={row.brightness !== undefined}
-							onchange={(e) => (row.brightness = e.currentTarget.checked ? 80 : undefined)}
-						/>
-						{#if row.brightness !== undefined}
-							<div class="flex-1">
-								<Range
-									label="Brightness"
-									format={(v) => `${v} %`}
-									min={1}
-									value={row.brightness}
-									onchange={(v) => (row.brightness = v)}
-								/>
-							</div>
-						{:else}
-							<span class="text-muted">Brightness as it is</span>
-						{/if}
-					</div>
-				{/if}
-				{#if row.on && ep && hasCluster(ep, CLUSTER.colorControl)}
-					<div class="flex items-start gap-2">
-						<Checkbox
-							class="mt-0.5"
-							aria-label="Set the warmth"
-							checked={row.mireds !== undefined}
-							onchange={(e) =>
-								(row.mireds = e.currentTarget.checked ? (ep.colorTemperature ?? 370) : undefined)}
-						/>
-						{#if row.mireds !== undefined}
-							<div class="flex-1">
-								<Range
-									label="Warmth"
-									format={(k) => `${k} K`}
-									track={WARMTH_TRACK}
-									min={kelvin(ep.colorTempMax || 500)}
-									max={kelvin(ep.colorTempMin || 153)}
-									step={100}
-									value={kelvin(row.mireds)}
-									onchange={(k) => (row.mireds = Math.round(1e6 / k))}
-								/>
-							</div>
-						{:else}
-							<span class="text-muted">Warmth as it is</span>
-						{/if}
-					</div>
-				{/if}
-			</div>
-		{/each}
+			</section>
 
-		{#if rows.length < MAX_MEMBERS && unused.length}
-			<label class="grid gap-1 text-sm">
-				<span class="text-muted">Add a device (starts as it is now)</span>
-				<Select placeholder="Device…" bind:value={adding} onchange={() => add(adding)}>
-					{#each unused as t (t.key)}
-						<option value={t.key}>{t.label}</option>
-					{/each}
-				</Select>
-			</label>
-		{/if}
+			{#if editing}
+				<div class={list}>
+					<NavRow
+						icon={Users}
+						label="Sharing"
+						value={shareLine(editing)}
+						onclick={() => show('sharing')}
+					/>
+				</div>
+			{/if}
 
-		{#if !rows.length}
-			<p class="m-0 text-sm text-muted">Add the devices the scene sets.</p>
+			{#if editing && allowed(editing.access, FULL)}
+				{@const scene = editing}
+				<div class="mt-auto">
+					<ConfirmDialog
+						label="Delete scene…"
+						disabled={busy}
+						title="Delete {scene.name}?"
+						confirm="Delete"
+						onconfirm={() => remove(scene)}
+					/>
+				</div>
+			{/if}
 		{/if}
-		{#if editing && allowed(editing.access, FULL)}
-			{@const scene = editing}
-			<ConfirmDialog
-				label="Delete scene…"
-				disabled={busy}
-				title="Delete {scene.name}?"
-				confirm="Delete"
-				onconfirm={() => remove(scene)}
-			/>
-		{/if}
-	</DialogTab>
-	{#if editing}
-		<DialogTab id="sharing">
-			<SharePanel bind:this={sharing} item={editing} kind="scene" />
-		</DialogTab>
-	{/if}
-	{#if error}<div class="mt-3"><Notice tone="err">{error}</Notice></div>{/if}
+		{#if error}<Notice tone="err">{error}</Notice>{/if}
+	</div>
 </Dialog>

@@ -57,6 +57,10 @@ export type Item = Owned & { id: number; name: string };
 export const isShared = (share: Share | undefined) =>
 	Object.values(share ?? {}).some((level) => level !== NONE);
 
+/** Whose it is or whether it is shared, in short (a dialog's Sharing line). */
+export const shareLine = (item: Owned) =>
+	!item.mine ? `From ${item.owner}` : isShared(item.share) ? 'Shared with others' : 'Only you';
+
 export type ResourceKind = 'device' | 'scene' | 'automation';
 
 /** What each level means for each kind of thing. */

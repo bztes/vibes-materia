@@ -1,28 +1,27 @@
 <!--
-  Makes or edits an automation of one kind (its tab's): the name and tags in a card of their own,
-  what starts it (TimedTrigger, ButtonTrigger, SensorTrigger), then the actions. Only what the
-  account may use is offered. Up to `MAX_ACTIONS` actions run in order. An existing one the account
-  may run has a Run button in the header: its actions once now, the dialog stays open (`onran`).
-  An existing one also says when it last ran and, if the hub can't run it, why.
+  Makes or edits an automation of one kind (its tab's), one thing per screen. The overview lists
+  what starts it and its actions as lines (NavRow), a tap opens that one's screen – what starts it
+  (TimedTrigger, ButtonTrigger, SensorTrigger), an action (ActionEditor), who it is shared with –
+  and Back or Done return; below them its name and tags. A new one walks through it first: what
+  starts it, its first action, then the overview with Add. Up to `MAX_ACTIONS` actions run in order.
+  Only what the account may use is offered. An existing one the account may run has Run on the
+  overview: its actions once now, the dialog stays open (`onran`). It also says when it last ran
+  and, if the hub can't run it, why.
 -->
 <script lang="ts">
 	import Play from '@lucide/svelte/icons/play';
-	import Plus from '@lucide/svelte/icons/plus';
-	import {
-		api,
-		Button,
-		ConfirmDialog,
-		Dialog,
-		DialogTab,
-		errorText,
-		Input,
-		Notice
-	} from '#sdk/device-ui';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Users from '@lucide/svelte/icons/users';
+	import Zap from '@lucide/svelte/icons/zap';
+	import { api, Button, ConfirmDialog, Dialog, errorText, Input, Notice } from '#sdk/device-ui';
 	import { untrack } from 'svelte';
 	import ActionEditor from './ActionEditor.svelte';
+	import AddRow from './AddRow.svelte';
 	import ButtonTrigger from './ButtonTrigger.svelte';
+	import NavRow from './NavRow.svelte';
+	import ScreenHeading from './ScreenHeading.svelte';
 	import SharePanel from '../sharing/SharePanel.svelte';
-	import { allowed, EDIT, FULL, RUN } from '../access';
+	import { allowed, EDIT, FULL, RUN, shareLine } from '../access';
 	import SensorTrigger from './SensorTrigger.svelte';
 	import TagsInput from '../TagsInput.svelte';
 	import TimedTrigger from './TimedTrigger.svelte';
@@ -30,6 +29,7 @@
 	import { MAX_RULE_TAGS, agoText, type Rule } from '../automations';
 	import { ButtonForm, SensorForm, TimedForm } from './triggers.svelte';
 	import { KINDS, actionText, kindOf, whenText, type Kind, type Lists } from './describe';
+	import { list, sectionTitle } from './styles';
 
 	let {
 		rule,
@@ -52,7 +52,7 @@
 		now?: number;
 		onclose: () => void;
 		onsaved: (text: string) => void;
-		/** Run with the header's Run button (its last run changed). */
+		/** Run with the overview's Run button (its last run changed). */
 		onran?: () => void;
 	} = $props();
 
@@ -88,6 +88,13 @@
 	/** Kept as they are. */
 	const hidden = start?.actions.filter((a) => !editable(a)) ?? [];
 
+	/** The screen shown; `action`: the one of `current`. */
+	type Screen = 'overview' | 'when' | 'action' | 'sharing';
+	let screen = $state<Screen>(start ? 'overview' : 'when');
+	/** A new one, walked through until its overview. */
+	let guided = $state(!start);
+	let current = $state(untrack(() => drafts[0].id));
+
 	let busy = $state(false);
 	let error = $state<string>();
 	let ran = $state<string>();
@@ -96,18 +103,77 @@
 	const resolved = $derived(drafts.map((d) => resolve(d, lists, held)));
 	const canAdd = $derived(drafts.length + hidden.length < MAX_ACTIONS);
 	const actionReady = $derived(resolved.every((r) => r.action));
-
-	const whenSummary = $derived(trigger && whenText(trigger, lists, now));
-	const thenSummary = $derived(
-		actionReady ? resolved.map((r) => actionText(r.action!, lists)).join(', ') : undefined
+	const index = $derived(
+		Math.max(
+			0,
+			drafts.findIndex((d) => d.id === current)
+		)
 	);
 
-	const addAction = () => drafts.push(draftOf(undefined, lists));
-	const removeAction = (id: number) => (drafts = drafts.filter((d) => d.id !== id));
+	const whenSummary = $derived(trigger && whenText(trigger, lists, now));
+
+	/** What the screen asks, under the title bar. */
+	const QUESTION: Record<Kind, string> = {
+		timed: 'When should it run?',
+		button: 'Which button starts it?',
+		value: 'Which sensor starts it?'
+	};
+
+	const title = $derived.by(() => {
+		if (screen === 'when') return 'When';
+		if (screen === 'action') return drafts.length > 1 ? `Action ${index + 1}` : 'Then';
+		if (screen === 'sharing') return 'Sharing';
+		if (!start) return `New ${kindDef.title.toLowerCase()} automation`;
+		return start.name || 'Automation';
+	});
+	const submitLabel = $derived.by(() => {
+		if (screen !== 'overview') return guided ? 'Next' : 'Done';
+		if (readOnly) return undefined;
+		return start ? 'Save' : 'Add';
+	});
+	const submitDisabled = $derived.by(() => {
+		if (busy) return true;
+		if (screen === 'overview') return !trigger || !actionReady;
+		if (screen === 'when') return !trigger;
+		if (screen === 'action') return !resolved[index]?.action;
+		return false;
+	});
+	/** Back to where the screen came from; none on the first one (Cancel instead). */
+	const back = $derived.by(() => {
+		if (screen === 'overview' || (guided && screen === 'when')) return undefined;
+		return () => {
+			error = undefined;
+			screen = guided ? 'when' : 'overview';
+		};
+	});
+
+	function show(to: Screen, id?: number) {
+		error = ran = undefined;
+		if (id !== undefined) current = id;
+		screen = to;
+	}
+
+	function addAction() {
+		const d = draftOf(undefined, lists);
+		drafts.push(d);
+		show('action', d.id);
+	}
+
+	function removeAction(id: number) {
+		drafts = drafts.filter((d) => d.id !== id);
+		show('overview');
+	}
 
 	function close() {
 		open = false;
 		onclose();
+	}
+
+	function submit() {
+		if (screen === 'overview') return save();
+		if (guided && screen === 'when') return show('action', drafts[0].id);
+		guided = false;
+		show('overview');
 	}
 
 	async function run(fn: () => Promise<unknown>, done: string) {
@@ -168,121 +234,146 @@
 			() => api(`/api/v1/controller/automations/${id}`, { method: 'DELETE' }),
 			'Automation deleted.'
 		);
-
-	const card = 'grid gap-3 rounded-xl border border-border bg-surface-2/40 p-3';
-	const cardHead = 'flex min-h-7 items-center justify-between gap-2';
-	const cardTitle =
-		'flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted uppercase';
 </script>
 
 <Dialog
 	bind:open
-	wide
-	title="{start ? 'Edit' : 'New'} {kindDef.title.toLowerCase()} automation"
-	onsubmit={save}
+	{title}
+	onsubmit={submit}
 	onclose={close}
-	submit={readOnly ? undefined : start ? 'Save' : 'Add'}
-	submitDisabled={busy || !trigger || !actionReady}
-	tabs={start
-		? [
-				{ id: 'automation', label: 'Automation' },
-				{ id: 'sharing', label: 'Sharing' }
-			]
-		: undefined}
+	onback={back}
+	submit={submitLabel}
+	{submitDisabled}
 >
-	{#snippet actions()}
-		{#if start && allowed(start.access, RUN)}
-			<Button
-				variant="ghost"
-				size="icon"
-				class="text-muted hover:text-fg"
-				aria-label="Run now"
-				title="Run now"
-				disabled={busy}
-				onclick={() => runNow(start.id)}><Play size={16} /></Button
-			>
-		{/if}
-	{/snippet}
-	<DialogTab id="automation" class="grid gap-3">
-		<section class="{card} sm:grid-cols-2" aria-label="Name and tags">
-			<label class="grid content-start gap-1">
-				<span class={cardTitle}>Name</span>
-				<Input maxlength={31} bind:value={name} placeholder="Optional, e.g. Morning" />
-			</label>
-			<div class="grid content-start gap-1">
-				<span class={cardTitle}>Tags</span>
-				<TagsInput bind:tags known={knownTags} max={MAX_RULE_TAGS} id="espm-rule-tags" />
-			</div>
-		</section>
-		{#if readOnly}
-			<Notice tone="info"
-				>{start?.owner} shared this automation with you to look at, not to change.</Notice
-			>
-		{/if}
-		<section class={card} aria-label="When">
-			<header class={cardHead}>
-				<span class={cardTitle}><kindDef.icon size={14} /> When</span>
-			</header>
+	<div class="flex flex-1 flex-col gap-5">
+		<!-- What starts it -->
+		<div class="grid gap-5" class:hidden={screen !== 'when'}>
+			<ScreenHeading text={QUESTION[kind]} hint={guided ? 'Step 1 of 2' : undefined} />
 			{#if form instanceof TimedForm}
 				<TimedTrigger {form} {now} />
 			{:else if form instanceof SensorForm}
 				<SensorTrigger {form} {lists} />
 			{:else}
-				<ButtonTrigger {form} {lists} />
+				<div class="grid gap-3"><ButtonTrigger {form} {lists} /></div>
 			{/if}
-		</section>
-		<section class={card} aria-label="Then">
-			<header class={cardHead}>
-				<span class={cardTitle}>Then</span>
-			</header>
-			{#each drafts as d, i (d.id)}
-				{#if i}<hr class="m-0 border-border" />{/if}
-				<ActionEditor
-					bind:draft={drafts[i]}
-					resolved={resolved[i]}
-					{lists}
-					label="Action {i + 1}"
-					onremove={drafts.length > 1 ? () => removeAction(d.id) : undefined}
-				/>
-			{/each}
-			{#if canAdd}
-				<button
-					type="button"
-					class="flex items-center justify-center gap-1.5 rounded-md border border-dashed border-border-strong py-1.5 text-xs font-medium text-muted hover:border-accent hover:text-accent"
-					onclick={addAction}><Plus size={14} /> Add action</button
-				>
-			{/if}
-		</section>
-		{#if whenSummary && thenSummary}
-			<p class="m-0 rounded-lg bg-accent-soft/60 px-3 py-2 text-sm" aria-live="polite">
-				<span class="font-semibold">{whenSummary}</span>
-				<span class="text-muted">→</span>
-				{thenSummary}
-			</p>
-		{/if}
+		</div>
+
+		<!-- An action: all stay rendered, so each keeps its place in the list. -->
+		{#each drafts as d, i (d.id)}
+			<div
+				class="flex flex-1 flex-col gap-5"
+				class:hidden={screen !== 'action' || current !== d.id}
+			>
+				<ScreenHeading text="What should happen?" hint={guided ? 'Step 2 of 2' : undefined} />
+				<ActionEditor bind:draft={drafts[i]} resolved={resolved[i]} {lists} />
+				{#if drafts.length > 1 && !readOnly}
+					<Button
+						variant="ghost"
+						class="mt-auto justify-self-center text-err hover:text-err"
+						onclick={() => removeAction(d.id)}><Trash2 size={16} /> Remove this action</Button
+					>
+				{/if}
+			</div>
+		{/each}
+
 		{#if start}
-			{#if start.enabled && start.problem}
+			<div class="grid gap-4" class:hidden={screen !== 'sharing'}>
+				<SharePanel bind:this={sharing} item={start} kind="automation" />
+			</div>
+		{/if}
+
+		{#if screen === 'overview'}
+			{#if start?.enabled && start.problem}
 				<Notice tone="warn">Not running: {start.problem}</Notice>
 			{/if}
-			<p class="m-0 text-xs text-muted">
-				Last run: {start.lastRun ? agoText(start.lastRun, now) : 'never'}
-			</p>
+			{#if readOnly}
+				<Notice tone="info"
+					>{start?.owner} shared this automation with you to look at, not to change.</Notice
+				>
+			{/if}
+
+			<section class="grid gap-1.5">
+				<h3 class={sectionTitle}>When</h3>
+				<div class={list}>
+					<NavRow
+						icon={kindDef.icon}
+						value={whenSummary}
+						placeholder="Not set yet"
+						warn
+						onclick={() => show('when')}
+					/>
+				</div>
+			</section>
+
+			<section class="grid gap-1.5">
+				<h3 class={sectionTitle}>Then</h3>
+				<div class={list}>
+					{#each drafts as d, i (d.id)}
+						{@const action = resolved[i].action}
+						<NavRow
+							icon={Zap}
+							value={action && actionText(action, lists)}
+							placeholder="Pick a device or scene"
+							warn
+							onclick={() => show('action', d.id)}
+						/>
+					{/each}
+					{#if canAdd && !readOnly}
+						<AddRow onclick={addAction}>Add action</AddRow>
+					{/if}
+				</div>
+			</section>
+
+			<section class="grid gap-3 sm:grid-cols-2">
+				<label class="grid content-start gap-1.5">
+					<span class={sectionTitle}>Name</span>
+					<Input
+						maxlength={31}
+						bind:value={name}
+						placeholder={whenSummary ?? 'e.g. Morning'}
+						disabled={readOnly}
+					/>
+				</label>
+				<div class="grid content-start gap-1.5">
+					<span class={sectionTitle}>Tags</span>
+					<TagsInput bind:tags known={knownTags} max={MAX_RULE_TAGS} id="espm-rule-tags" />
+				</div>
+			</section>
+
+			{#if start}
+				<div class={list}>
+					<NavRow
+						icon={Users}
+						label="Sharing"
+						value={shareLine(start)}
+						onclick={() => show('sharing')}
+					/>
+					<NavRow label="Last run" value={start.lastRun ? agoText(start.lastRun, now) : 'Never'}>
+						{#snippet trailing()}
+							{#if allowed(start.access, RUN)}
+								<Button variant="secondary" disabled={busy} onclick={() => runNow(start.id)}
+									><Play size={16} /> Run now</Button
+								>
+							{/if}
+						{/snippet}
+					</NavRow>
+				</div>
+			{/if}
+
+			{#if start && allowed(start.access, FULL)}
+				<div class="mt-auto">
+					<ConfirmDialog
+						label="Delete automation…"
+						disabled={busy}
+						title="Delete this automation?"
+						confirm="Delete"
+						onconfirm={() => remove(start.id)}
+					/>
+				</div>
+			{/if}
 		{/if}
-		{#if start && allowed(start.access, FULL)}
-			<ConfirmDialog
-				label="Delete automation…"
-				disabled={busy}
-				title="Delete this automation?"
-				confirm="Delete"
-				onconfirm={() => remove(start.id)}
-			/>
-		{/if}
-	</DialogTab>
-	{#if start}
-		<DialogTab id="sharing">
-			<SharePanel bind:this={sharing} item={start} kind="automation" />
-		</DialogTab>
-	{/if}
-	{#if error}<div class="mt-3"><Notice tone="err">{error}</Notice></div>
-	{:else if ran}<div class="mt-3"><Notice tone="ok">{ran}</Notice></div>{/if}
+
+		{#if error}<Notice tone="err">{error}</Notice>
+		{:else if ran}<Notice tone="ok">{ran}</Notice>{/if}
+	</div>
 </Dialog>
