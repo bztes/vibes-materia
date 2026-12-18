@@ -19,24 +19,38 @@ import {
 } from '../automations';
 import { watchesFor } from './watches';
 
-/** What starts automations, a tab each: a time (repeating or once), a button or a sensor. */
+/** What starts automations, a list each (`?kind=<slug>`, its tile on the automations page names it
+ *  `plural`): a time (repeating or once), a button or a sensor. */
 export type Kind = 'timed' | 'button' | 'value';
-export const KINDS: { id: Kind; title: string; text: string; icon: typeof Clock }[] = [
+export const KINDS: {
+	id: Kind;
+	slug: string;
+	title: string;
+	plural: string;
+	text: string;
+	icon: typeof Clock;
+}[] = [
 	{
 		id: 'timed',
+		slug: 'timed',
 		title: 'Timed',
+		plural: 'Timed',
 		text: 'At a time of day, on the days you pick or once.',
 		icon: Clock
 	},
 	{
 		id: 'button',
+		slug: 'buttons',
 		title: 'Button',
+		plural: 'Buttons',
 		text: 'When a button of a switch or remote is pressed.',
 		icon: MousePointerClick
 	},
 	{
 		id: 'value',
+		slug: 'sensors',
 		title: 'Sensor',
+		plural: 'Sensors',
 		text: 'When a sensor value crosses a limit or changes state.',
 		icon: Gauge
 	}

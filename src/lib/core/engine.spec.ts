@@ -80,13 +80,9 @@ describe('hub', () => {
 		expect(a.pages.map((p) => p.id)).toEqual(['dashboard', 'automations', 'settings']);
 		const shown = (page: string) =>
 			a.widgets.filter((w) => w.page === page && w.access === 'account').map((w) => w.file);
-		expect(shown('automations')).toEqual(Array(3).fill('automations/AutomationsWidget.svelte'));
-		// A tab per kind of automation.
-		expect(
-			a.widgets
-				.filter((w) => w.file === 'automations/AutomationsWidget.svelte')
-				.map((w) => w.props?.kind)
-		).toEqual(['timed', 'button', 'value']);
+		// One widget, no tabs: it opens each kind's list itself.
+		expect(shown('automations')).toEqual(['automations/AutomationsWidget.svelte']);
+		expect(a.widgets.find((w) => w.page === 'automations')?.tab).toBeUndefined();
 		// Scenes are in the dashboard's groups, not on a page of their own.
 		expect(a.widgets.find((w) => w.file === 'dashboard/DashboardWidget.svelte')?.props).toEqual({
 			scenes: true

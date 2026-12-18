@@ -692,25 +692,15 @@ export default defineFeature({
 				path: '/automations',
 				order: 2
 			});
-			out.ui(
-				// One tab per kind of automation.
-				...(
-					[
-						['timed', 'Timed'],
-						['button', 'Buttons'],
-						['value', 'Sensors']
-					] as const
-				).map(([kind, tab], i) => ({
-					page: 'automations',
-					file: 'automations/AutomationsWidget.svelte',
-					title: tab,
-					tab,
-					plain: true,
-					order: 1 + i,
-					access: 'account' as const,
-					props: { kind }
-				}))
-			);
+			// One widget: a tile per kind of automation, opening its list (`?kind=`).
+			out.ui({
+				page: 'automations',
+				file: 'automations/AutomationsWidget.svelte',
+				title: 'Automations',
+				plain: true,
+				order: 1,
+				access: 'account'
+			});
 		}
 		if (settings.dashboard) {
 			out.page({

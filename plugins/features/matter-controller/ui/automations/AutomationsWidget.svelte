@@ -1,8 +1,10 @@
 <!--
   Automations the account may see (its own and those shared with it), run by the hub
   (espm_automations.cpp): a time (repeating or once), a button of a Matter switch or a sensor
-  value controls devices or scenes. One kind per list (a tab each), a card per tag; timed ones
-  also show as the coming week (UpcomingView, its own card). Made and edited in AutomationDialog.
+  value controls devices or scenes. Without a kind (`?kind=<slug>`, or the `kind` prop) the page
+  shows a tile per kind and the next timed runs (AutomationsOverview); with one, its list, a card
+  per tag; timed ones also show as the coming week (UpcomingView, its own card). Made and edited
+  in AutomationDialog.
   Only what the account may control is offered. A plain widget: it draws its own cards (Card); the "+" (AddMenu, the same on every
   page of the controller) goes into the page header, without one (a preview) above the cards.
 -->
@@ -16,12 +18,15 @@
 		Input,
 		Notice,
 		pageHeader,
+		route,
 		Toggle
 	} from '#sdk/device-ui';
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import Users from '@lucide/svelte/icons/users';
 	import AddMenu from '../AddMenu.svelte';
 	import { allowed, EDIT, isShared, RUN } from '../access';
 	import AutomationDialog from './AutomationDialog.svelte';
+	import AutomationsOverview from './AutomationsOverview.svelte';
 	import UpcomingView from './UpcomingView.svelte';
 	import { AutomationData } from './data.svelte';
 	import { allTags } from '../matter';
@@ -37,7 +42,12 @@
 	} from './describe';
 	import { hubClock } from './schedule';
 
-	let { kind }: { kind: Kind } = $props();
+	let { kind: fixed }: { kind?: Kind } = $props();
+
+	/** The kind's list, or none: the overview. */
+	const kind = $derived(fixed ?? KINDS.find((k) => k.slug === route.query.get('kind'))?.id);
+	const listHref = $derived(`#${route.path}`);
+	const kindHref = (k: Kind) => `#${route.path}?kind=${KINDS.find((d) => d.id === k)!.slug}`;
 
 	const data = new AutomationData();
 	const { rules, nodes } = data;
@@ -139,10 +149,9 @@
 	});
 
 	const targets = $derived(hasTargets(lists));
-	const missing = $derived(missingFor(lists, kind));
+	const missing = $derived(kind && missingFor(lists, kind));
 	/** Something to control, and for buttons and sensors something to start them. */
 	const canControl = $derived(targets && !missing);
-	// `kind` can be unset while the page tears down (leaving it): fall back to the first.
 	const kindDef = $derived(KINDS.find((k) => k.id === kind) ?? KINDS[0]);
 
 	/** No page header (a preview): the "+" goes above the cards. */
@@ -198,8 +207,31 @@
 	</li>
 {/snippet}
 
-{#if rules.current && nodes.current}
+{#if rules.current && nodes.current && !kind}
 	<div class="grid gap-4">
+		{#if !inHeader}<div class="flex justify-end">{@render add()}</div>{/if}
+		{#if status && !editing}<Notice tone={status.tone}>{status.text}</Notice>{/if}
+		<AutomationsOverview
+			rules={rules.current.rules}
+			{lists}
+			clock={rules.current.clock}
+			{kindHref}
+			onedit={(rule) => (editing = rule)}
+		/>
+	</div>
+{:else if rules.current && nodes.current}
+	<div class="grid gap-4">
+		{#if !fixed}
+			<!-- eslint-disable svelte/no-navigation-without-resolve -- a hash route of the device web interface -->
+			<a
+				href={listHref}
+				class="-ml-1 flex w-fit items-center gap-1 rounded text-sm font-medium text-muted no-underline hover:text-fg"
+			>
+				<ChevronLeft size={16} /> Automations
+			</a>
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
+		{/if}
+		<h2 class="m-0 text-lg font-semibold">{kindDef.plural}</h2>
 		<!-- Above the cards: the hub's unset clock, search, adding. -->
 		{#if (timed && !rules.current.clock.synced) || ruleList.length > 4 || !inHeader}
 			<div class="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">

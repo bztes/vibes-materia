@@ -622,18 +622,24 @@ export default [
 			}
 		}
 	},
-	// A tab per kind of automation, all from the same hub.
+	// The page's tiles and upcoming runs, and the list of each kind, all from the same hub.
+	{
+		name: 'Automations',
+		page: 'automations',
+		component: AutomationsWidget,
+		plain: true,
+		api: AUTOMATIONS_API
+	},
 	...(
 		[
 			['timed', 'Timed'],
 			['button', 'Buttons'],
 			['value', 'Sensors']
 		] as const
-	).map(([kind, tab]) => ({
-		name: tab,
+	).map(([kind, name]) => ({
+		name,
 		page: 'automations',
 		component: AutomationsWidget,
-		tab,
 		plain: true,
 		props: { kind },
 		api: AUTOMATIONS_API
@@ -642,7 +648,6 @@ export default [
 		name: 'Buttons (no switch, no clock)',
 		page: 'automations',
 		component: AutomationsWidget,
-		tab: 'Buttons',
 		plain: true,
 		props: { kind: 'button' },
 		api: {
