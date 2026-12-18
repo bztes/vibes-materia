@@ -71,6 +71,8 @@
 	const current = $derived(onAccount ? undefined : (shown.find((p) => onPage(p.path)) ?? home));
 	/** The page list (sidebar, drawer below md), once there are pages to tell apart. */
 	const showNav = $derived(authed && !mustChange && shown.length > 1 && !!home);
+	/** The header names the page after the hub's name, except on the dashboard. */
+	const titled = $derived(showNav && (onAccount || current?.path !== '/'));
 	const onCurrent = $derived(allowed.filter((w) => w.page === current?.id));
 
 	const slug = (tab: string) => tab.toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -332,14 +334,12 @@
 				</Button>
 			{/if}
 			<div class="flex min-w-0 items-center gap-2">
-				<a href="#/" class="flex shrink-0 items-center gap-2 text-fg no-underline">
-					<span
-						class="grid size-7 place-items-center rounded-lg bg-accent text-sm font-bold text-accent-fg"
-						>{name.slice(0, 1).toUpperCase()}</span
-					>
-					<span class={['font-semibold', showNav && 'max-sm:hidden']}>{name}</span>
-				</a>
-				{#if showNav}
+				<a
+					href="#/"
+					class={['shrink-0 font-semibold text-fg no-underline', titled && 'max-sm:hidden']}
+					>{name}</a
+				>
+				{#if titled}
 					<h1 class="m-0 flex min-w-0 items-center gap-2 text-base font-semibold">
 						<span class="text-muted max-sm:hidden" aria-hidden="true">/</span>
 						{#if onAccount}
