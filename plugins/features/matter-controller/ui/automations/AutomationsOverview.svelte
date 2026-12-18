@@ -1,11 +1,11 @@
 <!--
-  The automations page without a kind (AutomationsWidget): a tile per kind, opening its list
-  (`kindHref`), and the next runs of the timed ones on the hub's clock (schedule.ts); a tap on a
-  run edits its automation (`onedit`).
+  The automations page without a kind (AutomationsWidget): first the next runs of the timed ones on
+  the hub's clock (schedule.ts), a row of tiles that scrolls sideways, a tap editing the automation
+  (`onedit`); then a tile per kind, opening its list (`kindHref`).
 -->
 <script lang="ts">
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import { Card, Notice } from '#sdk/device-ui';
+	import { Notice } from '#sdk/device-ui';
 	import { inText, timeText, type Clock, type Rule } from '../automations';
 	import { KINDS, actionText, kindOf, whenText, type Kind, type Lists } from './describe';
 	import { DAY, hubClock, runs, weekdayIn } from './schedule';
@@ -54,6 +54,43 @@
 </script>
 
 <div class="grid gap-4">
+	<section class="grid min-w-0 gap-2">
+		<h2 class="m-0 text-xs font-semibold tracking-wide text-muted uppercase">Upcoming</h2>
+		{#if !hubTime.synced && hasTimed}
+			<Notice tone="warn"
+				>The hub’s clock is not set yet – timed automations start once it is.</Notice
+			>
+		{:else if next.length}
+			<ul class="m-0 flex snap-x list-none gap-3 overflow-x-auto p-0 pb-1">
+				{#each next as run, i (i)}
+					<li class="w-52 shrink-0 snap-start">
+						<button
+							type="button"
+							class="grid h-full w-full cursor-pointer gap-2 rounded-2xl border border-border bg-surface p-4 text-left text-fg shadow-card transition-colors hover:bg-surface-2"
+							onclick={() => onedit(run.rule)}
+						>
+							<span class="flex items-baseline gap-2 tabular-nums">
+								<span class="text-lg font-semibold">{timeText(run.minute)}</span>
+								<span class="text-xs text-muted">{dayText(run.day)}</span>
+								{#if run.in < DAY}
+									<span class="ml-auto text-xs text-muted">{inText(run.in * 60)}</span>
+								{/if}
+							</span>
+							<span class="grid min-w-0 gap-0.5 text-sm">
+								<span class="truncate font-semibold">{name(run.rule)}</span>
+								<span class="truncate text-xs text-muted"
+									>{run.rule.actions.map((a) => actionText(a, lists)).join(', ')}</span
+								>
+							</span>
+						</button>
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<p class="m-0 text-sm text-muted">No timed automation runs in the coming week.</p>
+		{/if}
+	</section>
+
 	<div class="grid gap-3 sm:grid-cols-3">
 		{#each KINDS as k (k.id)}
 			{@const c = counts[k.id]}
@@ -91,40 +128,4 @@
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		{/each}
 	</div>
-
-	<Card title="Upcoming" wide>
-		{#if !hubTime.synced && hasTimed}
-			<Notice tone="warn"
-				>The hub’s clock is not set yet – timed automations start once it is.</Notice
-			>
-		{:else if next.length}
-			<ul class="m-0 grid list-none gap-1.5 p-0">
-				{#each next as run, i (i)}
-					<li>
-						<button
-							type="button"
-							class="flex w-full cursor-pointer items-center gap-3 rounded-lg border border-border bg-surface-2/50 px-3 py-2 text-left hover:bg-surface-2"
-							onclick={() => onedit(run.rule)}
-						>
-							<span class="grid w-20 shrink-0 text-sm tabular-nums">
-								<span class="font-semibold">{timeText(run.minute)}</span>
-								<span class="text-xs text-muted">{dayText(run.day)}</span>
-							</span>
-							<span class="grid min-w-0 flex-1 gap-0.5 text-sm">
-								<span class="truncate font-semibold">{name(run.rule)}</span>
-								<span class="truncate text-xs text-muted"
-									>{run.rule.actions.map((a) => actionText(a, lists)).join(', ')}</span
-								>
-							</span>
-							{#if run.in < DAY}
-								<span class="shrink-0 text-xs text-muted tabular-nums">{inText(run.in * 60)}</span>
-							{/if}
-						</button>
-					</li>
-				{/each}
-			</ul>
-		{:else}
-			<p class="m-0 text-sm text-muted">No timed automation runs in the coming week.</p>
-		{/if}
-	</Card>
 </div>
