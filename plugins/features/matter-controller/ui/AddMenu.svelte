@@ -1,7 +1,7 @@
 <!--
   The "+" of the controller's pages (dashboard, automations, devices), the same on each: asks
   first what to add – a scene, an automation of each kind, (device managers) a paired device – as tiles in
-  a dialog, then opens its dialog. What can't be added now stays there, disabled with its reason.
+  a dialog, grouped by what they are, then opens its dialog. What can't be added now stays there, disabled with its reason.
   Fetches what it needs when opened.
 -->
 <script lang="ts">
@@ -37,6 +37,11 @@
 		onclick: () => void;
 		/** Why it can't be added now. */
 		disabled?: string;
+	}
+
+	interface Group {
+		title: string;
+		items: Item[];
 	}
 
 	interface Loaded {
@@ -83,39 +88,52 @@
 		return missingFor(lists, kind);
 	}
 
-	const items = $derived.by((): Item[] => {
-		const items: Item[] = [];
+	const groups = $derived.by((): Group[] => {
+		const groups: Group[] = [];
 		if (automations) {
 			const wait = error ?? 'Loading…';
-			items.push(
+			groups.push(
 				{
-					label: 'New scene',
-					description: 'Several devices at once, e.g. “Movie night”',
-					icon: Sparkles,
-					onclick: () => sceneDialog?.create(),
-					disabled: loaded ? sceneMissing(loaded) : wait
+					title: 'Scenes',
+					items: [
+						{
+							label: 'New scene',
+							description: 'Several devices at once, e.g. “Movie night”',
+							icon: Sparkles,
+							onclick: () => sceneDialog?.create(),
+							disabled: loaded ? sceneMissing(loaded) : wait
+						}
+					]
 				},
-				...KINDS.map((k) => ({
-					label: `${k.title} automation`,
-					description: k.text,
-					icon: k.icon,
-					onclick: () => (automation = k.id),
-					disabled: loaded ? automationMissing(loaded, k.id) : wait
-				}))
+				{
+					title: 'Automations',
+					items: KINDS.map((k) => ({
+						label: `${k.title} automation`,
+						description: k.text,
+						icon: k.icon,
+						onclick: () => (automation = k.id),
+						disabled: loaded ? automationMissing(loaded, k.id) : wait
+					}))
+				}
 			);
 		}
 		if (can('devices'))
-			items.push({
-				label: 'Pair device',
-				description: 'A new Matter device, with its pairing code',
-				icon: PlugZap,
-				onclick: () => (pairing = true)
+			groups.push({
+				title: 'Devices',
+				items: [
+					{
+						label: 'Pair device',
+						description: 'A new Matter device, with its pairing code',
+						icon: PlugZap,
+						onclick: () => (pairing = true)
+					}
+				]
 			});
-		return items;
+		return groups;
 	});
 </script>
 
-{#if items.length}
+{#if groups.length}
 	<Button
 		size="icon"
 		variant="ghost"
@@ -126,23 +144,36 @@
 		onclick={show}><Plus size={18} /></Button
 	>
 	<Dialog bind:open title="Add">
-		<div class="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-2">
-			{#each items as item (item.label)}
-				<button
-					type="button"
-					disabled={!!item.disabled}
-					class="flex min-h-28 cursor-pointer flex-col items-start gap-2 rounded-xl border border-border bg-surface p-3 text-left transition-colors hover:border-accent/40 hover:bg-accent-soft/50 disabled:cursor-default disabled:opacity-50 disabled:hover:border-border disabled:hover:bg-surface"
-					onclick={() => {
-						open = false;
-						item.onclick();
-					}}
-				>
-					<span class="grid size-10 place-items-center rounded-full bg-accent-soft text-accent">
-						<item.icon size={20} />
-					</span>
-					<span class="text-base font-semibold">{item.label}</span>
-					<span class="text-xs text-muted">{item.disabled ?? item.description}</span>
-				</button>
+		<div class="flex flex-col gap-4">
+			{#each groups as group (group.title)}
+				<section class="flex flex-col gap-2">
+					{#if groups.length > 1}
+						<h3 class="m-0 text-xs font-semibold tracking-wide text-muted uppercase">
+							{group.title}
+						</h3>
+					{/if}
+					<div class="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-2">
+						{#each group.items as item (item.label)}
+							<button
+								type="button"
+								disabled={!!item.disabled}
+								class="flex min-h-28 cursor-pointer flex-col items-start gap-2 rounded-xl border border-border bg-surface p-3 text-left transition-colors hover:border-accent/40 hover:bg-accent-soft/50 disabled:cursor-default disabled:opacity-50 disabled:hover:border-border disabled:hover:bg-surface"
+								onclick={() => {
+									open = false;
+									item.onclick();
+								}}
+							>
+								<span
+									class="grid size-10 place-items-center rounded-full bg-accent-soft text-accent"
+								>
+									<item.icon size={20} />
+								</span>
+								<span class="text-base font-semibold">{item.label}</span>
+								<span class="text-xs text-muted">{item.disabled ?? item.description}</span>
+							</button>
+						{/each}
+					</div>
+				</section>
 			{/each}
 		</div>
 	</Dialog>
