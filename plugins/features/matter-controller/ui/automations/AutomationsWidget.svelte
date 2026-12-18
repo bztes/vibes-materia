@@ -14,7 +14,6 @@
 		Badge,
 		Card,
 		errorText,
-		Input,
 		Notice,
 		pageHeader,
 		route,
@@ -100,8 +99,7 @@
 		whenText(rule.trigger, lists, rule.enabled ? rules.current?.clock.now : undefined);
 	const then = (a: Action) => actionText(a, lists);
 
-	// The list: grouped by tag, sorted by time, narrowed by search.
-	let query = $state('');
+	// The list: grouped by tag, sorted by time.
 	const ruleList = $derived((rules.current?.rules ?? []).filter((r) => kindOf(r.trigger) === kind));
 	const timed = $derived(kind === 'timed');
 	const clock = $derived(hubClock(rules.current?.clock));
@@ -112,15 +110,10 @@
 		if (t.type === 'once') return t.at;
 		return 0;
 	};
-	const matches = (rule: Rule, q: string) =>
-		[rule.name, when(rule), ...rule.actions.map(then), rule.owner ?? '', ...(rule.tags ?? [])].some(
-			(s) => s.toLowerCase().includes(q)
-		);
 	const tags = $derived(allTags(ruleList));
 	const groups = $derived.by(() => {
-		const q = query.trim().toLowerCase();
 		const shown = ruleList
-			.filter((r) => !q || matches(r, q))
+			.slice()
 			.sort(
 				(a, b) =>
 					sortKey(a) - sortKey(b) || when(a).localeCompare(when(b)) || a.name.localeCompare(b.name)
@@ -240,24 +233,14 @@
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		{/if}
 		<h2 class="m-0 text-lg font-semibold">{kindDef.plural}</h2>
-		<!-- Above the cards: the hub's unset clock, search, adding. -->
-		{#if (timed && !rules.current.clock.synced) || ruleList.length > 4 || !inHeader}
+		<!-- Above the cards: the hub's unset clock, adding. -->
+		{#if (timed && !rules.current.clock.synced) || !inHeader}
 			<div class="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
 				{#if timed && !rules.current.clock.synced}
 					<div class="flex-1">
 						<Notice tone="warn"
 							>The hub’s clock is not set yet – timed automations start once it is.</Notice
 						>
-					</div>
-				{/if}
-				{#if ruleList.length > 4}
-					<div class="w-full sm:w-64">
-						<Input
-							type="search"
-							placeholder="Search name, tag, device or scene…"
-							aria-label="Search automations"
-							bind:value={query}
-						/>
 					</div>
 				{/if}
 				{#if !inHeader}{@render add()}{/if}
@@ -286,10 +269,6 @@
 						<ul class="m-0 grid list-none gap-1.5 p-0">
 							{#each group.rules as rule (rule.id)}{@render ruleRow(rule, group.tag)}{/each}
 						</ul>
-					</Card>
-				{:else}
-					<Card title={kindDef.title}>
-						<p class="m-0 text-sm text-muted">No automation matches.</p>
 					</Card>
 				{/each}
 			{:else}
