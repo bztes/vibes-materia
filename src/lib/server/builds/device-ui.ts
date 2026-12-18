@@ -135,26 +135,30 @@ function inline(): Plugin {
 	return {
 		name: 'espm-inline',
 		enforce: 'post',
-		generateBundle(_o, bundle: Rolldown.OutputBundle) {
-			const page = bundle['index.html'] as Rolldown.OutputAsset;
-			let out = String(page.source);
-			for (const [file, chunk] of Object.entries(bundle)) {
-				if (chunk.type === 'chunk') {
-					const code = chunk.code.replaceAll('</script', '<\\/script');
-					out = out.replace(
-						new RegExp(`<script[^>]*src="[^"]*${escape(file)}"[^>]*></script>`),
-						() => `<script type="module">${code}</script>`
-					);
-					delete bundle[file];
-				} else if (file.endsWith('.css')) {
-					out = out.replace(
-						new RegExp(`<link[^>]*href="[^"]*${escape(file)}"[^>]*>`),
-						() => `<style>${String(chunk.source)}</style>`
-					);
-					delete bundle[file];
+		// After Vite's own generateBundle, which fills in the `__VITE_PRELOAD__` of dynamic imports.
+		generateBundle: {
+			order: 'post',
+			handler: (_o, bundle: Rolldown.OutputBundle) => {
+				const page = bundle['index.html'] as Rolldown.OutputAsset;
+				let out = String(page.source);
+				for (const [file, chunk] of Object.entries(bundle)) {
+					if (chunk.type === 'chunk') {
+						const code = chunk.code.replaceAll('</script', '<\\/script');
+						out = out.replace(
+							new RegExp(`<script[^>]*src="[^"]*${escape(file)}"[^>]*></script>`),
+							() => `<script type="module">${code}</script>`
+						);
+						delete bundle[file];
+					} else if (file.endsWith('.css')) {
+						out = out.replace(
+							new RegExp(`<link[^>]*href="[^"]*${escape(file)}"[^>]*>`),
+							() => `<style>${String(chunk.source)}</style>`
+						);
+						delete bundle[file];
+					}
 				}
+				page.source = out;
 			}
-			page.source = out;
 		}
 	};
 }
@@ -175,7 +179,8 @@ export async function buildDeviceUi(
 	const nodeModules = path.resolve('node_modules');
 	const tailwindDir = await fs.realpath(path.join(nodeModules, 'tailwindcss'));
 	const key = createHash('sha256')
-		.update(JSON.stringify({ spec, sources, tailwindDir }))
+		// `v`: bumped when this build changes its output, e.g. 2 = dynamic imports work (preload filled in).
+		.update(JSON.stringify({ v: 2, spec, sources, tailwindDir }))
 		.digest('hex')
 		.slice(0, 16);
 	const cached = path.join(cacheDir, `${key}.html.gz`);
