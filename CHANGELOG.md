@@ -1,5 +1,11 @@
 # vibes-espmatter
 
+## 0.16.3
+
+### Patch Changes
+
+- [`83c284d`](https://github.com/bztes/vibes-materia/commit/83c284df5e9088a0e4ec62afbdcc0a7cbcd35edf) Thanks [@bztes](https://github.com/bztes)! - Scanning a QR code in a device's own web interface works again
+
 ## 0.16.2
 
 ### Patch Changes
