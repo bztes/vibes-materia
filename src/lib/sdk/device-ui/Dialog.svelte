@@ -3,6 +3,8 @@
   With `onsubmit`, body and footer are one form – the footer's submit button sends it. With
   `submit` too, a GNOME-style header bar instead: Cancel, the title, the submit button – no footer
   needed (a destructive action goes at the end of the content).
+  Otherwise the same grey header bar with the close button on the right; `actions`: small icon
+  buttons on its left.
   With `tabs`, a tab strip under the title: wrap each tab's content in `DialogTab`. All tabs stay
   rendered (hidden), so one Save sends them all; a field that fails validation shows its tab.
 -->
@@ -20,6 +22,7 @@
 		wide = false,
 		children,
 		footer,
+		actions,
 		onsubmit,
 		onclose,
 		submit,
@@ -33,6 +36,8 @@
 		wide?: boolean;
 		children: Snippet;
 		footer?: Snippet;
+		/** Icon buttons in the header (not with `submit`). */
+		actions?: Snippet;
 		onsubmit?: () => void;
 		onclose?: () => void;
 		/** With `onsubmit`: the label of the submit button in the header bar, e.g. "Save". */
@@ -84,28 +89,29 @@
 </script>
 
 {#snippet body()}
-	{#if submit && onsubmit}
-		<header
-			class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-border bg-surface-2/50 px-2 py-2"
-		>
+	<header
+		class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-border bg-surface-2/50 px-2 py-2"
+	>
+		{#if submit && onsubmit}
 			<Button variant="ghost" class="justify-self-start" onclick={closed}>{cancel}</Button>
-			<h2 class="m-0 min-w-0 truncate text-center text-base font-semibold">{title}</h2>
+		{:else}
+			<div class="flex items-center gap-1 justify-self-start">{@render actions?.()}</div>
+		{/if}
+		<h2 class="m-0 min-w-0 truncate text-center text-base font-semibold">{title}</h2>
+		{#if submit && onsubmit}
 			<Button variant="primary" type="submit" class="justify-self-end" disabled={submitDisabled}
 				>{submit}</Button
 			>
-		</header>
-	{:else}
-		<header class="flex items-center gap-3 border-b border-border px-4 py-3">
-			<h2 class="m-0 min-w-0 flex-1 truncate text-base font-semibold">{title}</h2>
+		{:else}
 			<Button
 				variant="ghost"
 				size="icon"
-				class="text-muted hover:text-fg"
+				class="justify-self-end text-muted hover:text-fg"
 				aria-label="Close"
 				onclick={closed}><X size={18} /></Button
 			>
-		</header>
-	{/if}
+		{/if}
+	</header>
 	{#if shownTabs}
 		<!-- The strip overlaps the border (not its tabs: they'd overflow it and scroll vertically). -->
 		<div class="border-b border-border">

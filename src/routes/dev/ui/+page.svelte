@@ -111,7 +111,7 @@
 				pages={[
 					{ id: 'dashboard', title: 'Dashboard', path: '/', icon: LayoutDashboard },
 					{ id: 'automations', title: 'Automations', path: '/automations', icon: Workflow },
-					{ id: 'history', title: 'History', path: '/history', icon: ChartLine },
+					{ id: 'history', title: 'History', path: '/history', icon: ChartLine, hidden: true },
 					{ id: 'settings', title: 'Admin', path: '/admin', icon: SettingsIcon, menu: true }
 				]}
 				{widgets}

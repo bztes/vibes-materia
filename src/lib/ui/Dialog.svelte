@@ -37,12 +37,15 @@
 	]}
 >
 	{#if open}
-		<header class="flex items-center justify-between border-b border-border px-5 py-3.5">
-			<h2 class="m-0 text-base font-semibold">{title}</h2>
+		<header
+			class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-border bg-surface-2/50 px-2 py-2"
+		>
+			<span></span>
+			<h2 class="m-0 min-w-0 truncate text-center text-base font-semibold">{title}</h2>
 			<Button
 				variant="ghost"
 				size="icon"
-				class="text-muted hover:text-fg"
+				class="justify-self-end text-muted hover:text-fg"
 				aria-label="Close"
 				onclick={() => (open = false)}><X size={18} /></Button
 			>

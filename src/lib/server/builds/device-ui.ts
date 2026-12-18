@@ -10,12 +10,12 @@ import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import type { Plugin, Rolldown } from 'vite';
 import type { Assembly } from '#lib/core/assemble.ts';
-import type { CapabilityDef, UiWidget } from '#sdk/types.ts';
+import type { CapabilityDef, UiPage, UiWidget } from '#sdk/types.ts';
 import { uiSources } from './sources.ts';
 
 export interface UiSpec {
 	device: { name: string; kind: 'hub' | 'device' };
-	pages: { id: string; title: string; path: string; icon?: string; menu?: boolean }[];
+	pages: Omit<UiPage, 'order'>[];
 	widgets: {
 		page: string;
 		title: string;
@@ -34,7 +34,8 @@ export interface UiSpec {
 export function uiSpec(a: Assembly): UiSpec {
 	return {
 		device: { name: a.resolved.config.name, kind: a.resolved.config.kind },
-		pages: a.pages.map(({ id, title, path, icon, menu }) => ({ id, title, path, icon, menu })),
+		// eslint-disable-next-line @typescript-eslint/no-unused-vars -- dropped from the spec
+		pages: a.pages.map(({ order, by, ...p }) => p),
 		widgets: a.widgets.map((w) => ({
 			page: w.page,
 			title: w.title,

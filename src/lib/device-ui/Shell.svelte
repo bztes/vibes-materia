@@ -59,18 +59,19 @@
 	const accounts = $derived(device.kind === 'hub');
 	const allowed = $derived(widgets.filter((w) => can(w.access ?? 'admin')));
 	const shown = $derived(pages.filter((p) => allowed.some((w) => w.page === p.id)));
+	const listed = $derived(shown.filter((p) => !p.hidden));
 	const route = $derived(hashRoute.path);
 	const onPage = (path: string) =>
 		path === '/' ? route === '/' : route === path || route.startsWith(path + '/');
 	/** The dashboard (`/`) is home; without one (a device, or no dashboard), the first page. */
-	const home = $derived(shown.find((p) => p.path === '/') ?? shown[0]);
-	const navPages = $derived(shown.filter((p) => !p.menu));
-	const menuPages = $derived(shown.filter((p) => p.menu));
+	const home = $derived(listed.find((p) => p.path === '/') ?? listed[0] ?? shown[0]);
+	const navPages = $derived(listed.filter((p) => !p.menu));
+	const menuPages = $derived(listed.filter((p) => p.menu));
 	/** The account page isn't one of the pages: none of them is current there. */
 	const onAccount = $derived(route === '/account');
 	const current = $derived(onAccount ? undefined : (shown.find((p) => onPage(p.path)) ?? home));
 	/** The page list (sidebar, drawer below md), once there are pages to tell apart. */
-	const showNav = $derived(authed && !mustChange && shown.length > 1 && !!home);
+	const showNav = $derived(authed && !mustChange && listed.length > 1 && !!home);
 	/** The header names the page after the hub's name, except on the dashboard. */
 	const titled = $derived(showNav && (onAccount || current?.path !== '/'));
 	const onCurrent = $derived(allowed.filter((w) => w.page === current?.id));

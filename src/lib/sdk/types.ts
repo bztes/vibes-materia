@@ -386,6 +386,8 @@ export interface UiPage {
 	order?: number;
 	/** Linked in the user menu instead of the header. */
 	menu?: boolean;
+	/** Not listed: reached by links only, e.g. from a device's dialog. */
+	hidden?: boolean;
 }
 
 /** Points in `app_main` where code runs. */

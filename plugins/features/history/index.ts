@@ -8,7 +8,7 @@ export default defineFeature({
 	id: 'history',
 	name: 'History',
 	description:
-		'Charts of past values – days, weeks, years – of this device and its paired devices: all values of a device at once; a value on a card opens its chart in a popup. Read from the database the OpenTelemetry collector writes to.',
+		'Charts of past values – days, weeks, years – of this device and its paired devices: all values of a device at once, opened from its dialog; a value on a card opens its chart in a popup. Read from the database the OpenTelemetry collector writes to.',
 	icon: 'chart-line',
 	kinds: ['hub', 'device'],
 	needs: ['ip'],
@@ -146,8 +146,15 @@ export default defineFeature({
 			}
 		);
 		out.valueTarget({ file: 'value-target.ts' });
-		// A page of its own: any device and value with a history, picked by the user.
-		out.page({ id: 'history', title: 'History', icon: 'chart-line', path: '/history', order: 4 });
+		// A page of its own, not listed: a device's dialog links to it.
+		out.page({
+			id: 'history',
+			title: 'History',
+			icon: 'chart-line',
+			path: '/history',
+			order: 4,
+			hidden: true
+		});
 		out.ui({
 			page: 'history',
 			file: 'HistoryPage.svelte',
@@ -157,5 +164,6 @@ export default defineFeature({
 			order: 1,
 			access: 'account'
 		});
+		out.spot({ spot: 'device-actions', file: 'DeviceHistoryLink.svelte' });
 	}
 });

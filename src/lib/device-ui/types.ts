@@ -7,6 +7,8 @@ export interface ShellPage {
 	path: string;
 	/** Listed last in the page list, below the other pages. */
 	menu?: boolean;
+	/** Not listed: reached by links only. */
+	hidden?: boolean;
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	icon?: Component<any>;
 }

@@ -1,4 +1,5 @@
 import { ApiError, api, errorText } from '#sdk/device-ui';
+import type { DeviceRef } from '#sdk/device-ui';
 import type { Catalog } from './sources';
 
 const MAX_AGE_MS = 60000;
@@ -29,3 +30,7 @@ export function loadCatalog(): Promise<void> {
 		.finally(() => (pending = undefined));
 	return pending;
 }
+
+/** The catalog's entry for this device or a paired one; load the catalog first. */
+export const catalogDevice = (ref: DeviceRef) =>
+	catalog.current?.devices.find((d) => (ref.own ? d.own : Number(d.node) === ref.node));

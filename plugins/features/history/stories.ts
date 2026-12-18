@@ -1,4 +1,5 @@
-import type { Story, ValueTargetStory } from '#sdk/device-ui';
+import type { SpotStory, Story, ValueTargetStory } from '#sdk/device-ui';
+import DeviceHistoryLink from './ui/DeviceHistoryLink.svelte';
 import HistoryPage from './ui/HistoryPage.svelte';
 import HistoryView from './ui/HistoryView.svelte';
 import ValueHistory from './ui/ValueHistory.svelte';
@@ -168,6 +169,11 @@ const api = {
 
 /** Values with a history link to it in the other previews. */
 export const valueTargetStories: ValueTargetStory[] = [{ target, api }];
+
+/** Device dialogs in the other previews link to the device's history. */
+export const spotStories: SpotStory[] = [
+	{ spot: 'device-actions', component: DeviceHistoryLink, api }
+];
 
 export default [
 	{ name: 'History', component: HistoryPage, page: 'history', wide: true, plain: true, api }

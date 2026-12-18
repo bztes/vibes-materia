@@ -1,11 +1,12 @@
 <!--
   All controls of a device, opened by a tap on its dashboard tile: per endpoint the control of
-  every cluster it serves (see clusters/index.ts) and its readings, then those of its sensors. Opened with `show(node)`;
+  every cluster it serves (see clusters/index.ts) and its readings, then those of its sensors; in
+  the header what other plugins offer for it (spot `device-actions`, e.g. its history). Opened with `show(node)`;
   follows the device's state as the list is polled.
 -->
 <script lang="ts">
 	import WifiOff from '@lucide/svelte/icons/wifi-off';
-	import { Dialog, Notice } from '#sdk/device-ui';
+	import { Dialog, Notice, Spot } from '#sdk/device-ui';
 	import { canRun } from '../automations';
 	import { controlsOf, readingsOf, splitEndpoints } from '../clusters';
 	import { ago, type Endpoint, type Node } from '../matter';
@@ -37,6 +38,9 @@
 </script>
 
 <Dialog bind:open title={node?.name ?? 'Device'}>
+	{#snippet actions()}
+		{#if node}<Spot name="device-actions" context={{ node: node.id, name: node.name }} />{/if}
+	{/snippet}
 	{#if node}
 		{@const { ctrl, sensors } = splitEndpoints(node)}
 		{@const online = node.state === 'online'}

@@ -4,6 +4,8 @@ import type { Component } from 'svelte';
 export interface Spots {
 	/** Beside a device's name or controls: room for small icons only (buttons or status). */
 	'device-icons': DeviceContext;
+	/** In a device's dialog header, before its close button: icon buttons, e.g. to its history. */
+	'device-actions': DeviceContext;
 }
 /** This device itself (`own`), or a paired device by its Matter node id. */
 export type DeviceRef = { own: true; node?: undefined } | { own?: false; node: number };
