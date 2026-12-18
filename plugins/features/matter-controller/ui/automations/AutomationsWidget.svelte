@@ -3,7 +3,7 @@
   (espm_automations.cpp): a time (repeating or once), a button of a Matter switch or a sensor
   value controls devices or scenes. Without a kind (`?kind=<slug>`, or the `kind` prop) the page
   shows a tile per kind and the next timed runs (AutomationsOverview); with one, its list, a card
-  per tag; timed ones also show as the coming week (UpcomingView, its own card). Made and edited
+  per tag (buttons: per device whose button starts them); timed ones also show as the coming week (UpcomingView, its own card). Made and edited
   in AutomationDialog.
   Only what the account may control is offered. A plain widget: it draws its own cards (Card); the "+" (AddMenu, the same on every
   page of the controller) goes into the page header, without one (a preview) above the cards.
@@ -133,6 +133,7 @@
 				(a, b) =>
 					sortKey(a) - sortKey(b) || when(a).localeCompare(when(b)) || a.name.localeCompare(b.name)
 			);
+		if (kind === 'button') return byDevice(shown);
 		if (!tags.length)
 			return shown.length ? [{ key: 'all', title: kindDef.title, rules: shown }] : [];
 		/** One with several tags shows in each of their groups. */
@@ -147,6 +148,22 @@
 		];
 		return groups.filter((g) => g.rules.length);
 	});
+	/** Button automations: a group per device whose button starts them, by name. */
+	function byDevice(shown: Rule[]) {
+		const groups: { key: string; title: string; tag?: string; rules: Rule[] }[] = [];
+		for (const r of shown) {
+			if (r.trigger.type !== 'button') continue;
+			const key = `node:${r.trigger.node}`;
+			let g = groups.find((x) => x.key === key);
+			if (!g) {
+				const node = r.trigger.node;
+				const name = lists.buttons.find((b) => b.node.id === node)?.node.name;
+				groups.push((g = { key, title: name ?? `Device ${node}`, rules: [] }));
+			}
+			g.rules.push(r);
+		}
+		return groups.sort((a, b) => a.title.localeCompare(b.title));
+	}
 
 	const targets = $derived(hasTargets(lists));
 	const missing = $derived(kind && missingFor(lists, kind));
@@ -270,7 +287,8 @@
 					{/snippet}
 					<Card
 						title={group.title}
-						actions={tags.length && group.rules.some((r) => allowed(r.access, EDIT))
+						actions={(tags.length || kind === 'button') &&
+						group.rules.some((r) => allowed(r.access, EDIT))
 							? actions
 							: undefined}
 					>
