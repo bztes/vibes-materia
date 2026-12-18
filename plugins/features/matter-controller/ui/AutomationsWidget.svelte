@@ -155,15 +155,20 @@
 
 {#snippet ruleRow(rule: Rule, tag?: string)}
 	<li class="flex items-center gap-3 rounded-lg border border-border bg-surface-2/50 px-3 py-2">
-		<Toggle
-			checked={rule.enabled}
-			label="Enabled"
-			disabled={busy || !allowed(rule.access, EDIT)}
-			onchange={(on) => setEnabled(rule, on)}
-		/>
+		{#if allowed(rule.access, EDIT)}
+			<Toggle
+				checked={rule.enabled}
+				label="Enabled"
+				disabled={busy}
+				onchange={(on) => setEnabled(rule, on)}
+			/>
+		{/if}
 		<div class="grid min-w-0 flex-1 gap-0.5 text-sm" class:text-muted={!rule.enabled}>
 			<span class="flex min-w-0 flex-wrap items-center gap-1.5">
 				<span class="truncate font-semibold">{rule.name || when(rule)}</span>
+				{#if !rule.enabled && !allowed(rule.access, EDIT)}
+					<Badge class="py-px text-xs">Off</Badge>
+				{/if}
 				{#each (rule.tags ?? []).filter((t) => t !== tag) as t (t)}
 					<Badge tone="accent" class="py-px text-xs">{t}</Badge>
 				{/each}
@@ -227,11 +232,16 @@
 						<Toggle
 							checked={group.rules.every((r) => r.enabled)}
 							label="All of {group.title} enabled"
-							disabled={busy || !group.rules.some((r) => allowed(r.access, EDIT))}
+							disabled={busy}
 							onchange={(on) => setAllEnabled(group.rules, on)}
 						/>
 					{/snippet}
-					<Card title={group.title} actions={tags.length ? actions : undefined}>
+					<Card
+						title={group.title}
+						actions={tags.length && group.rules.some((r) => allowed(r.access, EDIT))
+							? actions
+							: undefined}
+					>
 						<ul class="m-0 grid list-none gap-1.5 p-0">
 							{#each group.rules as rule (rule.id)}{@render ruleRow(rule, group.tag)}{/each}
 						</ul>

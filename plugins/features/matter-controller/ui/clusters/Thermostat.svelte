@@ -6,7 +6,7 @@
 	import { valueRef } from '.';
 	import type { ClusterProps } from './types';
 
-	let { node, ep, disabled = false, run }: ClusterProps = $props();
+	let { node, ep, disabled = false, readonly = false, run }: ClusterProps = $props();
 
 	const value = (metric: string, label: string) => valueRef(node, ep, metric, label);
 
@@ -40,14 +40,16 @@
 </script>
 
 {#if setpoint && target != null}
-	<div class="flex items-center justify-between gap-3 py-1">
-		<Button
-			class="size-11 shrink-0 rounded-full text-xl"
-			size="icon"
-			aria-label="Colder"
-			{disabled}
-			onclick={() => step(-0.5)}>−</Button
-		>
+	<div class={['flex items-center gap-3 py-1', readonly ? 'justify-center' : 'justify-between']}>
+		{#if !readonly}
+			<Button
+				class="size-11 shrink-0 rounded-full text-xl"
+				size="icon"
+				aria-label="Colder"
+				{disabled}
+				onclick={() => step(-0.5)}>−</Button
+			>
+		{/if}
 		<div class="min-w-0 text-center">
 			<div class="text-xs text-muted">
 				{setpoint === 'coolingSetpoint' ? 'Cool to' : 'Heat to'}
@@ -64,13 +66,15 @@
 				</ValueLink>
 			{/if}
 		</div>
-		<Button
-			class="size-11 shrink-0 rounded-full text-xl"
-			size="icon"
-			aria-label="Warmer"
-			{disabled}
-			onclick={() => step(0.5)}>+</Button
-		>
+		{#if !readonly}
+			<Button
+				class="size-11 shrink-0 rounded-full text-xl"
+				size="icon"
+				aria-label="Warmer"
+				{disabled}
+				onclick={() => step(0.5)}>+</Button
+			>
+		{/if}
 	</div>
 {:else}
 	<div class="flex flex-wrap gap-x-6 gap-y-2">
@@ -84,7 +88,14 @@
 		{/if}
 	</div>
 {/if}
-{#if ep.systemMode !== undefined && modes.length > 1}
+{#if readonly}
+	{#if ep.systemMode != null}
+		<div class="flex items-baseline justify-between gap-2 text-sm">
+			<span class="text-muted">Mode</span>
+			<span class="font-medium">{SYSTEM_MODES[ep.systemMode] ?? `Mode ${ep.systemMode}`}</span>
+		</div>
+	{/if}
+{:else if ep.systemMode !== undefined && modes.length > 1}
 	<div class="grid gap-1.5">
 		<span class="text-sm text-muted">Mode</span>
 		<Segmented

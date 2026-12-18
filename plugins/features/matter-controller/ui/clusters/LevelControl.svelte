@@ -4,7 +4,7 @@
 	import { ACTIONS, send } from '../actions';
 	import type { ClusterProps } from './types';
 
-	let { node, ep, disabled = false, run }: ClusterProps = $props();
+	let { node, ep, disabled = false, readonly = false, run }: ClusterProps = $props();
 
 	// Matter 1–254 ⇄ 1–100 %.
 	const percent = $derived(ep.level == null ? 0 : Math.round((ep.level / 254) * 100));
@@ -18,5 +18,6 @@
 	value={percent}
 	format={(v) => `${v} %`}
 	{disabled}
+	{readonly}
 	onchange={setLevel}
 />

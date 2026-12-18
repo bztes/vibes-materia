@@ -7,6 +7,7 @@
 		node,
 		ep,
 		disabled = false,
+		readonly = false,
 		run,
 		hide = []
 	}: ClusterProps & {
@@ -21,7 +22,7 @@
 {#if controls.length || readings.length}
 	<div class="grid min-w-0 gap-4">
 		{#each controls as { cluster, component: Control } (cluster)}
-			<Control {node} {ep} {disabled} {run} />
+			<Control {node} {ep} {disabled} {readonly} {run} />
 		{/each}
 
 		{#if readings.length}

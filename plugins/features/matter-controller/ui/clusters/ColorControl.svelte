@@ -4,7 +4,7 @@
 	import { ACTIONS, kelvin, send, WARMTH_TRACK } from '../actions';
 	import type { ClusterProps } from './types';
 
-	let { node, ep, disabled = false, run }: ClusterProps = $props();
+	let { node, ep, disabled = false, readonly = false, run }: ClusterProps = $props();
 
 	// Fewer mireds = cooler.
 	const minK = $derived(kelvin(ep.colorTempMax || 500));
@@ -25,6 +25,7 @@
 		step={100}
 		{value}
 		{disabled}
+		{readonly}
 		onchange={setKelvin}
 	/>
 {/if}

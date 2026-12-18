@@ -1,6 +1,7 @@
 <!--
   Dashboard slider: a thick rounded track filled up to the value, the value shown while dragging.
   `track` replaces the fill with a background of its own (e.g. warm → cool for color temperature).
+  `readonly`: the value and a bar (a marker on `track`), nothing to drag.
 -->
 <script lang="ts">
 	let {
@@ -12,6 +13,7 @@
 		format = (v: number) => String(v),
 		track,
 		disabled = false,
+		readonly = false,
 		onchange
 	}: {
 		value: number;
@@ -22,6 +24,7 @@
 		format?: (v: number) => string;
 		track?: string;
 		disabled?: boolean;
+		readonly?: boolean;
 		onchange: (value: number) => void;
 	} = $props();
 
@@ -30,25 +33,53 @@
 	const percent = $derived(max > min ? ((current - min) / (max - min)) * 100 : 0);
 </script>
 
-<label class="grid gap-1.5 text-sm">
+{#snippet head()}
 	<span class="flex items-baseline justify-between gap-2">
 		<span class="min-w-0 truncate text-muted">{label}</span>
 		<span class="shrink-0 font-medium tabular-nums">{format(current)}</span>
 	</span>
-	<input
-		type="range"
-		class="range"
-		style:--p="{percent}%"
-		style:--track={track}
-		{min}
-		{max}
-		{step}
-		{disabled}
-		aria-valuetext={format(current)}
-		bind:value={current}
-		onchange={() => onchange(current)}
-	/>
-</label>
+{/snippet}
+
+{#if readonly}
+	<div class="grid gap-1.5 text-sm">
+		{@render head()}
+		<div
+			class="range relative"
+			style:--p="{percent}%"
+			style:--track={track}
+			role="meter"
+			aria-label={label}
+			aria-valuemin={min}
+			aria-valuemax={max}
+			aria-valuenow={current}
+			aria-valuetext={format(current)}
+		>
+			{#if track}
+				<span
+					class="absolute top-1/2 size-3.5 -translate-1/2 rounded-full border border-border-strong bg-white shadow-sm"
+					style:left="{percent}%"
+				></span>
+			{/if}
+		</div>
+	</div>
+{:else}
+	<label class="grid gap-1.5 text-sm">
+		{@render head()}
+		<input
+			type="range"
+			class="range"
+			style:--p="{percent}%"
+			style:--track={track}
+			{min}
+			{max}
+			{step}
+			{disabled}
+			aria-valuetext={format(current)}
+			bind:value={current}
+			onchange={() => onchange(current)}
+		/>
+	</label>
+{/if}
 
 <style>
 	.range {
@@ -60,8 +91,10 @@
 			--track,
 			linear-gradient(to right, var(--color-accent) var(--p), var(--color-border) var(--p))
 		);
-		cursor: pointer;
 		outline: none;
+	}
+	input.range {
+		cursor: pointer;
 	}
 	.range:disabled {
 		cursor: default;

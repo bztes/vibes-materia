@@ -234,8 +234,8 @@
 					<BatteryLow size={18} class="shrink-0" />{#if node.battery != null}{node.battery} %{/if}
 				</span>
 			{/if}
-			{#if single && hasSwitch(single)}
-				{@render power(node, single, !online || !canRun(single), run, `${node.name} power`)}
+			{#if single && hasSwitch(single) && canRun(single)}
+				{@render power(node, single, !online, run, `${node.name} power`)}
 			{/if}
 		</div>
 
@@ -243,22 +243,34 @@
 			<EndpointControls
 				node={node.id}
 				ep={single}
-				disabled={!online || !canRun(single)}
+				disabled={!online}
+				readonly={!canRun(single)}
 				{run}
 				hide={[CLUSTER.onOff]}
 			/>
 		{:else}
 			{@const names = labels(ctrl)}
 			{#each ctrl as ep, i (ep.id)}
-				{@const disabled = !online || !canRun(ep)}
+				{@const readonly = !canRun(ep)}
 				<section class="grid min-w-0 gap-3 border-t border-border/70 pt-3" aria-label={names[i]}>
 					<div class="flex items-center justify-between gap-3">
 						<span class="min-w-0 truncate text-sm font-medium">{names[i]}</span>
 						{#if hasSwitch(ep)}
-							{@render power(node, ep, disabled, run, `${names[i]} power`)}
+							{#if readonly}
+								<span class="shrink-0 text-sm text-muted">{ep.on ? 'On' : 'Off'}</span>
+							{:else}
+								{@render power(node, ep, !online, run, `${names[i]} power`)}
+							{/if}
 						{/if}
 					</div>
-					<EndpointControls node={node.id} {ep} {disabled} {run} hide={[CLUSTER.onOff]} />
+					<EndpointControls
+						node={node.id}
+						{ep}
+						disabled={!online}
+						{readonly}
+						{run}
+						hide={[CLUSTER.onOff]}
+					/>
 				</section>
 			{/each}
 		{/if}
