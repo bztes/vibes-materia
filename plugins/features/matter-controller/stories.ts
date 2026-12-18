@@ -1,9 +1,9 @@
 import type { Story } from '#sdk/device-ui';
 import * as caps from './capabilities';
-import AccountsWidget from './ui/AccountsWidget.svelte';
-import AutomationsWidget from './ui/AutomationsWidget.svelte';
-import DevicesWidget from './ui/DevicesWidget.svelte';
-import NodesWidget from './ui/NodesWidget.svelte';
+import AccountsWidget from './ui/accounts/AccountsWidget.svelte';
+import AutomationsWidget from './ui/automations/AutomationsWidget.svelte';
+import DeviceSettingsWidget from './ui/devices/DeviceSettingsWidget.svelte';
+import DashboardWidget from './ui/dashboard/DashboardWidget.svelte';
 
 const ok = { ok: true };
 /** The hub's clock in the automation stories. */
@@ -301,7 +301,7 @@ const SCENES_API = {
 export default [
 	{
 		name: 'Devices',
-		component: NodesWidget,
+		component: DashboardWidget,
 		// The shell preview's dashboard: scenes as with automations on, Morning in Living room.
 		props: { scenes: true },
 		wide: true,
@@ -441,12 +441,12 @@ export default [
 	},
 	{
 		name: 'Devices (empty)',
-		component: NodesWidget,
+		component: DashboardWidget,
 		api: { '/api/v1/controller/nodes': { nodes: [] } }
 	},
 	{
 		name: 'Devices (user)',
-		component: NodesWidget,
+		component: DashboardWidget,
 		wide: true,
 		api: {
 			'/api/v1/controller/nodes': {
@@ -557,7 +557,7 @@ export default [
 	{
 		name: 'Manage devices',
 		page: 'settings',
-		component: DevicesWidget,
+		component: DeviceSettingsWidget,
 		tab: 'Devices',
 		wide: true,
 		api: {
@@ -663,7 +663,7 @@ export default [
 	},
 	{
 		name: 'Devices with scenes',
-		component: NodesWidget,
+		component: DashboardWidget,
 		props: { scenes: true },
 		wide: true,
 		plain: true,

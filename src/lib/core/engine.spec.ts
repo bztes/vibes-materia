@@ -80,13 +80,17 @@ describe('hub', () => {
 		expect(a.pages.map((p) => p.id)).toEqual(['dashboard', 'automations', 'settings']);
 		const shown = (page: string) =>
 			a.widgets.filter((w) => w.page === page && w.access === 'account').map((w) => w.file);
-		expect(shown('automations')).toEqual(Array(3).fill('AutomationsWidget.svelte'));
+		expect(shown('automations')).toEqual(Array(3).fill('automations/AutomationsWidget.svelte'));
 		// A tab per kind of automation.
 		expect(
-			a.widgets.filter((w) => w.file === 'AutomationsWidget.svelte').map((w) => w.props?.kind)
+			a.widgets
+				.filter((w) => w.file === 'automations/AutomationsWidget.svelte')
+				.map((w) => w.props?.kind)
 		).toEqual(['timed', 'button', 'value']);
 		// Scenes are in the dashboard's groups, not on a page of their own.
-		expect(a.widgets.find((w) => w.file === 'NodesWidget.svelte')?.props).toEqual({ scenes: true });
+		expect(a.widgets.find((w) => w.file === 'dashboard/DashboardWidget.svelte')?.props).toEqual({
+			scenes: true
+		});
 		hub.features['matter-controller'].dashboard = false;
 		const b = assemble(hub, { version: 1, buildId: 'b1' });
 		expect(b.pages.map((p) => p.id)).toEqual(['automations', 'settings']);

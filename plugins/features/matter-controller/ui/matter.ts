@@ -107,6 +107,14 @@ export interface Node extends Owned {
 }
 
 /** "just now", "5 min ago", "3 h ago", "2 days ago". */
+/** How a device's battery stands: `err` near empty, `warn` low. */
+export const batteryTone = (n: Node) =>
+	n.batteryLevel === 'critical' || (n.battery != null && n.battery <= 10)
+		? 'err'
+		: n.batteryLevel === 'warning' || (n.battery != null && n.battery <= 25)
+			? 'warn'
+			: 'neutral';
+
 export function ago(seconds: number): string {
 	if (seconds < 60) return 'just now';
 	if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;

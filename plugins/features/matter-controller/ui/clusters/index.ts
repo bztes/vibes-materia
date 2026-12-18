@@ -1,7 +1,8 @@
 /**
- * Cluster → UI. An endpoint's card shows, in this order, the control of every cluster it serves,
- * then one reading per measurement cluster. The device type only names the card; a Dimmable Light
- * and a Dimmable Plug-in Unit look the same because both serve On/Off and Level Control.
+ * Cluster → UI. An endpoint's controls (ControlsDialog) show, in this order, the control of every
+ * cluster it serves, then one reading per measurement cluster. The device type only picks the
+ * tile's icon; a Dimmable Light and a Dimmable Plug-in Unit look the same because both serve On/Off
+ * and Level Control.
  *
  * Support for another cluster: add a component (or a reading) here, and its attributes to
  * `ATTRS` in the hub firmware so the hub reports them.
@@ -53,7 +54,7 @@ const fixed = (v: number | null | undefined, digits: number) =>
 	v == null ? undefined : v.toFixed(digits);
 
 /** Boolean State: what `true` means depends on the device type. */
-const booleanState = (ep: Endpoint) => {
+export const booleanState = (ep: Endpoint) => {
 	if (ep.stateValue == null) return undefined;
 	if (is(ep, DEVICE_TYPE.contactSensor)) return ep.stateValue ? 'Closed' : 'Open';
 	if (is(ep, DEVICE_TYPE.waterLeakDetector)) return ep.stateValue ? 'Leak' : 'Dry';
@@ -147,7 +148,15 @@ export const visibleEndpoints = (node: Node) =>
 /** Endpoints the dashboard has a control or a reading for; the rest stays off the dashboard. */
 export const controllableEndpoints = (node: Node) => node.endpoints.filter(hasControls);
 
-/** What a lamp, plug, blind … looks like on its card. */
+/** A device's endpoints split: those with controls, and those with readings only. */
+export function splitEndpoints(node: Node) {
+	const ctrl: Endpoint[] = [];
+	const sensors: Endpoint[] = [];
+	for (const ep of controllableEndpoints(node)) (controlsOf(ep).length ? ctrl : sensors).push(ep);
+	return { ctrl, sensors };
+}
+
+/** What a lamp, plug, blind … looks like on its tile. */
 export type DeviceKind =
 	| 'light'
 	| 'plug'
@@ -187,33 +196,13 @@ export function deviceKind(ep: Endpoint): DeviceKind {
 	return 'device';
 }
 
-/** Whether the endpoint is "on" – its card is tinted then. */
-export const isActive = (ep: Endpoint) =>
-	ep.on === true ||
-	(ep.systemMode != null && ep.systemMode !== 0 && ep.on !== false) ||
-	(ep.fanMode != null && ep.fanMode !== 0) ||
-	ep.lockState === 2 ||
-	ep.lockState === 3;
-
-/** Something needs attention: a leak, an open contact. */
-export const isAlert = (ep: Endpoint) => readingsOf(ep).some((r) => r.tone?.(ep) === 'warn');
-
 const LOCK_STATES = ['Not fully locked', 'Locked', 'Unlocked', 'Unlatched'];
 const FAN = ['Off', 'Low', 'Medium', 'High', 'On', 'Auto', 'Smart'];
 
-/** One short line about the endpoint's state, e.g. "On · 70 %", "21.5 °C · heating to 22". */
+/** One short line about the endpoint's state, e.g. "On · 70 %", "Closed". */
 export function summary(ep: Endpoint): string | undefined {
 	const clusters = clustersOf(ep);
 	const has = (c: number) => clusters.includes(c);
-	if (has(CLUSTER.thermostat)) {
-		const parts: string[] = [];
-		if (ep.localTemperature != null) parts.push(`${ep.localTemperature.toFixed(1)} °C`);
-		if (ep.systemMode === 0 || ep.on === false) parts.push('Off');
-		else if (ep.systemMode === 3 && ep.coolingSetpoint != null)
-			parts.push(`cooling to ${ep.coolingSetpoint}°`);
-		else if (ep.heatingSetpoint != null) parts.push(`heating to ${ep.heatingSetpoint}°`);
-		return parts.join(' · ') || undefined;
-	}
 	if (has(CLUSTER.doorLock) && ep.lockState != null) return LOCK_STATES[ep.lockState];
 	if (has(CLUSTER.windowCovering) && ep.closedPercent != null) {
 		const p = Math.round(ep.closedPercent);

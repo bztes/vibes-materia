@@ -10,13 +10,13 @@
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import type { Component } from 'svelte';
 	import { api, Button, Dialog, errorText, can } from '#sdk/device-ui';
-	import AutomationDialog from './AutomationDialog.svelte';
-	import PairDialog from './PairDialog.svelte';
-	import SceneDialog from './SceneDialog.svelte';
-	import { listsOf } from './data.svelte';
+	import AutomationDialog from './automations/AutomationDialog.svelte';
+	import PairDialog from './devices/PairDialog.svelte';
+	import SceneDialog from './automations/SceneDialog.svelte';
+	import { listsOf } from './automations/data.svelte';
 	import { allTags, type Node } from './matter';
 	import { switchables, type Clock, type Rule, type Scene } from './automations';
-	import { hasTargets, KINDS, missingFor, type Kind } from './describe';
+	import { hasTargets, KINDS, missingFor, type Kind } from './automations/describe';
 
 	let {
 		automations = false,

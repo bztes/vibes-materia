@@ -454,7 +454,7 @@ export default defineFeature({
 		out.ui(
 			{
 				page: 'settings',
-				file: 'DevicesWidget.svelte',
+				file: 'devices/DeviceSettingsWidget.svelte',
 				title: 'Devices',
 				tab: 'Devices',
 				wide: true,
@@ -464,7 +464,7 @@ export default defineFeature({
 			},
 			{
 				page: 'settings',
-				file: 'AccountsWidget.svelte',
+				file: 'accounts/AccountsWidget.svelte',
 				title: 'Accounts',
 				tab: 'Accounts',
 				wide: true,
@@ -702,7 +702,7 @@ export default defineFeature({
 					] as const
 				).map(([kind, tab], i) => ({
 					page: 'automations',
-					file: 'AutomationsWidget.svelte',
+					file: 'automations/AutomationsWidget.svelte',
 					title: tab,
 					tab,
 					plain: true,
@@ -722,7 +722,7 @@ export default defineFeature({
 			});
 			out.ui({
 				page: 'dashboard',
-				file: 'NodesWidget.svelte',
+				file: 'dashboard/DashboardWidget.svelte',
 				title: 'Devices',
 				plain: true,
 				order: 1,
