@@ -5,7 +5,7 @@ export interface ShellPage {
 	id: string;
 	title: string;
 	path: string;
-	/** Listed last in the page list, below the other pages. */
+	/** In the user menu instead of the page list. */
 	menu?: boolean;
 	/** Not listed: reached by links only. */
 	hidden?: boolean;

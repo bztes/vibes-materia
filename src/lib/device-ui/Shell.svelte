@@ -1,24 +1,24 @@
 <!--
-  The device web interface: login, pages (hash routing), the widget grid and the popup host. The header shows the page's
-  title and the actions its widgets put there (`pageHeader`); the page list (those marked `menu`, the admin page, last) is a sidebar, below md a drawer behind the menu button; the account link is at its foot, in the header without a page list. `#/` is the dashboard (the page with
-  path `/`); a page whose widgets have several tabs has them as subpages (`#/admin/<tab>`), listed under it in the
-  page list (beside it with the sidebar collapsed; above the widgets without a page list); a `?query` is for the page (`route.query`).
-  `#/account` is the account page (`AccountPage`), opened from the account link. Hub accounts logged in with a generated password
-  (new account, reset) must first choose their own.
+  The device web interface: login, pages (hash routing), the widget grid and the popup host. As on Apple's platforms,
+  the pages are tabs: labels in the header's middle from md on, below it icons in a bar at the bottom (past five, the last
+  is "More").
+  The header has the hub's name (with the page's title where no tab shows it), the actions the page's widgets put there
+  (`pageHeader`) and the user menu (`UserMenu`: the account, the pages marked `menu` such as the admin page, logging out).
+  `#/` is the dashboard (the page with path `/`); a page whose widgets have several tabs has them as subpages
+  (`#/admin/<tab>`), a segmented control above the widgets; a `?query` is for the page (`route.query`).
+  `#/account` is the account page (`AccountPage`), opened from the user menu. Hub accounts logged in with a generated
+  password (new account, reset) must first choose their own.
 -->
 <script lang="ts">
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import Menu from '@lucide/svelte/icons/menu';
-	import PanelLeftClose from '@lucide/svelte/icons/panel-left-close';
-	import PanelLeftOpen from '@lucide/svelte/icons/panel-left-open';
-	import X from '@lucide/svelte/icons/x';
+	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import { onMount, untrack } from 'svelte';
 	import {
-		Avatar,
 		ApiError,
 		Button,
 		Card,
+		MenuItem,
 		Notice,
+		Popover,
 		PopupHost,
 		api,
 		errorText,
@@ -27,15 +27,14 @@
 		providePageHeader,
 		route as hashRoute,
 		can,
-		roleName,
 		session,
 		setToken,
-		Stored,
 		CAPABILITIES
 	} from '#sdk/device-ui';
 	import type { Capability } from '#sdk/types.ts';
 	import AccountPage from './AccountPage.svelte';
 	import PasswordForm from './PasswordForm.svelte';
+	import UserMenu from './UserMenu.svelte';
 	import type { ShellPage, ShellProps } from './types';
 
 	let { device, pages, widgets, preview = false }: ShellProps = $props();
@@ -70,10 +69,17 @@
 	/** The account page isn't one of the pages: none of them is current there. */
 	const onAccount = $derived(route === '/account');
 	const current = $derived(onAccount ? undefined : (shown.find((p) => onPage(p.path)) ?? home));
-	/** The page list (sidebar, drawer below md), once there are pages to tell apart. */
-	const showNav = $derived(authed && !mustChange && listed.length > 1 && !!home);
+	/** The tabs (pages), once there are pages to tell apart; those marked `menu` are in the user menu. */
+	const showNav = $derived(authed && !mustChange && navPages.length > 1 && !!home);
 	/** The header names the page after the hub's name, except on the dashboard. */
 	const titled = $derived(showNav && (onAccount || current?.path !== '/'));
+	/** A tab shows the page's title from md on: the header needn't. */
+	const tabbed = $derived(!!current && navPages.includes(current));
+	/** The bottom tab bar holds five: past that, four and "More" with the rest. */
+	const barPages = $derived(navPages.length > 5 ? navPages.slice(0, 4) : navPages);
+	const morePages = $derived(navPages.length > 5 ? navPages.slice(4) : []);
+	let moreOpen = $state(false);
+	let moreAnchor = $state<HTMLElement>();
 	const onCurrent = $derived(allowed.filter((w) => w.page === current?.id));
 
 	const slug = (tab: string) => tab.toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -94,41 +100,6 @@
 		return tabs.find((t) => slug(t) === wanted) ?? tabs[0];
 	});
 	const visible = $derived(onCurrent.filter((w) => tabName(w) === tab));
-
-	/** The page list's drawer below md. */
-	let navOpen = $state(false);
-	/** The sidebar from md on: thin (icons only) when collapsed; remembered per browser. */
-	const sidebar = new Stored('espm.sidebar', 'open', (v) => v === 'open' || v === 'slim');
-	const slim = $derived(sidebar.value === 'slim');
-
-	/**
-	 * The thin sidebar's subpage menu beside its page (fixed: the sidebar scrolls), moved up when it
-	 * doesn't fit below; at most as high as the window, then it scrolls.
-	 */
-	function flyout(el: HTMLElement) {
-		const page = el.parentElement!;
-		const place = () => {
-			el.style.display = '';
-			const { top, right } = page.getBoundingClientRect();
-			el.style.left = `${right}px`;
-			// Its padding (py-2) keeps it off the window's edges.
-			el.style.top = `${Math.max(0, Math.min(top - 8, innerHeight - el.offsetHeight))}px`;
-		};
-		// Following one of its links closes it (hover and focus would keep it open) until the pointer or focus comes back.
-		const close = (e: MouseEvent) => {
-			if (!(e.target as Element).closest('a')) return;
-			el.style.display = 'none';
-			(document.activeElement as HTMLElement | null)?.blur();
-		};
-		page.addEventListener('pointerenter', place);
-		page.addEventListener('focusin', place);
-		el.addEventListener('click', close);
-		return () => {
-			page.removeEventListener('pointerenter', place);
-			page.removeEventListener('focusin', place);
-			el.removeEventListener('click', close);
-		};
-	}
 
 	interface Identity {
 		user?: string;
@@ -207,227 +178,88 @@
 	}
 </script>
 
-<!-- A page of the page list, with its subpages (tabs) below it; in the thin sidebar they open beside it. -->
-{#snippet pageLink(page: ShellPage, thin: boolean)}
+{#snippet userMenu()}
+	<UserMenu pages={menuPages} {current} {onAccount} {accounts} onlogout={logout} />
+{/snippet}
+
+<!-- A tab of the bottom bar: its icon (else its initial), the current one on a pill. -->
+{#snippet barItem(page: ShellPage)}
 	{@const here = page === current}
-	{@const subs = tabsOf(page)}
-	{@const parent = subs.length > 1}
-	{@const menuOnly = thin && parent}
-	<div class="group relative">
-		<!-- Thin with subpages: a button that only opens the menu beside it, it doesn't navigate. -->
-		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a hash route of the device web interface -->
-		<svelte:element
-			this={menuOnly ? 'button' : 'a'}
-			type={menuOnly ? 'button' : undefined}
-			href={menuOnly ? undefined : `#${page.path}`}
-			aria-current={here && !parent ? 'page' : undefined}
-			aria-label={thin ? page.title : undefined}
-			title={thin && !parent ? page.title : undefined}
-			class={[
-				'flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md py-2 text-sm font-medium no-underline',
-				thin ? 'justify-center' : 'px-2.5',
-				here && (!parent || thin) ? 'bg-accent-soft text-accent' : 'text-fg hover:bg-surface-2'
-			]}
-		>
-			{#if page.icon}
-				<page.icon size={16} class={['shrink-0', here ? 'text-accent' : 'text-muted']} />
-			{:else if thin}
-				<span class="grid size-4 place-items-center text-xs font-semibold"
-					>{page.title.slice(0, 1).toUpperCase()}</span
-				>
-			{/if}
-			{#if !thin}<span class="truncate">{page.title}</span>{/if}
-		</svelte:element>
-		{#if parent && thin}
-			<!-- A menu beside the sidebar, styled as the user menu (the padding keeps the hover). -->
-			<div
-				class="fixed z-30 hidden max-h-screen py-2 pl-3 group-focus-within:flex group-hover:flex"
-				{@attach flyout}
-			>
-				<div
-					class="grid min-h-0 w-56 gap-0.5 overflow-y-auto rounded-lg border border-border bg-surface p-1 shadow-card"
-				>
-					<div class="px-2.5 pt-1.5 pb-2 text-xs text-muted">{page.title}</div>
-					{@render subLinks(page, subs, 'py-2')}
-				</div>
-			</div>
-		{:else if parent}
-			<div class="mt-0.5 ml-4.5 grid gap-0.5 border-l border-border pl-2">
-				{@render subLinks(page, subs, 'py-1.5')}
-			</div>
-		{/if}
-	</div>
-{/snippet}
-
-{#snippet subLinks(page: ShellPage, subs: string[], py: string)}
-	{#each subs as t (t)}
-		{@const on = page === current && t === tab}
-		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a hash route of the device web interface -->
-		<a
-			href="#{page.path}/{slug(t)}"
-			aria-current={on ? 'page' : undefined}
-			class={[
-				'truncate rounded-md px-2.5 text-sm no-underline',
-				py,
-				on ? 'bg-accent-soft font-medium text-accent' : 'text-fg hover:bg-surface-2'
-			]}>{t}</a
-		>
-	{/each}
-{/snippet}
-
-<!-- The account link (to `#/account`): in the header without a page list, else at the sidebar's foot. -->
-{#snippet userMenu(place: 'header' | 'side' | 'thin')}
+	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a hash route of the device web interface -->
 	<a
-		href="#/account"
+		href="#{page.path}"
+		aria-current={here ? 'page' : undefined}
+		aria-label={page.title}
+		title={page.title}
 		class={[
-			'flex min-w-0 items-center gap-2 text-sm font-medium text-fg no-underline',
-			onAccount ? 'bg-accent-soft' : 'hover:bg-surface-2',
-			place === 'header' && 'h-9 rounded-lg px-2',
-			place === 'side' && 'w-full rounded-md px-2 py-1.5',
-			place === 'thin' && 'w-full justify-center rounded-md py-1.5'
+			'grid h-11 w-14 place-items-center rounded-full font-semibold no-underline transition-colors',
+			here ? 'bg-accent-soft text-accent' : 'text-muted active:bg-surface-2'
 		]}
-		aria-current={onAccount ? 'page' : undefined}
-		aria-label={place === 'side' ? undefined : `Account: ${session.user}`}
-		title={place === 'thin' ? session.user : undefined}
-		onclick={() => (navOpen = false)}
 	>
-		<Avatar name={session.user} size="sm" solid />
-		{#if place === 'header'}
-			<span class="max-w-32 truncate max-sm:hidden">{session.user}</span>
-		{:else if place === 'side'}
-			<span class="grid min-w-0 flex-1 leading-tight">
-				<span class="truncate">{session.user}</span>
-				<span class="truncate text-xs font-normal text-muted"
-					>{accounts ? roleName(session.caps) || 'User' : 'Account'}</span
-				>
-			</span>
-			<ChevronRight size={16} class="shrink-0 text-muted" />
+		{#if page.icon}
+			<page.icon size={22} strokeWidth={here ? 2.25 : 1.75} />
+		{:else}
+			{page.title.slice(0, 1).toUpperCase()}
 		{/if}
 	</a>
 {/snippet}
 
-{#snippet pageList(thin = false)}
-	<nav class="grid gap-0.5" aria-label="Pages">
-		{#each navPages as page (page.id)}{@render pageLink(page, thin)}{/each}
-		{#if navPages.length && menuPages.length}
-			<div class="my-1 border-t border-border"></div>
-		{/if}
-		{#each menuPages as page (page.id)}{@render pageLink(page, thin)}{/each}
-	</nav>
-{/snippet}
-
-<svelte:window onkeydown={(e) => e.key === 'Escape' && (navOpen = false)} />
-
-<!-- Header on top, below it the sidebar and the page, each scrolling on its own. -->
-<div class="flex h-dvh flex-col bg-bg font-sans text-fg antialiased">
+<!-- Header on top, below it the page scrolling on its own, on phones the tab bar at the bottom. -->
+<div class="relative flex h-dvh flex-col bg-bg font-sans text-fg antialiased">
 	<header class="shrink-0 border-b border-border bg-surface">
-		<div class={['flex h-14 items-center gap-4 px-4', !showNav && 'mx-auto max-w-5xl']}>
-			{#if showNav}
-				<Button
-					variant="ghost"
-					size="icon"
-					class="-mr-2 shrink-0 cursor-pointer md:hidden"
-					aria-label="Pages"
-					aria-expanded={navOpen}
-					onclick={() => (navOpen = true)}
-				>
-					<Menu size={18} />
-				</Button>
-			{/if}
-			<div class="flex min-w-0 items-center gap-2">
+		<div class="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4 md:px-6">
+			<div class="flex min-w-0 flex-1 items-center gap-2">
 				<a
 					href="#/"
-					class={['shrink-0 font-semibold text-fg no-underline', titled && 'max-sm:hidden']}
+					class={['shrink-0 font-semibold text-fg no-underline', titled && 'max-md:hidden']}
 					>{name}</a
 				>
 				{#if titled}
-					<h1 class="m-0 flex min-w-0 items-center gap-2 text-base font-semibold">
-						<span class="text-muted max-sm:hidden" aria-hidden="true">/</span>
-						{#if onAccount}
-							<span class="truncate">Account</span>
-						{:else if tabs.length > 1}
-							<span class="shrink-0 font-normal text-muted max-sm:hidden">{current?.title}</span>
-							<span class="text-muted max-sm:hidden" aria-hidden="true">/</span>
-							<span class="truncate">{tab}</span>
-						{:else}
-							<span class="truncate">{current?.title}</span>
-						{/if}
+					<h1
+						class={[
+							'm-0 flex min-w-0 items-center gap-2 text-base font-semibold',
+							tabbed && 'md:hidden'
+						]}
+					>
+						<span class="text-muted max-md:hidden" aria-hidden="true">/</span>
+						<span class="truncate">{onAccount ? 'Account' : current?.title}</span>
 					</h1>
 				{/if}
 			</div>
-			{#if authed && ((pageHead.actions.length && !onAccount) || !showNav)}
-				<div class="ml-auto flex shrink-0 items-center gap-1">
-					{#if !onAccount}
-						{#each pageHead.actions as action (action)}{@render action()}{/each}
-					{/if}
-					{#if !showNav && !mustChange}{@render userMenu('header')}{/if}
-				</div>
+			{#if showNav}
+				<nav
+					class="flex shrink-0 gap-0.5 rounded-full bg-surface-2 p-1 max-md:hidden"
+					aria-label="Pages"
+				>
+					{#each navPages as page (page.id)}
+						{@const here = page === current}
+						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a hash route of the device web interface -->
+						<a
+							href="#{page.path}"
+							aria-current={here ? 'page' : undefined}
+							class={[
+								'rounded-full px-4 py-1.5 text-sm font-medium whitespace-nowrap no-underline',
+								here ? 'bg-surface text-fg shadow-card' : 'text-muted hover:text-fg'
+							]}
+						>
+							{page.title}
+						</a>
+					{/each}
+				</nav>
 			{/if}
+			<div class="flex flex-1 items-center justify-end gap-1">
+				{#if authed && pageHead.actions.length && !onAccount}
+					{#each pageHead.actions as action (action)}{@render action()}{/each}
+				{/if}
+				{#if authed && !mustChange}{@render userMenu()}{/if}
+			</div>
 		</div>
 	</header>
 
-	{#if showNav && navOpen}
-		<div class="fixed inset-0 z-20 md:hidden">
-			<button
-				type="button"
-				class="absolute inset-0 bg-fg/30"
-				aria-label="Close pages"
-				onclick={() => (navOpen = false)}
-			></button>
-			<div
-				class="absolute inset-y-0 left-0 flex w-64 max-w-[85vw] flex-col gap-2 border-r border-border bg-surface p-2 shadow-card"
-			>
-				<div class="flex items-center justify-between pl-2.5">
-					<span class="text-sm font-semibold">{name}</span>
-					<Button
-						variant="ghost"
-						size="icon"
-						class="cursor-pointer text-muted hover:text-fg"
-						aria-label="Close pages"
-						onclick={() => (navOpen = false)}
-					>
-						<X size={18} />
-					</Button>
-				</div>
-				<!-- Following a link closes it. -->
-				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-				<div
-					class="min-h-0 overflow-y-auto"
-					onclick={(e) => (e.target as Element).closest('a') && (navOpen = false)}
-				>
-					{@render pageList()}
-				</div>
-				<div class="mt-auto border-t border-border pt-2">{@render userMenu('side')}</div>
-			</div>
-		</div>
-	{/if}
-
 	<div class="flex min-h-0 flex-1">
-		{#if showNav}
-			<aside
-				class={[
-					'hidden shrink-0 flex-col gap-2 border-r border-border bg-surface p-2 md:flex',
-					slim ? 'w-14' : 'w-56'
-				]}
-			>
-				<div class="min-h-0 flex-1 overflow-y-auto">{@render pageList(slim)}</div>
-				<button
-					type="button"
-					class={[
-						'flex cursor-pointer items-center gap-2 rounded-md py-2 text-sm text-muted hover:bg-surface-2 hover:text-fg',
-						slim ? 'justify-center' : 'px-2.5'
-					]}
-					aria-label={slim ? 'Expand sidebar' : 'Collapse sidebar'}
-					title={slim ? 'Expand sidebar' : undefined}
-					onclick={() => (sidebar.value = slim ? 'open' : 'slim')}
-				>
-					{#if slim}<PanelLeftOpen size={16} />{:else}<PanelLeftClose size={16} />Collapse{/if}
-				</button>
-				<div class="border-t border-border pt-2">{@render userMenu(slim ? 'thin' : 'side')}</div>
-			</aside>
-		{/if}
 		<main class="min-w-0 flex-1 overflow-y-auto">
-			<div class={['px-4 py-6', showNav ? 'md:px-6' : 'mx-auto max-w-5xl']}>
+			<!-- On phones the floating tab bar covers the foot: room to scroll past it. -->
+			<div class={['mx-auto px-4 py-6', showNav ? 'max-w-6xl max-md:pb-28 md:px-6' : 'max-w-5xl']}>
 				{#if authed === undefined && unreachable}
 					<div class="mx-auto mt-12 max-w-xs">
 						<Notice tone="warn">Can’t reach the device – trying again…</Notice>
@@ -485,7 +317,7 @@
 				{:else if authed && onAccount}
 					<AccountPage {name} {accounts} onlogout={logout} />
 				{:else if authed}
-					{#if tabs.length > 1 && !showNav}
+					{#if tabs.length > 1}
 						<nav
 							class="mb-5 flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-lg border border-border bg-surface p-0.5"
 							aria-label="{current?.title} sections"
@@ -523,5 +355,55 @@
 			</div>
 		</main>
 	</div>
+
+	{#if showNav}
+		<!-- A capsule floating above the page, translucent, as iOS's tab bar. -->
+		<nav
+			class="absolute inset-x-0 bottom-0 z-20 flex justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:hidden"
+			aria-label="Pages"
+		>
+			<div
+				class="flex max-w-full gap-1 rounded-full border border-border bg-surface/80 p-1 shadow-popover backdrop-blur-xl backdrop-saturate-150"
+			>
+				{#each barPages as page (page.id)}{@render barItem(page)}{/each}
+				{#if morePages.length}
+					{@const here = !!current && morePages.includes(current)}
+					<div class="flex" bind:this={moreAnchor}>
+						<button
+							type="button"
+							class={[
+								'grid h-11 w-14 cursor-pointer place-items-center rounded-full transition-colors',
+								here ? 'bg-accent-soft text-accent' : 'text-muted active:bg-surface-2'
+							]}
+							aria-label="More"
+							title="More"
+							aria-haspopup="menu"
+							aria-expanded={moreOpen}
+							onclick={() => (moreOpen = !moreOpen)}
+						>
+							<Ellipsis size={22} strokeWidth={here ? 2.25 : 1.75} />
+						</button>
+					</div>
+					<Popover bind:open={moreOpen} anchor={moreAnchor} title="More" class="w-56 p-1">
+						<!-- svelte-ignore a11y_click_events_have_key_events -->
+						<div
+							role="menu"
+							tabindex="-1"
+							class="grid gap-0.5"
+							onclick={(e) =>
+								(e.target as Element).closest('[role=menuitem]') && (moreOpen = false)}
+						>
+							{#each morePages as page (page.id)}
+								<MenuItem href="#{page.path}" current={page === current}>
+									{#if page.icon}<page.icon size={16} class="shrink-0" />{/if}
+									<span class="truncate">{page.title}</span>
+								</MenuItem>
+							{/each}
+						</div>
+					</Popover>
+				{/if}
+			</div>
+		</nav>
+	{/if}
 	<PopupHost />
 </div>

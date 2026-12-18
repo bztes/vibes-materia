@@ -384,7 +384,7 @@ export interface UiPage {
 	icon?: string;
 	path: string;
 	order?: number;
-	/** Linked in the user menu instead of the header. */
+	/** Linked in the user menu instead of the page list. */
 	menu?: boolean;
 	/** Not listed: reached by links only, e.g. from a device's dialog. */
 	hidden?: boolean;
