@@ -1,5 +1,45 @@
 # vibes-espmatter
 
+## 0.16.2
+
+### Patch Changes
+
+- [`ba48327`](https://github.com/bztes/vibes-materia/commit/ba483270b48ba18cd4214304621149d3fc818801) Thanks [@bztes](https://github.com/bztes)! - Add dialog groups its items into scenes, automations and devices
+
+- [`47004e0`](https://github.com/bztes/vibes-materia/commit/47004e00e033c8ce63dbf2d4d975de82baf71d80) Thanks [@bztes](https://github.com/bztes)! - Device pages are tabs in the header, at the bottom on phones; admin is in the user menu, shown as an avatar
+
+- [`c7ec60e`](https://github.com/bztes/vibes-materia/commit/c7ec60e2e23116de7a3e83b8c07382342f1ef956) Thanks [@bztes](https://github.com/bztes)! - An automation's name and tags sit in a labeled card of their own
+
+- [`fbfd40c`](https://github.com/bztes/vibes-materia/commit/fbfd40cb4786e51bacaffe2685a1761e173b13da) Thanks [@bztes](https://github.com/bztes)! - Automations open their dialog with a tap and run from its header
+
+- [`260f09b`](https://github.com/bztes/vibes-materia/commit/260f09b6ed3bfdbd80fa19837feef0230dc7e8f3) Thanks [@bztes](https://github.com/bztes)! - Automations page shows kind tiles and upcoming runs instead of a submenu
+
+- [`7675566`](https://github.com/bztes/vibes-materia/commit/76755666412bd1b4a712f3272218a05510d325d0) Thanks [@bztes](https://github.com/bztes)! - Button automations are grouped by the device that starts them
+
+- [`c7ec60e`](https://github.com/bztes/vibes-materia/commit/c7ec60e2e23116de7a3e83b8c07382342f1ef956) Thanks [@bztes](https://github.com/bztes)! - Clock and held-for dials of automations have no label or −/+ buttons under them
+
+- [`65ff84a`](https://github.com/bztes/vibes-materia/commit/65ff84a7bafc21938182340074dc5a28430f4c08) Thanks [@bztes](https://github.com/bztes)! - Dashboard shows devices as status tiles that open their controls
+
+- [`6a24440`](https://github.com/bztes/vibes-materia/commit/6a244404c55ef5fd9c3059ff6641a035f181f6aa) Thanks [@bztes](https://github.com/bztes)! - Header drops the logo badge and shows no page title on the dashboard
+
+- [`bf48e67`](https://github.com/bztes/vibes-materia/commit/bf48e675bf83eb0047efedface18065c4270d32c) Thanks [@bztes](https://github.com/bztes)! - History opens from an icon in a device's dialog; no history overview page
+
+- [`cc3e661`](https://github.com/bztes/vibes-materia/commit/cc3e66189c96b5c750d469cbe6433ba8e48f58a7) Thanks [@bztes](https://github.com/bztes)! - Pairing a device is step by step: pair, then name and tags, then sharing
+
+- [`c7ec60e`](https://github.com/bztes/vibes-materia/commit/c7ec60e2e23116de7a3e83b8c07382342f1ef956) Thanks [@bztes](https://github.com/bztes)! - The held-for dial of sensor automations reads "for 5 min", or "now"
+
+- [`c7ec60e`](https://github.com/bztes/vibes-materia/commit/c7ec60e2e23116de7a3e83b8c07382342f1ef956) Thanks [@bztes](https://github.com/bztes)! - Sensor automations drop the hint under the condition
+
+- [`763f445`](https://github.com/bztes/vibes-materia/commit/763f4450f72ee2900ec0006550fae1467586f33a) Thanks [@bztes](https://github.com/bztes)! - Dashboard tile icon opens the controls when there is nothing to switch
+
+- [`c7ec60e`](https://github.com/bztes/vibes-materia/commit/c7ec60e2e23116de7a3e83b8c07382342f1ef956) Thanks [@bztes](https://github.com/bztes)! - Timed automations pick Repeat or Once from a button group
+
+- [`dd0947d`](https://github.com/bztes/vibes-materia/commit/dd0947d16dc1e72158ddd807fe458634fb51cfa8) Thanks [@bztes](https://github.com/bztes)! - Upcoming automation runs show first as a sideways-scrolling row of tiles
+
+- [`9d1bc8b`](https://github.com/bztes/vibes-materia/commit/9d1bc8b329420888c1227ecfbd7a04f883a4eaaa) Thanks [@bztes](https://github.com/bztes)! - View-only devices, scenes and automations show values instead of controls
+
+- [`c7ec60e`](https://github.com/bztes/vibes-materia/commit/c7ec60e2e23116de7a3e83b8c07382342f1ef956) Thanks [@bztes](https://github.com/bztes)! - Weekday buttons of timed automations fit on phones
+
 ## 0.16.1
 
 ### Patch Changes
