@@ -6,6 +6,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
+	import { tv } from 'tailwind-variants';
 	import Dialog from './Dialog.svelte';
 
 	type Side = 'bottom' | 'top' | 'left' | 'right';
@@ -122,6 +123,11 @@
 		open = false;
 		anchor?.querySelector<HTMLElement>('[aria-expanded]')?.focus();
 	}
+
+	const panel = tv({
+		base: 'fixed inset-auto m-0 max-h-[calc(100dvh-1rem)] max-w-[calc(100vw-1rem)] overflow-auto rounded-card border border-border bg-surface p-3 text-fg shadow-popover',
+		variants: { centered: { true: 'backdrop:bg-black/40 backdrop:backdrop-blur-sm' } }
+	});
 </script>
 
 <svelte:window onpointerdowncapture={outside} onkeydowncapture={key} />
@@ -134,11 +140,7 @@
 		popover="manual"
 		role="dialog"
 		aria-label={title}
-		class={[
-			'fixed inset-auto m-0 max-h-[calc(100dvh-1rem)] max-w-[calc(100vw-1rem)] overflow-auto rounded-card border border-border bg-surface p-3 text-fg shadow-popover',
-			centered && 'backdrop:bg-black/40 backdrop:backdrop-blur-sm',
-			className
-		]}
+		class={panel({ centered, class: className })}
 		style:left="{pos?.left ?? 0}px"
 		style:top="{pos?.top ?? 0}px"
 	>

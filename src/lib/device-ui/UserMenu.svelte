@@ -3,7 +3,6 @@
   click on an item closes it.
 -->
 <script lang="ts">
-	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import UserRound from '@lucide/svelte/icons/user-round';
 	import { Avatar, MenuItem, Popover, roleName, session } from '#sdk/device-ui';
@@ -33,11 +32,11 @@
 	const role = $derived(accounts ? roleName(session.caps) || 'User' : 'Account');
 </script>
 
-<div class="flex min-w-0" bind:this={anchor}>
+<div class="flex" bind:this={anchor}>
 	<button
 		type="button"
 		class={[
-			'flex h-9 min-w-0 cursor-pointer items-center gap-2 rounded-full pr-2 pl-1 text-sm font-medium text-fg max-sm:pr-1',
+			'flex size-9 cursor-pointer items-center justify-center rounded-full',
 			here ? 'bg-accent-soft' : open ? 'bg-surface-2' : 'hover:bg-surface-2'
 		]}
 		aria-haspopup="menu"
@@ -46,23 +45,24 @@
 		onclick={() => (open = !open)}
 	>
 		<Avatar name={session.user} size="sm" solid />
-		<span class="max-w-32 truncate max-sm:hidden">{session.user}</span>
-		<ChevronDown size={14} class="shrink-0 text-muted max-sm:hidden" />
 	</button>
 </div>
-<Popover bind:open {anchor} title="Account" placement="bottom-end" class="w-56 p-1">
+<Popover bind:open {anchor} title={session.user} placement="bottom-end" class="w-56 p-0">
+	<!-- Like a dialog's header; on phones the menu is a dialog with the name as its title. -->
+	<header
+		class="flex h-9 items-center justify-between gap-3 border-b border-border bg-surface-2/50 px-3 max-sm:hidden"
+	>
+		<h2 class="m-0 truncate text-sm font-medium">{session.user}</h2>
+		<span class="shrink-0 text-xs text-muted">{role}</span>
+	</header>
 	<!-- Keys on an item click it too. -->
 	<!-- svelte-ignore a11y_click_events_have_key_events -->
 	<div
 		role="menu"
 		tabindex="-1"
-		class="grid gap-0.5"
+		class="grid gap-0.5 p-1"
 		onclick={(e) => (e.target as Element).closest('[role=menuitem]') && (open = false)}
 	>
-		<div class="grid px-2.5 pt-1.5 pb-2 leading-tight">
-			<span class="truncate text-sm font-medium">{session.user}</span>
-			<span class="truncate text-xs text-muted">{role}</span>
-		</div>
 		<MenuItem href="#/account" current={onAccount}>
 			<UserRound size={16} class="shrink-0 {onAccount ? 'text-accent' : 'text-muted'}" />Account
 		</MenuItem>
