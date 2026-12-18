@@ -1,33 +1,38 @@
 <!--
   One field holding the tags as chips and the text of a new one after them: Enter, comma or leaving
-  the field adds it, Backspace in the empty field removes the last one. Suggests `known` tags.
-  Case-insensitive duplicates are dropped.
+  the field adds it, Backspace in the empty field removes the last one. Suggests `known` tags, with
+  `chips` also as buttons below that a tap adds. Case-insensitive duplicates are dropped.
 -->
 <script lang="ts">
-	import { badge, input } from '#sdk/device-ui';
+	import Plus from '@lucide/svelte/icons/plus';
+	import { badge, Button, input } from '#sdk/device-ui';
 	import { MAX_TAG_LEN } from './matter';
 
 	let {
 		tags = $bindable(),
 		known = [],
 		max = Infinity,
+		chips = false,
 		id
 	}: {
 		tags: string[];
 		/** Suggestions. */
 		known?: string[];
 		max?: number;
+		/** Shows the suggestions as buttons too. */
+		chips?: boolean;
 		/** Unique per page: names the suggestion list. */
 		id: string;
 	} = $props();
 
 	let text = $state('');
 	const full = $derived(tags.length >= max);
+	const has = (tag: string) => tags.some((t) => t.toLowerCase() === tag.toLowerCase());
+	const suggested = $derived(known.filter((t) => !has(t)));
 
-	function add() {
-		const tag = text.trim().replaceAll(',', ' ').slice(0, MAX_TAG_LEN);
-		if (tag && !full && !tags.some((t) => t.toLowerCase() === tag.toLowerCase()))
-			tags = [...tags, tag];
+	function add(raw = text) {
+		const tag = raw.trim().replaceAll(',', ' ').slice(0, MAX_TAG_LEN);
+		if (tag && !full && !has(tag)) tags = [...tags, tag];
 		text = '';
 	}
 
@@ -67,12 +72,19 @@
 		placeholder={full ? '' : tags.length ? 'Add tag…' : 'Add tags…'}
 		aria-label="Tags"
 		bind:value={text}
-		onblur={add}
+		onblur={() => add()}
 		{onkeydown}
 	/>
 	<datalist {id}>
-		{#each known.filter((t) => !tags.includes(t)) as t (t)}
+		{#each suggested as t (t)}
 			<option value={t}></option>
 		{/each}
 	</datalist>
 </label>
+{#if chips && suggested.length && !full}
+	<div class="flex flex-wrap gap-2">
+		{#each suggested as tag (tag)}
+			<Button size="sm" onclick={() => add(tag)}><Plus size={14} />{tag}</Button>
+		{/each}
+	</div>
+{/if}
