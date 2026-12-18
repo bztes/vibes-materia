@@ -1,16 +1,27 @@
 <!--
   Makes or edits an automation of one kind (its tab's): what starts it (TimedTrigger, ButtonTrigger,
   SensorTrigger), then the actions, the name and tags. Only what the account may use
-  is offered. Up to `MAX_ACTIONS` actions run in order.
+  is offered. Up to `MAX_ACTIONS` actions run in order. An existing one the account may run has a
+  Run button in the header: its actions once now, the dialog stays open (`onran`).
 -->
 <script lang="ts">
+	import Play from '@lucide/svelte/icons/play';
 	import Plus from '@lucide/svelte/icons/plus';
-	import { api, ConfirmDialog, Dialog, DialogTab, errorText, Input, Notice } from '#sdk/device-ui';
+	import {
+		api,
+		Button,
+		ConfirmDialog,
+		Dialog,
+		DialogTab,
+		errorText,
+		Input,
+		Notice
+	} from '#sdk/device-ui';
 	import { untrack } from 'svelte';
 	import ActionEditor from './ActionEditor.svelte';
 	import ButtonTrigger from './ButtonTrigger.svelte';
 	import SharePanel from '../sharing/SharePanel.svelte';
-	import { allowed, EDIT, FULL } from '../access';
+	import { allowed, EDIT, FULL, RUN } from '../access';
 	import SensorTrigger from './SensorTrigger.svelte';
 	import TagsInput from '../TagsInput.svelte';
 	import TimedTrigger from './TimedTrigger.svelte';
@@ -26,7 +37,8 @@
 		knownTags = [],
 		now: hubNow,
 		onclose,
-		onsaved
+		onsaved,
+		onran
 	}: {
 		/** Missing: a new automation. */
 		rule?: Rule;
@@ -39,6 +51,8 @@
 		now?: number;
 		onclose: () => void;
 		onsaved: (text: string) => void;
+		/** Run with the header's Run button (its last run changed). */
+		onran?: () => void;
 	} = $props();
 
 	const now = $derived(hubNow ?? Date.now() / 1000);
@@ -75,6 +89,7 @@
 
 	let busy = $state(false);
 	let error = $state<string>();
+	let ran = $state<string>();
 
 	const held = $derived(trigger?.type === 'button' && trigger.gesture === 'hold');
 	const resolved = $derived(drafts.map((d) => resolve(d, lists, held)));
@@ -101,6 +116,21 @@
 			await fn();
 			onsaved(done);
 			close();
+		} catch (e) {
+			error = errorText(e);
+		} finally {
+			busy = false;
+		}
+	}
+
+	/** Its actions once now, as if triggered (as saved, not as edited here). */
+	async function runNow(id: number) {
+		busy = true;
+		error = ran = undefined;
+		try {
+			await api(`/api/v1/controller/automations/${id}/run`, { method: 'POST' });
+			ran = `${start?.name || 'Automation'} ran.`;
+			onran?.();
 		} catch (e) {
 			error = errorText(e);
 		} finally {
@@ -159,6 +189,19 @@
 			]
 		: undefined}
 >
+	{#snippet actions()}
+		{#if start && allowed(start.access, RUN)}
+			<Button
+				variant="ghost"
+				size="icon"
+				class="text-muted hover:text-fg"
+				aria-label="Run now"
+				title="Run now"
+				disabled={busy}
+				onclick={() => runNow(start.id)}><Play size={16} /></Button
+			>
+		{/if}
+	{/snippet}
 	<DialogTab id="automation" class="grid gap-3">
 		<Input
 			maxlength={31}
@@ -231,5 +274,6 @@
 			<SharePanel bind:this={sharing} item={start} kind="automation" />
 		</DialogTab>
 	{/if}
-	{#if error}<div class="mt-3"><Notice tone="err">{error}</Notice></div>{/if}
+	{#if error}<div class="mt-3"><Notice tone="err">{error}</Notice></div>
+	{:else if ran}<div class="mt-3"><Notice tone="ok">{ran}</Notice></div>{/if}
 </Dialog>

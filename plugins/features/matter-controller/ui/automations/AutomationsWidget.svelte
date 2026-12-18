@@ -4,7 +4,7 @@
   value controls devices or scenes. Without a kind (`?kind=<slug>`, or the `kind` prop) the page
   shows a tile per kind and the next timed runs (AutomationsOverview); with one, its list, a card
   per tag (buttons: per device whose button starts them); timed ones also show as the coming week (UpcomingView, its own card). Made and edited
-  in AutomationDialog.
+  in AutomationDialog, opened by a tap on its row (run from there too).
   Only what the account may control is offered. A plain widget: it draws its own cards (Card); the "+" (AddMenu, the same on every
   page of the controller) goes into the page header, without one (a preview) above the cards.
 -->
@@ -12,7 +12,6 @@
 	import {
 		api,
 		Badge,
-		Button,
 		Card,
 		errorText,
 		Input,
@@ -24,7 +23,7 @@
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import Users from '@lucide/svelte/icons/users';
 	import AddMenu from '../AddMenu.svelte';
-	import { allowed, EDIT, isShared, RUN } from '../access';
+	import { allowed, EDIT, isShared } from '../access';
 	import AutomationDialog from './AutomationDialog.svelte';
 	import AutomationsOverview from './AutomationsOverview.svelte';
 	import UpcomingView from './UpcomingView.svelte';
@@ -87,13 +86,6 @@
 		run(() =>
 			api(`/api/v1/controller/automations/${rule.id}`, { method: 'PUT', body: { enabled } })
 		);
-
-	/** Its actions once now, as if triggered. */
-	const runNow = (rule: Rule) =>
-		run(async () => {
-			await api(`/api/v1/controller/automations/${rule.id}/run`, { method: 'POST' });
-			status = { tone: 'ok', text: `${rule.name || 'Automation'} ran.` };
-		});
 
 	const setAllEnabled = (list: Rule[], enabled: boolean) =>
 		run(() =>
@@ -189,9 +181,14 @@
 				onchange={(on) => setEnabled(rule, on)}
 			/>
 		{/if}
-		<div class="grid min-w-0 flex-1 gap-0.5 text-sm" class:text-muted={!rule.enabled}>
+		<button
+			type="button"
+			class="group grid min-w-0 flex-1 cursor-pointer gap-0.5 text-left text-sm"
+			class:text-muted={!rule.enabled}
+			onclick={() => (editing = rule)}
+		>
 			<span class="flex min-w-0 flex-wrap items-center gap-1.5">
-				<span class="truncate font-semibold">{rule.name || when(rule)}</span>
+				<span class="truncate font-semibold group-hover:underline">{rule.name || when(rule)}</span>
 				{#if !rule.enabled && !allowed(rule.access, EDIT)}
 					<Badge class="py-px text-xs">Off</Badge>
 				{/if}
@@ -209,18 +206,12 @@
 			<span class="text-xs text-muted">
 				Last run: {rule.lastRun ? agoText(rule.lastRun, rules.current?.clock.now) : 'never'}
 			</span>
-		</div>
+		</button>
 		{#if !rule.mine}<Badge>{rule.owner}</Badge>{:else if isShared(rule.share)}<Users
 				size={14}
 				class="shrink-0 text-muted"
 				aria-label="Shared"
 			/>{/if}
-		{#if allowed(rule.access, RUN)}
-			<Button size="sm" variant="ghost" disabled={busy} onclick={() => runNow(rule)}>Run</Button>
-		{/if}
-		<Button size="sm" variant="ghost" disabled={busy} onclick={() => (editing = rule)}
-			>{allowed(rule.access, EDIT) ? 'Edit' : 'View'}</Button
-		>
 	</li>
 {/snippet}
 
@@ -330,5 +321,6 @@
 		now={rules.current?.clock.now}
 		onclose={() => (editing = undefined)}
 		onsaved={saved}
+		onran={() => void rules.refresh()}
 	/>
 {/if}
