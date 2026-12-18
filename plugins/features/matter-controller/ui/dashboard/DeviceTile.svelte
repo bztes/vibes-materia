@@ -1,7 +1,8 @@
 <!--
   A device on the dashboard: its icon, name and state, the state also told by the tile's look (see
   tiles.ts). A tap opens its controls; held (or right-clicked, Shift+Enter) its settings, where the
-  account may edit it. A device with one switch is switched by a tap on its icon.
+  account may edit it. A device with one switch is switched by a tap on its icon; on any other, a
+  tap on the icon opens the controls too.
 -->
 <script lang="ts" module>
 	import BatteryLow from '@lucide/svelte/icons/battery-low';
@@ -125,7 +126,8 @@
 			<Icon size={20} strokeWidth={1.75} />
 		</button>
 	{:else}
-		<span class={cls} {style}><Icon size={20} strokeWidth={1.75} /></span>
+		<!-- Nothing to switch: a tap falls through to the tile, opening its controls. -->
+		<span class={[...cls, 'pointer-events-none']} {style}><Icon size={20} strokeWidth={1.75} /></span>
 	{/if}
 {/snippet}
 
