@@ -1,5 +1,13 @@
 # vibes-espmatter
 
+## 0.16.5
+
+### Patch Changes
+
+- [`9277662`](https://github.com/bztes/vibes-materia/commit/9277662014e03fb18b0b0f773755f3b6c2e6010a) Thanks [@bztes](https://github.com/bztes)! - Dev UI page: the component list opens from a menu button, the preview fills the screen
+
+- [`e50ab67`](https://github.com/bztes/vibes-materia/commit/e50ab675499d125e822e0e7542130555863104c8) Thanks [@bztes](https://github.com/bztes)! - Back closes the open dialog in the device web interface
+
 ## 0.16.4
 
 ### Patch Changes
