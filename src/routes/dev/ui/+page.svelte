@@ -4,6 +4,8 @@
 	import Workflow from '@lucide/svelte/icons/workflow';
 	import ChartLine from '@lucide/svelte/icons/chart-line';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
+	import Menu from '@lucide/svelte/icons/menu';
+	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { Code, CodeBlock } from '#lib/ui/index.ts';
@@ -68,13 +70,31 @@
 	registerValueTargets(valueTargetStories.map((s) => s.target));
 	const link = (dir: string, name: string) =>
 		`${resolve('/dev/ui')}?story=${encodeURIComponent(`${dir}/${name}`)}`;
+
+	/** The story menu: a popup over the preview, closed once a story is picked. */
+	let menu = $state<HTMLElement>();
+	afterNavigate(() => {
+		if (menu?.matches(':popover-open')) menu.hidePopover();
+	});
 </script>
 
 <svelte:head><title>Device UI – dev</title></svelte:head>
 
-<div class="flex min-h-screen bg-bg text-fg max-md:flex-col">
+<div class="min-h-dvh bg-bg text-fg">
+	<button
+		type="button"
+		popovertarget="dev-ui-menu"
+		class="fixed bottom-4 left-4 z-50 grid size-11 cursor-pointer place-items-center rounded-full border border-border bg-surface text-fg shadow-popover hover:bg-surface-2"
+		aria-label="Components"
+		title="Components"
+	>
+		<Menu size={20} />
+	</button>
 	<nav
-		class="w-64 shrink-0 border-r border-border bg-surface p-4 text-sm md:h-screen md:overflow-y-auto"
+		id="dev-ui-menu"
+		popover="auto"
+		bind:this={menu}
+		class="fixed inset-auto bottom-18 left-4 m-0 max-h-[calc(100dvh-6rem)] w-64 overflow-y-auto rounded-card border border-border bg-surface p-4 text-sm text-fg shadow-popover"
 	>
 		<div class="mb-1 font-semibold">Device UI components</div>
 		<p class="mt-0 mb-3 text-xs text-muted">
@@ -88,7 +108,7 @@
 			]}>Full shell preview</a
 		>
 		{#each Object.entries(stories) as [dir, list] (dir)}
-			<h2 class="mt-4 mb-1 font-mono text-[11px] font-medium tracking-wide text-muted">{dir}</h2>
+			<h2 class="mt-4 mb-1 font-mono text-xs font-medium tracking-wide text-muted">{dir}</h2>
 			{#each list as s (s.name)}
 				<!-- eslint-disable svelte/no-navigation-without-resolve -- built with resolve() in link() -->
 				<a
@@ -103,7 +123,7 @@
 		{/each}
 	</nav>
 
-	<main class="min-w-0 flex-1 md:h-screen md:overflow-y-auto">
+	<main class="h-dvh overflow-y-auto">
 		{#if shell}
 			<Shell
 				preview
@@ -138,7 +158,7 @@
 			</div>
 		{:else}
 			<div class="grid h-full place-items-center p-8 text-sm text-muted">
-				Pick a component on the left.
+				Pick a component from the menu at the bottom left.
 			</div>
 		{/if}
 	</main>
