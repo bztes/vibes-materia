@@ -1,11 +1,13 @@
 <!--
   Asks before something that can't be undone: a small modal (native `<dialog>`, also over another
-  dialog) with the title, what happens (`children`), Cancel and the action. Either closes it.
+  dialog) with the title, what happens (`children`), Cancel and the action. Either closes it, as
+  does Back (it is a history entry while open).
   With `label`, it brings its own trigger: a red link button, e.g. "Delete scene…".
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import Button from './Button.svelte';
+	import { openLayer } from './layers';
 
 	let {
 		open = $bindable(false),
@@ -36,6 +38,11 @@
 		if (!el) return;
 		if (open && !el.open) el.showModal();
 		else if (!open && el.open) el.close();
+	});
+
+	// Open, it is a history entry: Back closes it, closing it otherwise takes the entry off.
+	$effect(() => {
+		if (open) return openLayer(() => (open = false));
 	});
 </script>
 

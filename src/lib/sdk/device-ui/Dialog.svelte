@@ -8,6 +8,7 @@
   screen inside the dialog) a Back button takes Cancel's place.
   With `tabs`, a tab strip under the title: wrap each tab's content in `DialogTab`. All tabs stay
   rendered (hidden), so one Save sends them all; a field that fails validation shows its tab.
+  While open it is a history entry of its own: Back closes it.
 -->
 <script lang="ts">
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
@@ -17,6 +18,7 @@
 	import { tv } from 'tailwind-variants';
 	import { blockCardHeader } from './card-header.svelte';
 	import { provideDialogTab, type DialogTabDef } from './dialog-tab.svelte';
+	import { openLayer } from './layers';
 
 	let {
 		open = $bindable(false),
@@ -69,6 +71,11 @@
 			tab = tabs?.[0]?.id;
 			el.showModal();
 		} else if (!open && el.open) el.close();
+	});
+
+	// Open, it is a history entry: Back closes it, closing it otherwise takes the entry off.
+	$effect(() => {
+		if (open) return openLayer(closed);
 	});
 
 	function closed() {
