@@ -133,12 +133,13 @@
 							{#if n.state === 'offline'}<Badge tone="err">offline</Badge>
 							{:else if n.state === 'connecting'}<Badge tone="info">connecting</Badge>{/if}
 							{#if updateText(n)}<Badge tone="info">{updateText(n)}</Badge>
-							{:else if n.update?.available}<Badge tone="warn">Update {n.update.available}</Badge
-								>{/if}
+							{:else if n.update?.available}<Badge tone="warn">
+									Update {n.update.available}
+								</Badge>{/if}
 							{#if n.battery != null || n.batteryLevel}
-								<Badge tone={batteryTone(n)}
-									>Battery {n.battery != null ? `${n.battery} %` : n.batteryLevel}</Badge
-								>
+								<Badge tone={batteryTone(n)}>
+									Battery {n.battery != null ? `${n.battery} %` : n.batteryLevel}
+								</Badge>
 							{/if}
 						</div>
 						<div class="truncate text-xs text-muted">{what(n) || `Node ${n.id}`}</div>
@@ -150,8 +151,9 @@
 								variant="ghost"
 								disabled={busy || !!updateText(n)}
 								onclick={() => checkUpdate(n)}
-								>{n.update.available ? 'Install update' : 'Check for update'}</Button
 							>
+								{n.update.available ? 'Install update' : 'Check for update'}
+							</Button>
 						{/if}
 						<Button
 							size="sm"
@@ -159,8 +161,10 @@
 							onclick={() => {
 								status = undefined;
 								deviceDialog?.edit(n);
-							}}>Edit</Button
+							}}
 						>
+							Edit
+						</Button>
 					</div>
 				</div>
 				{#if n.tags?.length}
@@ -168,8 +172,9 @@
 						{#each n.tags as tag (tag)}
 							<span
 								class="rounded-full bg-surface px-2 py-0.5 text-xs text-muted ring-1 ring-border"
-								>{tag}</span
 							>
+								{tag}
+							</span>
 						{/each}
 					</div>
 				{/if}

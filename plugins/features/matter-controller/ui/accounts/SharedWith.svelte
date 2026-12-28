@@ -123,9 +123,9 @@
 						<li class="flex items-center gap-3 py-2">
 							<span class="min-w-0 flex-1 truncate text-sm">{row.name}</span>
 							{#if row.via}<span class="truncate text-xs text-muted">via {row.via}</span>{/if}
-							<Badge tone={row.level === 'owner' || row.level === EDIT ? 'accent' : 'neutral'}
-								>{label(s.kind, row.level)}</Badge
-							>
+							<Badge tone={row.level === 'owner' || row.level === EDIT ? 'accent' : 'neutral'}>
+								{label(s.kind, row.level)}
+							</Badge>
 						</li>
 					{/each}
 				</ul>

@@ -73,17 +73,19 @@
 						y={n.y + 19}
 						text-anchor="middle"
 						class="fill-fg text-[12px] font-semibold"
-						>{n.title.length > 26 ? n.title.slice(0, 25) + '…' : n.title}</text
 					>
+						{n.title.length > 26 ? n.title.slice(0, 25) + '…' : n.title}
+					</text>
 					{#if n.subtitle}<text
 							x={n.x + n.w / 2}
 							y={n.y + 33}
 							text-anchor="middle"
 							class="fill-muted text-[10px]"
-							>{n.subtitle.length > 32 ? n.subtitle.slice(0, 31) + '…' : n.subtitle}</text
-						>{/if}
+						>
+							{n.subtitle.length > 32 ? n.subtitle.slice(0, 31) + '…' : n.subtitle}
+						</text>{/if}
 					{#each n.pins as p, i (i)}
-						{@const inside = p.dir < 0 ? p.x + 8 : p.x - 8}
+						{const inside = $derived(p.dir < 0 ? p.x + 8 : p.x - 8)}
 						<line
 							x1={p.x}
 							y1={p.y + ROW / 2}
@@ -131,8 +133,10 @@
 					opacity={hover === undefined || hover === i ? 0.95 : 0.2}
 					role="presentation"
 					onpointerenter={() => (hover = i)}
-					onpointerleave={() => (hover = undefined)}><title>{w.wire.label}</title></path
+					onpointerleave={() => (hover = undefined)}
 				>
+					<title>{w.wire.label}</title>
+				</path>
 			{/each}
 		</svg>
 	</div>
@@ -154,20 +158,20 @@
 							onpointerenter={() => (hover = i)}
 							onpointerleave={() => (hover = undefined)}
 						>
-							<td class="py-1.5 pr-3"
-								><span class="text-muted">{w.fromNode.title}</span>
-								<Code class="font-semibold">{pinText(w.from.pin)}</Code></td
-							>
-							<td class="py-1.5 pr-3"
-								><span class="text-muted">{w.toNode.title}</span>
-								<Code class="font-semibold">{pinText(w.to.pin)}</Code></td
-							>
-							<td class="py-1.5"
-								><span
+							<td class="py-1.5 pr-3">
+								<span class="text-muted">{w.fromNode.title}</span>
+								<Code class="font-semibold">{pinText(w.from.pin)}</Code>
+							</td>
+							<td class="py-1.5 pr-3">
+								<span class="text-muted">{w.toNode.title}</span>
+								<Code class="font-semibold">{pinText(w.to.pin)}</Code>
+							</td>
+							<td class="py-1.5">
+								<span
 									class="mr-2 inline-block h-2 w-5 rounded-full align-middle"
 									style:background={w.color}
-								></span>{w.wire.label}</td
-							>
+								></span>{w.wire.label}
+							</td>
 						</tr>
 					{/each}
 				</tbody>

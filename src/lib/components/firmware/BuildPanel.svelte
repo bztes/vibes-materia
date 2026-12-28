@@ -110,62 +110,68 @@
 					>
 						<FileArchive size={15} />Sources
 					</a>
-					<Button size="sm" variant="primary" disabled={!!why || starting} onclick={build}
-						><Hammer size={15} />Build version {nextVersion}</Button
-					>
+					<Button size="sm" variant="primary" disabled={!!why || starting} onclick={build}>
+						<Hammer size={15} />Build version {nextVersion}
+					</Button>
 				</div>
 			{/snippet}
 			{#if why}<Notice tone={blocked ? 'err' : 'info'}>{why}</Notice>{/if}
 			{#if error}<div class="mt-3"><Notice tone="err">{error}</Notice></div>{/if}
 
-			{@const s = selected ? await buildState(selected) : null}
+			{const s = $derived(selected ? await buildState(selected) : null)}
 			{#if s}
 				<div class={['grid grid-cols-1 gap-4', why || error ? 'mt-4' : '']}>
 					<div class="flex flex-wrap items-center gap-3">
 						<span class="text-base font-semibold">Version {s.version}</span>
-						<Badge tone={statusTone[s.status]}
-							>{s.status}{s.status === 'queued' && s.queuePosition
+						<Badge tone={statusTone[s.status]}>
+							{s.status}{s.status === 'queued' && s.queuePosition
 								? ` · #${s.queuePosition}`
-								: ''}{s.status === 'running' && s.step ? ` · ${s.step}` : ''}</Badge
-						>
-						<span class="text-xs text-muted"
-							>started {relativeTime(s.createdAt)}{s.finishedAt && s.startedAt
+								: ''}{s.status === 'running' && s.step ? ` · ${s.step}` : ''}
+						</Badge>
+						<span class="text-xs text-muted">
+							started {relativeTime(s.createdAt)}{s.finishedAt && s.startedAt
 								? ` · took ${Math.round((+s.finishedAt - +s.startedAt) / 1000)} s`
-								: ''}</span
-						>
+								: ''}
+						</span>
 						{#if s.status === 'running' || s.status === 'queued'}
-							<Button size="sm" variant="ghost" class="ml-auto" onclick={() => cancelBuild(s.id)}
-								><Square size={14} />Cancel</Button
-							>
+							<Button size="sm" variant="ghost" class="ml-auto" onclick={() => cancelBuild(s.id)}>
+								<Square size={14} />Cancel
+							</Button>
 						{:else}
 							<Button
 								size="sm"
 								variant="ghost"
 								class="ml-auto"
 								disabled={confirmDelete || deleting}
-								onclick={() => (confirmDelete = true)}><Trash2 size={14} />Delete</Button
+								onclick={() => (confirmDelete = true)}
 							>
+								<Trash2 size={14} />Delete
+							</Button>
 						{/if}
 					</div>
 					{#if confirmDelete}
 						<Notice tone="err">
 							<div class="flex flex-wrap items-center gap-3">
-								<span class="min-w-0 flex-1 basis-48"
-									>Delete version {s.version} with its images? Its deployment history goes too.</span
-								>
+								<span class="min-w-0 flex-1 basis-48">
+									Delete version {s.version} with its images? Its deployment history goes too.
+								</span>
 								<div class="ml-auto flex gap-2">
 									<Button
 										variant="ghost"
 										size="sm"
 										disabled={deleting}
-										onclick={() => (confirmDelete = false)}>Cancel</Button
+										onclick={() => (confirmDelete = false)}
 									>
+										Cancel
+									</Button>
 									<Button
 										variant="danger"
 										size="sm"
 										disabled={deleting}
-										onclick={() => remove(s.id)}>Yes, delete</Button
+										onclick={() => remove(s.id)}
 									>
+										Yes, delete
+									</Button>
 								</div>
 							</div>
 						</Notice>
@@ -182,8 +188,9 @@
 									{a.name}
 									{#if a.viaMain}<span
 											title="Flash it over USB once – after that the main board’s firmware carries it and flashes it over the wires when it changes."
-											><Badge>inside the main board’s firmware</Badge></span
-										>{:else if a.flashFirst}<Badge tone="warn">flash first</Badge>{/if}
+										>
+											<Badge>inside the main board’s firmware</Badge>
+										</span>{:else if a.flashFirst}<Badge tone="warn">flash first</Badge>{/if}
 								</div>
 								<div class="text-xs text-muted">
 									{a.chip} · {a.flashSize} flash · app {(a.appSize / 1024).toFixed(0)} KB{a.config
@@ -199,8 +206,10 @@
 										slot: a.slot,
 										file: a.merged
 									})}?download"
-									data-sveltekit-reload><Download size={15} />merged.bin</a
+									data-sveltekit-reload
 								>
+									<Download size={15} />merged.bin
+								</a>
 								<a
 									class={button({ size: 'sm', variant: 'ghost', class: 'no-underline' })}
 									href="{resolve('/api/v1/firmware/[build]/[slot]/[file]', {
@@ -208,8 +217,10 @@
 										slot: a.slot,
 										file: a.app
 									})}?download"
-									data-sveltekit-reload><Download size={15} />app.bin</a
+									data-sveltekit-reload
 								>
+									<Download size={15} />app.bin
+								</a>
 							</div>
 						</div>
 					{/each}
@@ -236,10 +247,10 @@
 						]}
 					>
 						<span class="font-medium">Version {b.version}</span>
-						<span class="flex items-center gap-2 text-xs text-muted"
-							>{relativeTime(b.createdAt)}
-							<Badge tone={statusTone[b.status]}>{b.status}</Badge></span
-						>
+						<span class="flex items-center gap-2 text-xs text-muted">
+							{relativeTime(b.createdAt)}
+							<Badge tone={statusTone[b.status]}>{b.status}</Badge>
+						</span>
 					</button>
 				</li>
 			{:else}

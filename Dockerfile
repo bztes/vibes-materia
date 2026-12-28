@@ -1,6 +1,6 @@
 # Shared Dockerfile layout of the vibes projects: keep it in sync across them.
 
-ARG NODE_IMAGE=node:24-bookworm-slim
+ARG NODE_IMAGE=node:26-bookworm-slim
 
 # Runs natively on the runner: the output is platform-independent JS, and vite's
 # native binaries crash with SIGILL (exit 132) under QEMU arm64 emulation.

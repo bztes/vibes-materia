@@ -43,8 +43,7 @@
 
 <div class={s.root()}>
 	<span class={s.name()}>{label}</span>
-	<span class={s.num()}
-		>{value ?? '–'}{#if unit && value !== undefined}<span class={s.suffix()}>{unit}</span
-			>{/if}</span
-	>
+	<span class={s.num()}>
+		{value ?? '–'}{#if unit && value !== undefined}<span class={s.suffix()}>{unit}</span>{/if}
+	</span>
 </div>

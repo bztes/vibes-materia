@@ -9,7 +9,7 @@
 	class="sticky bottom-3 z-10 flex gap-2 rounded-card border border-border bg-surface/95 p-2 shadow-popover backdrop-blur sm:justify-end"
 >
 	<Button variant="ghost" class="max-sm:h-11 max-sm:flex-1" onclick={onback}>Cancel</Button>
-	<Button variant="primary" type="submit" disabled={busy} class="max-sm:h-11 max-sm:flex-1"
-		>{busy ? 'Saving…' : save}</Button
-	>
+	<Button variant="primary" type="submit" disabled={busy} class="max-sm:h-11 max-sm:flex-1">
+		{busy ? 'Saving…' : save}
+	</Button>
 </div>

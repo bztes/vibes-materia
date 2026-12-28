@@ -97,8 +97,10 @@
 			<Button
 				variant="primary"
 				disabled={!data.online || sending || pending || !valid}
-				onclick={save}>Set limit</Button
+				onclick={save}
 			>
+				Set limit
+			</Button>
 		</div>
 	</div>
 {:else if inverter.error}

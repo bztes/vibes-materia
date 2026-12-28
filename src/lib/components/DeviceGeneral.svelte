@@ -136,22 +136,24 @@
 						<div class="flex items-center gap-2">
 							<Code
 								class="min-w-0 flex-1 truncate rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs"
-								>{showToken ? device.apiToken : '•'.repeat(32)}</Code
 							>
+								{showToken ? device.apiToken : '•'.repeat(32)}
+							</Code>
 							<Button
 								size="icon"
 								variant="ghost"
 								aria-label="Show token"
 								onclick={() => (showToken = !showToken)}
-								>{#if showToken}<EyeOff size={16} />{:else}<Eye size={16} />{/if}</Button
 							>
+								{#if showToken}<EyeOff size={16} />{:else}<Eye size={16} />{/if}
+							</Button>
 							<CopyButton text={device.apiToken} label="Copy token" />
 						</div>
 					</Field>
 					<div>
-						<Button size="sm" variant="ghost" onclick={rotate}
-							><RefreshCw size={14} />Rotate token</Button
-						>
+						<Button size="sm" variant="ghost" onclick={rotate}>
+							<RefreshCw size={14} />Rotate token
+						</Button>
 					</div>
 					{#if rotated}<p class="m-0 text-xs text-muted">{rotated}</p>{/if}
 				</div>
@@ -197,33 +199,35 @@
 							{#each hubs as h (h.id)}<option value={h.id}>{h.name}</option>{/each}
 						</Select>
 					</Field>
-					{#if !hubs.length}<Notice tone="warn"
-							>Create a hub{device.location ? ` in ${device.location.name}` : ''} with its relay on.</Notice
-						>{:else if !device.hub}<Notice tone="warn">Pick its hub.</Notice>{/if}
+					{#if !hubs.length}<Notice tone="warn">
+							Create a hub{device.location ? ` in ${device.location.name}` : ''} with its relay on.
+						</Notice>{:else if !device.hub}<Notice tone="warn">Pick its hub.</Notice>{/if}
 				{/if}
 
 				{#if reachable}
 					<div class="flex flex-wrap items-center gap-2 text-sm">
-						<Badge tone={device.connectedSince ? 'ok' : 'warn'}
-							>{device.connectedSince
+						<Badge tone={device.connectedSince ? 'ok' : 'warn'}>
+							{device.connectedSince
 								? device.connectedVia === 'hub'
 									? 'through its hub'
 									: 'connected'
-								: 'offline'}</Badge
-						>
-						{#if probe}<Badge tone={probe.online ? 'ok' : 'err'}
-								>{probe.online ? 'answers' : 'no answer'}</Badge
-							>{/if}
-						{#if device.connectedSince}<span class="text-xs text-muted"
-								>{device.connectedVia === 'hub' ? 'Its hub connected' : 'Connected'}
-								{relativeTime(device.connectedSince)}</span
-							>{/if}
+								: 'offline'}
+						</Badge>
+						{#if probe}<Badge tone={probe.online ? 'ok' : 'err'}>
+								{probe.online ? 'answers' : 'no answer'}
+							</Badge>{/if}
+						{#if device.connectedSince}<span class="text-xs text-muted">
+								{device.connectedVia === 'hub' ? 'Its hub connected' : 'Connected'}
+								{relativeTime(device.connectedSince)}
+							</span>{/if}
 						<Button
 							variant="ghost"
 							class="ml-auto"
 							disabled={!device.connectedSince}
-							onclick={() => run(async () => (probe = await probeDevice(device.id)))}>Test</Button
+							onclick={() => run(async () => (probe = await probeDevice(device.id)))}
 						>
+							Test
+						</Button>
 					</div>
 				{:else}
 					<p class="m-0 text-sm text-muted">

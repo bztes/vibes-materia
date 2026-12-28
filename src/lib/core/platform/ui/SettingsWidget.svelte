@@ -164,8 +164,8 @@
 </script>
 
 {#snippet field(ns: string, f: Field)}
-	{@const k = id(ns, f.key)}
-	{@const err = errors[k]}
+	{const k = $derived(id(ns, f.key))}
+	{const err = $derived(errors[k])}
 	{#if f.type === 'boolean'}
 		<div class="grid gap-1">
 			<Checkbox
@@ -229,9 +229,9 @@
 				<h2 class="m-0 text-sm font-semibold text-muted">{sec.name}</h2>
 				<div class="grid gap-4 sm:grid-cols-2">
 					{#each sec.groups as g (g.name)}
-						{@const basic = g.fields.filter((f) => !f.advanced)}
-						{@const advanced = g.fields.filter((f) => f.advanced)}
-						{@const head = `settings-${g.ns}-${g.name}`}
+						{const basic = $derived(g.fields.filter((f) => !f.advanced))}
+						{const advanced = $derived(g.fields.filter((f) => f.advanced))}
+						{const head = $derived(`settings-${g.ns}-${g.name}`)}
 						<div
 							role="group"
 							aria-labelledby={head}
@@ -264,14 +264,14 @@
 		{#if message}<Notice tone={message.tone}>{message.text}</Notice>{/if}
 
 		<div class="flex flex-wrap items-center gap-2">
-			<Button variant="primary" type="submit" disabled={saving || invalid || !changes.length}
-				>{saving ? 'Saving…' : 'Save and restart'}</Button
-			>
+			<Button variant="primary" type="submit" disabled={saving || invalid || !changes.length}>
+				{saving ? 'Saving…' : 'Save and restart'}
+			</Button>
 			{#if changes.length && !saving}
 				<Button type="button" onclick={reset}>Discard</Button>
-				<span class="text-xs text-muted"
-					>{changes.length} change{changes.length === 1 ? '' : 's'}</span
-				>
+				<span class="text-xs text-muted">
+					{changes.length} change{changes.length === 1 ? '' : 's'}
+				</span>
 			{/if}
 		</div>
 	</form>

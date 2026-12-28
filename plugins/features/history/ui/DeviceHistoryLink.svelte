@@ -17,6 +17,8 @@
 		href="#/history?{new URLSearchParams({ device: device.id })}"
 		class={button({ variant: 'ghost', size: 'icon', class: 'text-muted hover:text-fg' })}
 		title="History"
-		aria-label="History"><ChartLine size={18} /></a
+		aria-label="History"
 	>
+		<ChartLine size={18} />
+	</a>
 {/if}

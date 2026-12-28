@@ -63,14 +63,14 @@
 		<RangePicker view={range.view} onchange={range.set} />
 	</div>
 
-	{@const grid = {
+	{const grid = $derived({
 		device: device.id,
 		label,
 		source,
 		view: range.view,
 		onzoom: range.zoom,
 		onopen: open
-	}}
+	})}
 	{#if values.length}
 		<SeriesGrid {...grid} series={values} />
 	{/if}

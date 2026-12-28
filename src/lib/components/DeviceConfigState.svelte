@@ -61,18 +61,19 @@
 			{:else if boardState === 'loading'}<Badge tone="info">reading…</Badge>
 				<span class="text-muted">Asking the device for its settings.</span>
 			{:else if read}
-				{#if dirty}<Badge tone="warn">changed</Badge>{:else}<Badge tone="ok">as on the board</Badge
-					>{/if}
-				<span class="text-muted"
-					>Read {boardState === 'usb' ? 'over USB' : 'over the air'}
+				{#if dirty}<Badge tone="warn">changed</Badge>{:else}<Badge tone="ok">
+						as on the board
+					</Badge>{/if}
+				<span class="text-muted">
+					Read {boardState === 'usb' ? 'over USB' : 'over the air'}
 					{readAt ? relativeTime(readAt) : ''}.{#if dirty}
-						Write them back – the device restarts with them.{/if}</span
-				>
+						Write them back – the device restarts with them.{/if}
+				</span>
 			{:else if boardState === 'draft'}<Badge tone="info">first flash</Badge>
-				<span class="text-muted"
-					>Not flashed yet: these go onto the board with its first USB flash (Firmware tab). A board
-					that already has settings keeps its own.</span
-				>
+				<span class="text-muted">
+					Not flashed yet: these go onto the board with its first USB flash (Firmware tab). A board
+					that already has settings keeps its own.
+				</span>
 			{:else if boardState === 'offline'}<Badge tone="warn">offline</Badge>
 				<span class="text-muted">The device isn’t connected to the app. Read them over USB.</span>
 			{:else}<Badge tone="err">not read</Badge>{/if}
@@ -81,44 +82,52 @@
 		<div class="flex flex-wrap items-center gap-x-5 gap-y-2">
 			{#if (connected && boardState !== 'draft') || usb}
 				<div class="flex items-center gap-1.5" role="group" aria-label="Read from the board">
-					<span class="mr-1 flex items-center gap-1 text-xs font-medium text-muted"
-						><Download size={14} />Read</span
-					>
+					<span class="mr-1 flex items-center gap-1 text-xs font-medium text-muted">
+						<Download size={14} />Read
+					</span>
 					{#if connected && boardState !== 'draft'}<Button
 							size="sm"
 							disabled={busy || boardState === 'loading'}
-							onclick={() => onread('air')}><Wifi size={14} />Over the air</Button
-						>{/if}
+							onclick={() => onread('air')}
+						>
+							<Wifi size={14} />Over the air
+						</Button>{/if}
 					{#if usb}<Button
 							size="sm"
 							disabled={busy}
 							title="Connect the board to this computer"
-							onclick={() => onread('usb')}><Usb size={14} />USB</Button
-						>{/if}
+							onclick={() => onread('usb')}
+						>
+							<Usb size={14} />USB
+						</Button>{/if}
 				</div>
 			{/if}
 
 			{#if read}
 				<div class="flex items-center gap-1.5" role="group" aria-label="Write to the board">
-					<span class="mr-1 flex items-center gap-1 text-xs font-medium text-muted"
-						><Upload size={14} />Write</span
-					>
+					<span class="mr-1 flex items-center gap-1 text-xs font-medium text-muted">
+						<Upload size={14} />Write
+					</span>
 					{#if connected}<Button
 							size="sm"
 							variant={from === 'air' ? 'primary' : 'secondary'}
 							disabled={!canWrite}
-							onclick={() => onwrite('air')}><Wifi size={14} />Over the air</Button
-						>{/if}
+							onclick={() => onwrite('air')}
+						>
+							<Wifi size={14} />Over the air
+						</Button>{/if}
 					{#if usb}<Button
 							size="sm"
 							variant={from === 'usb' || !connected ? 'primary' : 'secondary'}
 							disabled={!canWrite}
 							title="Connect the board to this computer"
-							onclick={() => onwrite('usb')}><Usb size={14} />USB</Button
-						>{/if}
-					<Button size="sm" variant="ghost" disabled={!dirty || busy} onclick={ondiscard}
-						><Undo2 size={14} />Discard</Button
-					>
+							onclick={() => onwrite('usb')}
+						>
+							<Usb size={14} />USB
+						</Button>{/if}
+					<Button size="sm" variant="ghost" disabled={!dirty || busy} onclick={ondiscard}>
+						<Undo2 size={14} />Discard
+					</Button>
 				</div>
 			{/if}
 		</div>

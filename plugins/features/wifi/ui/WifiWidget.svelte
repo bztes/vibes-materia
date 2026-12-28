@@ -15,11 +15,11 @@
 </script>
 
 {#if status.current}
-	{@const s = status.current}
+	{const s = $derived(status.current)}
 	<Row label="Network">
-		{#if s.connected}{s.ssid} <Badge tone="ok">{s.rssi} dBm</Badge>{:else}<Badge tone="err"
-				>offline</Badge
-			>{/if}
+		{#if s.connected}{s.ssid} <Badge tone="ok">{s.rssi} dBm</Badge>{:else}<Badge tone="err">
+				offline
+			</Badge>{/if}
 	</Row>
 	<Row label="IP address"><span class="font-mono">{s.ip || '–'}</span></Row>
 	<Row label="MAC"><span class="font-mono">{s.mac}</span></Row>

@@ -105,13 +105,13 @@
 </script>
 
 {#snippet icon()}
-	{@const cls = [
+	{const cls = $derived([
 		'relative z-10 grid size-10 shrink-0 place-items-center rounded-full transition-[background-color,box-shadow]',
 		ICON[t.tone]
-	]}
-	{@const style = tint ? `background-color: ${tint}` : undefined}
+	])}
+	{const style = $derived(tint ? `background-color: ${tint}` : undefined)}
 	{#if t.toggle}
-		{@const on = !!t.toggle.on}
+		{const on = $derived(!!t.toggle.on)}
 		<button
 			type="button"
 			class={[
@@ -129,9 +129,9 @@
 		</button>
 	{:else}
 		<!-- Nothing to switch: a tap falls through to the tile, opening its controls. -->
-		<span class={[...cls, 'pointer-events-none']} {style}
-			><Icon size={20} strokeWidth={1.75} /></span
-		>
+		<span class={[...cls, 'pointer-events-none']} {style}>
+			<Icon size={20} strokeWidth={1.75} />
+		</span>
 	{/if}
 {/snippet}
 
@@ -158,9 +158,9 @@
 		onclick={onopen}
 		{@attach onsettings ? hold(onsettings) : undefined}
 	>
-		<span class={['block truncate text-sm font-semibold', t.tone === 'offline' && 'text-muted']}
-			>{node.name}</span
-		>
+		<span class={['block truncate text-sm font-semibold', t.tone === 'offline' && 'text-muted']}>
+			{node.name}
+		</span>
 		<span
 			class={[
 				'flex min-w-0 items-center gap-1 text-xs',

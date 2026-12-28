@@ -55,8 +55,9 @@
 					>
 						<span
 							class="grid size-7 place-items-center rounded-full bg-surface-2 text-xs font-semibold text-fg ring-1 ring-border"
-							>{initials}</span
 						>
+							{initials}
+						</span>
 						<span class="hidden text-sm font-medium sm:inline">{me.name}</span>
 						<ChevronDown size={14} class="text-muted" />
 					</button>

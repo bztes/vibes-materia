@@ -49,8 +49,10 @@
 		<Button
 			{variant}
 			disabled={!!blocked || confirming || busy}
-			onclick={() => (confirm ? (confirming = true) : act())}>{label}</Button
+			onclick={() => (confirm ? (confirming = true) : act())}
 		>
+			{label}
+		</Button>
 	</div>
 	{#if confirming}
 		<div
@@ -59,9 +61,9 @@
 			<TriangleAlert size={16} class="shrink-0 text-err" />
 			<span class="min-w-0 flex-1 basis-48 text-sm">{confirm}</span>
 			<div class="ml-auto flex gap-2">
-				<Button variant="ghost" size="sm" disabled={busy} onclick={() => (confirming = false)}
-					>Cancel</Button
-				>
+				<Button variant="ghost" size="sm" disabled={busy} onclick={() => (confirming = false)}>
+					Cancel
+				</Button>
 				<Button variant="danger" size="sm" disabled={busy} onclick={act}>{confirmLabel}</Button>
 			</div>
 		</div>

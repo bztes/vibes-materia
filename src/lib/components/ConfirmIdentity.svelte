@@ -56,12 +56,12 @@
 			</Field>
 			{#if confirm.error}<Notice tone="err">{confirm.error}</Notice>{/if}
 			<div class="flex justify-end gap-2">
-				<Button variant="ghost" disabled={confirm.pending === 'send'} onclick={confirm.sendCode}
-					>Send a new code</Button
-				>
-				<Button type="submit" variant="primary" disabled={confirm.pending === 'code'}
-					><ShieldCheck size={15} />Confirm</Button
-				>
+				<Button variant="ghost" disabled={confirm.pending === 'send'} onclick={confirm.sendCode}>
+					Send a new code
+				</Button>
+				<Button type="submit" variant="primary" disabled={confirm.pending === 'code'}>
+					<ShieldCheck size={15} />Confirm
+				</Button>
 			</div>
 		</form>
 	{:else}
@@ -70,14 +70,18 @@
 				<Button
 					variant="primary"
 					disabled={confirm.pending === 'passkey'}
-					onclick={confirm.withPasskey}><Fingerprint size={15} />Use a passkey</Button
+					onclick={confirm.withPasskey}
 				>
+					<Fingerprint size={15} />Use a passkey
+				</Button>
 			{/if}
 			<Button
 				variant={passkey ? 'secondary' : 'primary'}
 				disabled={confirm.pending === 'send'}
-				onclick={confirm.sendCode}><Mail size={15} />Email me a code</Button
+				onclick={confirm.sendCode}
 			>
+				<Mail size={15} />Email me a code
+			</Button>
 		</div>
 		{#if confirm.error}<Notice tone="err">{confirm.error}</Notice>{/if}
 		<div class="flex justify-end">

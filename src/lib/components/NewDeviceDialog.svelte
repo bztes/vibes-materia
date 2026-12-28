@@ -101,9 +101,9 @@
 					: 'You set up its boards and peripherals next; more devices can run it later.'}
 			>
 				<Select id="device-firmware" bind:value={firmwareId}>
-					{#each ofKind as f (f.id)}<option value={f.id}
-							>{f.name} ({f.devices} device{f.devices === 1 ? '' : 's'})</option
-						>{/each}
+					{#each ofKind as f (f.id)}<option value={f.id}>
+							{f.name} ({f.devices} device{f.devices === 1 ? '' : 's'})
+						</option>{/each}
 					<option value="">New firmware</option>
 				</Select>
 			</Field>
@@ -134,8 +134,8 @@
 	</form>
 	{#snippet footer()}
 		<Button onclick={() => (kind = undefined)}>Cancel</Button>
-		<Button variant="primary" type="submit" form="new-device" disabled={busy}
-			>{busy ? 'Creating…' : 'Create'}</Button
-		>
+		<Button variant="primary" type="submit" form="new-device" disabled={busy}>
+			{busy ? 'Creating…' : 'Create'}
+		</Button>
 	{/snippet}
 </Dialog>

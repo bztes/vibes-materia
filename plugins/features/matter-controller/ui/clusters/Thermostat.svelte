@@ -47,8 +47,10 @@
 				size="icon"
 				aria-label="Colder"
 				{disabled}
-				onclick={() => step(-0.5)}>−</Button
+				onclick={() => step(-0.5)}
 			>
+				−
+			</Button>
 		{/if}
 		<div class="min-w-0 text-center">
 			<div class="text-xs text-muted">
@@ -72,8 +74,10 @@
 				size="icon"
 				aria-label="Warmer"
 				{disabled}
-				onclick={() => step(0.5)}>+</Button
+				onclick={() => step(0.5)}
 			>
+				+
+			</Button>
 		{/if}
 	</div>
 {:else}

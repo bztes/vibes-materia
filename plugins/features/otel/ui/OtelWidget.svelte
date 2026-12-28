@@ -14,7 +14,7 @@
 </script>
 
 {#if otel.current}
-	{@const o = otel.current}
+	{const o = $derived(otel.current)}
 	<Row label="Collector"><span class="font-mono text-xs">{o.endpoint}</span></Row>
 	{#if o.metrics}
 		<Row label="Exports">{o.exports} <span class="text-muted">/ {o.failures} failed</span></Row>

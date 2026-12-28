@@ -29,9 +29,9 @@
 		<span class="text-sm font-medium text-err">{title}</span>
 		<span class="text-sm text-muted">{@render children()}</span>
 	</span>
-	<Button class="text-err max-sm:w-full" disabled={busy} onclick={() => (open = true)}
-		>Delete…</Button
-	>
+	<Button class="text-err max-sm:w-full" disabled={busy} onclick={() => (open = true)}>
+		Delete…
+	</Button>
 	<ConfirmDialog bind:open title={question} confirm="Delete" {onconfirm}>
 		{@render children()}
 	</ConfirmDialog>

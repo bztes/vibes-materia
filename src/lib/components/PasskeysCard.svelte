@@ -70,16 +70,16 @@
 >
 	{#snippet actions()}
 		{#if manager.supported}
-			<Button size="sm" variant="primary" onclick={() => open({ kind: 'add' })}
-				><Plus size={15} />Add passkey</Button
-			>
+			<Button size="sm" variant="primary" onclick={() => open({ kind: 'add' })}>
+				<Plus size={15} />Add passkey
+			</Button>
 		{/if}
 	{/snippet}
 	{#if mounted && !manager.supported}
 		<div class="border-b border-border px-5 py-3">
-			<Notice tone="warn"
-				>This browser can’t use passkeys here (they need https or localhost).</Notice
-			>
+			<Notice tone="warn">
+				This browser can’t use passkeys here (they need https or localhost).
+			</Notice>
 		</div>
 	{/if}
 	<ul class="m-0 list-none divide-y divide-border p-0">
@@ -99,16 +99,20 @@
 					size="icon"
 					aria-label="Rename {passkey.name}"
 					title="Rename"
-					onclick={() => open({ kind: 'rename', passkey })}><Pencil size={15} /></Button
+					onclick={() => open({ kind: 'rename', passkey })}
 				>
+					<Pencil size={15} />
+				</Button>
 				<Button
 					variant="ghost"
 					size="icon"
 					class="text-err"
 					aria-label="Remove {passkey.name}"
 					title="Remove"
-					onclick={() => open({ kind: 'remove', passkey })}><Trash2 size={15} /></Button
+					onclick={() => open({ kind: 'remove', passkey })}
 				>
+					<Trash2 size={15} />
+				</Button>
 			</li>
 		{:else}
 			<li class="px-5 py-6 text-center text-sm text-muted">No passkeys yet.</li>
@@ -123,7 +127,7 @@
 	{#if manager.confirm === 'ask'}
 		<ConfirmIdentity onconfirmed={manager.confirmed} oncancel={() => (dialog = null)} />
 	{:else if dialog}
-		{@const current = dialog}
+		{const current = $derived(dialog)}
 		<form
 			class="grid gap-4"
 			onsubmit={(e) => {

@@ -104,15 +104,16 @@
 					</Field>
 					<Field label="Admin password" id="uipw">
 						<div class="flex items-center gap-3">
-							{#if password}<Badge tone="info">new – sent with the settings</Badge
-								>{:else if settings.uiPasswordHash}<Badge tone="ok">set</Badge>{:else}<Badge
-									tone="warn">not set</Badge
-								>{/if}
-							<Button id="uipw" size="sm" onclick={openPasswordDialog}
-								>{settings.uiPasswordHash || password
-									? 'Change password…'
-									: 'Set password…'}</Button
-							>
+							{#if password}<Badge tone="info">
+									new – sent with the settings
+								</Badge>{:else if settings.uiPasswordHash}<Badge tone="ok">set</Badge>{:else}<Badge
+									tone="warn"
+								>
+									not set
+								</Badge>{/if}
+							<Button id="uipw" size="sm" onclick={openPasswordDialog}>
+								{settings.uiPasswordHash || password ? 'Change password…' : 'Set password…'}
+							</Button>
 						</div>
 					</Field>
 				</div>
@@ -303,16 +304,18 @@
 					variant="ghost"
 					aria-label="Show password"
 					onclick={() => (showPassword = !showPassword)}
-					>{#if showPassword}<EyeOff size={16} />{:else}<Eye size={16} />{/if}</Button
 				>
+					{#if showPassword}<EyeOff size={16} />{:else}<Eye size={16} />{/if}
+				</Button>
 				<Button
 					size="icon"
 					variant="ghost"
 					aria-label="Generate password"
 					title="Generate one"
 					onclick={() => ((newPassword = randomPassword()), (showPassword = true))}
-					><RefreshCw size={16} /></Button
 				>
+					<RefreshCw size={16} />
+				</Button>
 				{#if newPassword}<CopyButton text={newPassword} />{/if}
 			</div>
 		</Field>
@@ -322,7 +325,9 @@
 		<Button
 			variant="primary"
 			disabled={newPassword.length < 8 || newPassword.length > 64}
-			onclick={keepPassword}>Use password</Button
+			onclick={keepPassword}
 		>
+			Use password
+		</Button>
 	{/snippet}
 </Dialog>

@@ -177,14 +177,14 @@
 	>
 		{#each yTicks as { v, label } (v)}
 			<line x1={padLeft} x2={width - PAD.right} y1={y(v)} y2={y(v)} class="stroke-border" />
-			<text x={padLeft - 6} y={y(v)} dy="0.32em" text-anchor="end" class="fill-muted text-[11px]"
-				>{label}</text
-			>
+			<text x={padLeft - 6} y={y(v)} dy="0.32em" text-anchor="end" class="fill-muted text-[11px]">
+				{label}
+			</text>
 		{/each}
 		{#each xTicks.ticks as t (t)}
-			<text x={x(t)} y={height - 6} text-anchor="middle" class="fill-muted text-[11px]"
-				>{tickLabel(t)}</text
-			>
+			<text x={x(t)} y={height - 6} text-anchor="middle" class="fill-muted text-[11px]">
+				{tickLabel(t)}
+			</text>
 		{/each}
 		{#each runs as run (run[0].t)}
 			{#if run.length > 1 || kind === 'state'}
@@ -227,14 +227,14 @@
 			<div class="text-muted">{hoverFormat.format(hover.t * 1000)}</div>
 			<div class="font-semibold tabular-nums">{text(hover[line])}</div>
 			{#if kind === 'counter'}
-				{@const prev = points[hoverAt! - 1]}
+				{const prev = $derived(points[hoverAt! - 1])}
 				{#if prev && hover.last >= prev.last}
 					<div class="text-muted tabular-nums">+{text(hover.last - prev.last)}</div>
 				{/if}
 			{:else if hover.max - hover.min > 1e-9}
 				<div class="text-muted tabular-nums">
 					{#if kind === 'state'}
-						{@const pct = Math.round(highShare(hover) * 100)}
+						{const pct = $derived(Math.round(highShare(hover) * 100))}
 						{pct} % {text(hover.max)}, {100 - pct} % {text(hover.min)}
 					{:else}
 						{text(hover.min)} – {text(hover.max)}

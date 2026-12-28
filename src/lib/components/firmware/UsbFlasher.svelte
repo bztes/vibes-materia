@@ -141,17 +141,17 @@
 </script>
 
 {#if !supported}
-	<Notice tone="warn"
-		>USB flashing needs Web Serial (Chrome, Edge or Opera on desktop). Or download the image and use <Code
-			>esptool.py write_flash 0x0 merged.bin</Code
-		>.</Notice
-	>
+	<Notice tone="warn">
+		USB flashing needs Web Serial (Chrome, Edge or Opera on desktop). Or download the image and use <Code>
+			esptool.py write_flash 0x0 merged.bin
+		</Code>.
+	</Notice>
 {:else}
 	<div class="grid gap-3">
 		<div class="flex flex-wrap items-center gap-3">
-			<Button variant="primary" onclick={flash} disabled={busy}
-				><Usb size={16} />{busy ? 'Flashing…' : `Flash ${artifacts.name}`}</Button
-			>
+			<Button variant="primary" onclick={flash} disabled={busy}>
+				<Usb size={16} />{busy ? 'Flashing…' : `Flash ${artifacts.name}`}
+			</Button>
 			<Checkbox
 				class="gap-1.5 text-muted"
 				title="Also resets Wi-Fi, Thread and Matter pairings"

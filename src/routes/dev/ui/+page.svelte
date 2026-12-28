@@ -105,8 +105,10 @@
 			class={[
 				'mb-3 block rounded-md px-2 py-1.5 font-medium no-underline',
 				shell ? 'bg-accent-soft text-accent' : 'text-fg hover:bg-surface-2'
-			]}>Full shell preview</a
+			]}
 		>
+			Full shell preview
+		</a>
 		{#each Object.entries(stories) as [dir, list] (dir)}
 			<h2 class="mt-4 mb-1 font-mono text-xs font-medium tracking-wide text-muted">{dir}</h2>
 			{#each list as s (s.name)}
@@ -116,8 +118,10 @@
 					class={[
 						'block rounded-md px-2 py-1 no-underline',
 						s === story ? 'bg-accent-soft font-medium text-accent' : 'text-fg hover:bg-surface-2'
-					]}>{s.name}</a
+					]}
 				>
+					{s.name}
+				</a>
 				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			{/each}
 		{/each}

@@ -35,7 +35,7 @@
 <svelte:head><title>{status.first ? 'Set up' : 'Sign in'} – Materia</title></svelte:head>
 
 {#if status.first}
-	{@const { name, email: newEmail } = signUp.fields}
+	{const { name, email: newEmail } = $derived(signUp.fields)}
 	<h1 class="mt-0 mb-1 text-lg font-semibold">Create the admin account</h1>
 	<p class="mt-0 mb-4 text-sm text-muted">
 		There’s no account yet. This one manages users and build runners; sign-up closes after it.
@@ -60,8 +60,9 @@
 		{#each signUp.fields.allIssues()?.filter((i) => !i.path?.length) ?? [] as issue (issue.message)}
 			<p class="m-0 text-sm text-err">{issue.message}</p>
 		{/each}
-		<Button type="submit" variant="primary" disabled={!!signUp.pending}>Create admin account</Button
-		>
+		<Button type="submit" variant="primary" disabled={!!signUp.pending}>
+			Create admin account
+		</Button>
 	</form>
 {:else if link.sent}
 	<CheckInbox via={link.sent} onback={link.reset} />
@@ -83,16 +84,16 @@
 			?.filter((i) => !i.path?.length) ?? [] as issue (issue.message)}
 			<p class="m-0 text-sm text-err">{issue.message}</p>
 		{/each}
-		<Button type="submit" variant="primary" disabled={!!requestLoginLink.pending}
-			><Mail size={15} />Email me a sign-in link</Button
-		>
+		<Button type="submit" variant="primary" disabled={!!requestLoginLink.pending}>
+			<Mail size={15} />Email me a sign-in link
+		</Button>
 	</form>
 	{#if passkey.supported}
 		<div class="mt-3 grid gap-3">
 			{#if passkey.error}<Notice tone="err">{passkey.error}</Notice>{/if}
-			<Button disabled={passkey.pending} onclick={passkey.login}
-				><Fingerprint size={15} />Sign in with a passkey</Button
-			>
+			<Button disabled={passkey.pending} onclick={passkey.login}>
+				<Fingerprint size={15} />Sign in with a passkey
+			</Button>
 		</div>
 	{/if}
 	{#if status.open}

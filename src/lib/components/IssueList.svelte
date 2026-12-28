@@ -19,7 +19,7 @@
 {#if sorted.length}
 	<ul class="m-0 grid list-none gap-1 p-0">
 		{#each sorted as issue, i (i)}
-			{@const Icon = icons[issue.severity]}
+			{const Icon = $derived(icons[issue.severity])}
 			<li>
 				<svelte:element
 					this={onselect ? 'button' : 'div'}

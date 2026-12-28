@@ -106,9 +106,9 @@
 							</span>
 							<span class="grid min-w-0 gap-0.5 text-sm">
 								<span class="truncate font-semibold">{name(run.rule)}</span>
-								<span class="truncate text-xs text-muted"
-									>{run.rule.actions.map((a) => actionText(a, lists)).join(', ')}</span
-								>
+								<span class="truncate text-xs text-muted">
+									{run.rule.actions.map((a) => actionText(a, lists)).join(', ')}
+								</span>
 							</span>
 						</button>
 					</li>
@@ -125,7 +125,7 @@
 		<h2 class="m-0 text-xs font-semibold tracking-wide text-muted uppercase">By trigger</h2>
 		<div class="grid gap-2 sm:grid-cols-3 sm:gap-3">
 			{#each KINDS as k (k.id)}
-				{@const c = counts[k.id]}
+				{const c = $derived(counts[k.id])}
 				<!-- eslint-disable svelte/no-navigation-without-resolve -- a hash route of the device web interface -->
 				<a
 					href={kindHref(k.id)}

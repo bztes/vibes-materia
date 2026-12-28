@@ -84,7 +84,7 @@
 		{#if richSelect}
 			<span class="grid min-w-0 flex-1">
 				<span class="flex min-w-0 items-center gap-1.5">
-					<span class="truncate" class:text-muted={!!o.warning}>{o.label}</span>
+					<span class={['truncate', o.warning && 'text-muted']}>{o.label}</span>
 					{#if o.warning}<TriangleAlert size={13} class="shrink-0 text-warn" />{/if}
 				</span>
 				{#if o.warning || o.description}
@@ -92,14 +92,17 @@
 						class={[
 							'truncate text-xs font-normal in-[selectedcontent]:hidden',
 							o.warning ? 'text-warn' : 'text-muted'
-						]}>{o.warning ?? o.description}</span
+						]}
 					>
+						{o.warning ?? o.description}
+					</span>
 				{/if}
 			</span>
 			{#if o.meta?.length}
 				<span class="flex shrink-0 gap-1 in-[selectedcontent]:hidden sm:in-[selectedcontent]:flex">
-					{#each o.meta as m (m)}<Badge class="px-1.5 py-px text-[11px] font-normal">{m}</Badge
-						>{/each}
+					{#each o.meta as m (m)}<Badge class="px-1.5 py-px text-[11px] font-normal">
+							{m}
+						</Badge>{/each}
 				</span>
 			{/if}
 		{:else}
@@ -127,12 +130,12 @@
 		{...rest}
 	>
 		{#if richSelect}
-			<button type="button" class={[icon && 'justify-center']}
-				>{#if icon}{@render icon()}{:else}<selectedcontent></selectedcontent><ChevronsUpDown
+			<button type="button" class={[icon && 'justify-center']}>
+				{#if icon}{@render icon()}{:else}<selectedcontent></selectedcontent><ChevronsUpDown
 						size={15}
 						class="ml-auto shrink-0 text-muted"
-					/>{/if}</button
-			>
+					/>{/if}
+			</button>
 		{/if}
 		{@render options()}
 	</select>
@@ -166,8 +169,9 @@
 		{@render field()}
 		<span
 			class="pointer-events-none absolute inset-0 flex items-center justify-center text-muted peer-hover:text-fg"
-			>{@render icon()}</span
 		>
+			{@render icon()}
+		</span>
 	</span>
 {:else}
 	{@render field()}

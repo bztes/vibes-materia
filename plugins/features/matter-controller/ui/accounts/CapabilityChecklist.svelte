@@ -22,8 +22,8 @@
 
 <ul class="m-0 grid list-none divide-y divide-border p-0">
 	{#each CAPABILITIES as cap (cap)}
-		{@const from = via(cap)}
-		{@const fixed = from.length > 0 || (cap !== 'admin' && admin)}
+		{const from = $derived(via(cap))}
+		{const fixed = $derived(from.length > 0 || (cap !== 'admin' && admin))}
 		<li class="px-4 py-2.5 sm:px-5">
 			<Checkbox
 				checked={caps.includes(cap) || fixed}
@@ -31,11 +31,10 @@
 				onchange={(e) => toggle(cap, e.currentTarget.checked)}
 			>
 				<span class="grid">
-					<span class="flex flex-wrap items-center gap-1.5 font-medium"
-						>{CAPABILITY_INFO[cap].label}
-						{#if from.length}<Badge tone="info" class="py-px">from {from.join(', ')}</Badge
-							>{/if}</span
-					>
+					<span class="flex flex-wrap items-center gap-1.5 font-medium">
+						{CAPABILITY_INFO[cap].label}
+						{#if from.length}<Badge tone="info" class="py-px">from {from.join(', ')}</Badge>{/if}
+					</span>
 					<span class="text-xs text-muted">{CAPABILITY_INFO[cap].description}</span>
 				</span>
 			</Checkbox>

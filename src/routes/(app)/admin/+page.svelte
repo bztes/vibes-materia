@@ -159,15 +159,15 @@
 	{#if done}<Notice tone="ok">{done}</Notice>{/if}
 
 	{#if tab === 'users'}
-		{@const users = await listUsers()}
+		{const users = $derived(await listUsers())}
 		<Card
 			title="Users"
 			description="The first account is an admin. Admins manage users, sign-up and build runners. Export moves a user’s locations, firmwares and devices to another server (Import there)."
 			flush
 		>
-			{#snippet actions()}<Button size="sm" variant="primary" onclick={() => (inviting = true)}
-					><Plus size={15} />Add user</Button
-				>{/snippet}
+			{#snippet actions()}<Button size="sm" variant="primary" onclick={() => (inviting = true)}>
+					<Plus size={15} />Add user
+				</Button>{/snippet}
 			<div class="overflow-x-auto">
 				<table class="w-full text-sm">
 					<thead>
@@ -224,8 +224,9 @@
 											size="sm"
 											variant="ghost"
 											onclick={() => (editing = { id: u.id, name: u.name, email: u.email })}
-											>Change email</Button
 										>
+											Change email
+										</Button>
 										{#if u.passkeys}
 											<Button
 												size="sm"
@@ -239,8 +240,10 @@
 														return;
 													const ok = await run(async () => (await resetPasskeys(u.id), true));
 													if (ok) done = `Removed the passkeys of ${u.email}.`;
-												}}>Reset passkeys</Button
+												}}
 											>
+												Reset passkeys
+											</Button>
 										{/if}
 										<Button
 											size="sm"
@@ -248,8 +251,10 @@
 											class="text-err"
 											onclick={() =>
 												confirm(`Delete ${u.email} and all their devices?`) !== false &&
-												run(() => deleteUser(u.id))}>Delete</Button
+												run(() => deleteUser(u.id))}
 										>
+											Delete
+										</Button>
 									{/if}
 								</td>
 							</tr>
@@ -259,7 +264,7 @@
 			</div>
 		</Card>
 	{:else if tab === 'settings'}
-		{@const s = await getServerSettings()}
+		{const s = $derived(await getServerSettings())}
 		<Card
 			title="Sign-up"
 			description="Whether anyone who reaches this server can create an account."
@@ -300,37 +305,39 @@
 		</Card>
 		<SmtpCard />
 	{:else if tab === 'runners'}
-		{@const runners = await listRunners()}
+		{const runners = $derived(await listRunners())}
 		<Card
 			title="Build runners"
 			description="Where firmware is compiled. Without one, devices can be configured but not built."
 		>
-			{#snippet actions()}<Button size="sm" variant="primary" onclick={() => (addingRunner = true)}
-					><Plus size={15} />Add runner</Button
-				>{/snippet}
+			{#snippet actions()}<Button size="sm" variant="primary" onclick={() => (addingRunner = true)}>
+					<Plus size={15} />Add runner
+				</Button>{/snippet}
 			{#if runnerToken}
 				<Notice tone="ok">
 					<div class="grid gap-2">
 						<div class="flex flex-wrap items-center gap-2">
 							Token for <strong>{runnerToken.name}</strong>:
-							<Code class="rounded bg-surface px-2 py-0.5 break-all text-fg"
-								>{runnerToken.token}</Code
-							>
+							<Code class="rounded bg-surface px-2 py-0.5 break-all text-fg">
+								{runnerToken.token}
+							</Code>
 							<CopyButton text={runnerToken.token} />
 							<Button
 								variant="link"
 								size="sm"
 								class="ml-auto text-current"
-								onclick={() => (runnerToken = undefined)}>Dismiss</Button
+								onclick={() => (runnerToken = undefined)}
 							>
+								Dismiss
+							</Button>
 						</div>
-						<span class="text-xs"
-							>Shown once. Set it as <Code>RUNNER_TOKEN</Code> in <Code>runner/.env</Code>, with <Code
-								>APP_URL</Code
-							> (where the runner reaches the app), then <Code>docker compose up -d</Code> in <Code
-								>runner/</Code
-							>.</span
-						>
+						<span class="text-xs">
+							Shown once. Set it as <Code>RUNNER_TOKEN</Code> in <Code>runner/.env</Code>, with <Code>
+								APP_URL
+							</Code> (where the runner reaches the app), then <Code>docker compose up -d</Code> in <Code>
+								runner/
+							</Code>.
+						</span>
 					</div>
 				</Notice>
 			{:else if !runners.length}
@@ -340,18 +347,18 @@
 			{/if}
 			<div class="grid gap-3">
 				{#each runners as r (r.id)}
-					{@const rs = statuses.current?.[r.id]}
-					{@const st = STATUS[rs?.status ?? 'offline']}
+					{const rs = $derived(statuses.current?.[r.id])}
+					{const st = $derived(STATUS[rs?.status ?? 'offline'])}
 					<div class="rounded-xl border border-border p-4">
 						<div class="flex flex-wrap items-center gap-3">
 							<Server size={18} class="text-muted" />
 							<div class="min-w-0">
 								<div class="font-semibold">
 									{r.name}
-									<Badge tone={st.tone}
-										>{st.label}{#if rs?.status === 'building'}
-											· {rs.busy}/{r.concurrency}{/if}</Badge
-									>
+									<Badge tone={st.tone}>
+										{st.label}{#if rs?.status === 'building'}
+											· {rs.busy}/{r.concurrency}{/if}
+									</Badge>
 								</div>
 								<div class="truncate font-mono text-xs text-muted">
 									{#if r.lastSeen}
@@ -367,16 +374,19 @@
 									size="sm"
 									variant="ghost"
 									onclick={() => run(() => setRunnerEnabled({ id: r.id, enabled: !r.enabled }))}
-									>{r.enabled ? 'Disable' : 'Enable'}</Button
 								>
+									{r.enabled ? 'Disable' : 'Enable'}
+								</Button>
 								<Button
 									size="sm"
 									variant="ghost"
 									class="text-err"
 									onclick={() =>
 										confirm(`Delete runner "${r.name}"? Its token stops working.`) !== false &&
-										run(() => deleteRunner(r.id))}>Delete</Button
+										run(() => deleteRunner(r.id))}
 								>
+									Delete
+								</Button>
 							</div>
 						</div>
 					</div>
@@ -388,16 +398,16 @@
 
 <Dialog bind:open={inviting} title="Add user">
 	<form id="invite" class="grid gap-4" onsubmit={sendInvite}>
-		<Field label="Name" id="inv-name"
-			><Input id="inv-name" required bind:value={invite.name} /></Field
-		>
-		<Field label="Email" id="inv-email"
-			><Input id="inv-email" type="email" required bind:value={invite.email} /></Field
-		>
+		<Field label="Name" id="inv-name">
+			<Input id="inv-name" required bind:value={invite.name} />
+		</Field>
+		<Field label="Email" id="inv-email">
+			<Input id="inv-email" type="email" required bind:value={invite.email} />
+		</Field>
 		<Field label="Role" id="inv-role">
-			<Select id="inv-role" bind:value={invite.role}
-				><option value="user">User</option><option value="admin">Admin</option></Select
-			>
+			<Select id="inv-role" bind:value={invite.role}>
+				<option value="user">User</option><option value="admin">Admin</option>
+			</Select>
 		</Field>
 		<p class="m-0 text-xs text-muted">
 			There are no passwords: they sign in with a link sent to this address, then can add a passkey.
@@ -412,9 +422,9 @@
 <Dialog bind:open={() => !!editing, (o) => !o && (editing = undefined)} title="Change email">
 	{#if editing}
 		<form id="edit-email" class="grid gap-4" onsubmit={saveEmail}>
-			<Field label="Email of {editing.name}" id="edit-email-input"
-				><Input id="edit-email-input" type="email" required bind:value={editing.email} /></Field
-			>
+			<Field label="Email of {editing.name}" id="edit-email-input">
+				<Input id="edit-email-input" type="email" required bind:value={editing.email} />
+			</Field>
 			<p class="m-0 text-xs text-muted">
 				Sign-in links go to the new address. They are signed out everywhere, and the old address is
 				told.
@@ -429,9 +439,9 @@
 
 <Dialog bind:open={addingRunner} title="Add build runner">
 	<form id="add-runner" class="grid gap-4" onsubmit={submitRunner}>
-		<Field label="Name" id="runner-name"
-			><Input id="runner-name" required maxlength={80} bind:value={runnerName} /></Field
-		>
+		<Field label="Name" id="runner-name">
+			<Input id="runner-name" required maxlength={80} bind:value={runnerName} />
+		</Field>
 		<p class="m-0 text-xs text-muted">
 			A token for the runner is generated and shown once. Deleting the runner revokes it.
 		</p>

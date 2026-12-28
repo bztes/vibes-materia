@@ -42,10 +42,10 @@
 		{#if node}<Spot name="device-actions" context={{ node: node.id, name: node.name }} />{/if}
 	{/snippet}
 	{#if node}
-		{@const { ctrl, sensors } = splitEndpoints(node)}
-		{@const online = node.state === 'online'}
-		{@const run = runner(node)}
-		{@const names = partLabels(ctrl)}
+		{const { ctrl, sensors } = $derived(splitEndpoints(node))}
+		{const online = $derived(node.state === 'online')}
+		{const run = $derived(runner(node))}
+		{const names = $derived(partLabels(ctrl))}
 		<div class="grid gap-5">
 			{#if node.state === 'offline'}
 				<Notice tone="err">
@@ -77,7 +77,7 @@
 </Dialog>
 
 {#snippet readings(n: Node, eps: Endpoint[])}
-	{@const all = eps.flatMap((ep) => readingsOf(ep).map((r) => ({ ep, r })))}
+	{const all = $derived(eps.flatMap((ep) => readingsOf(ep).map((r) => ({ ep, r }))))}
 	{#if all.length}
 		<div class="grid grid-cols-2 gap-2">
 			{#each all as { ep, r } (`${ep.id}-${r.metric}`)}

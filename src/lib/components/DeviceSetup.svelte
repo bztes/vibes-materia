@@ -69,8 +69,8 @@
 	>
 		<div class={['grid gap-3', transports.length >= 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2']}>
 			{#each transports as f (f.id)}
-				{@const on = f.id in config.features}
-				{@const block = hardwareBlock(f)}
+				{const on = $derived(f.id in config.features)}
+				{const block = $derived(hardwareBlock(f))}
 				<button
 					type="button"
 					disabled={!!block && !on}
@@ -90,8 +90,10 @@
 						class={[
 							'grid size-9 shrink-0 place-items-center rounded-lg',
 							on ? 'bg-accent text-accent-fg' : 'bg-surface-2 text-muted'
-						]}><PluginIcon name={f.icon} /></span
+						]}
 					>
+						<PluginIcon name={f.icon} />
+					</span>
 					<span class="grid gap-0.5">
 						<span class="text-sm font-semibold">{f.name}</span>
 						<span class="text-xs text-muted">{block ?? f.description}</span>
@@ -127,23 +129,23 @@
 			description="What is attached to the device. Each peripheral is independent and gets its own Matter endpoint(s)."
 		>
 			{#snippet actions()}
-				<Button size="sm" variant="primary" onclick={() => (catalog = true)}
-					><Plus size={15} />Add peripheral</Button
-				>
+				<Button size="sm" variant="primary" onclick={() => (catalog = true)}>
+					<Plus size={15} />Add peripheral
+				</Button>
 			{/snippet}
 			{#if !resolved.peripherals.length}
 				<div class="grid place-items-center gap-2 py-6 text-center">
 					<p class="m-0 text-sm text-muted">
 						No peripherals yet. Add a sensor, a relay or an appliance.
 					</p>
-					<Button size="sm" onclick={() => (catalog = true)}
-						><Plus size={15} />Add peripheral</Button
-					>
+					<Button size="sm" onclick={() => (catalog = true)}>
+						<Plus size={15} />Add peripheral
+					</Button>
 				</div>
 			{/if}
 			<div class="grid gap-4">
 				{#each resolved.peripherals as s (s.instance.uid)}
-					{@const scope = `peripheral:${s.instance.uid}`}
+					{const scope = $derived(`peripheral:${s.instance.uid}`)}
 					<div
 						id={scope}
 						class={[
@@ -154,8 +156,9 @@
 						<div class="mb-4 flex items-start gap-3">
 							<span
 								class="grid size-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent"
-								><PluginIcon name={s.def.icon} /></span
 							>
+								<PluginIcon name={s.def.icon} />
+							</span>
 							<div class="grid min-w-0 flex-1 gap-1">
 								<Input
 									class="h-8 max-w-xs font-semibold"
@@ -168,11 +171,11 @@
 								/>
 								<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
 									<span>{s.def.name}</span>·
-									<span
-										>endpoint {s.endpoint}{s.def.matter.endpoints.length > 1
+									<span>
+										endpoint {s.endpoint}{s.def.matter.endpoints.length > 1
 											? `–${s.endpoint + s.def.matter.endpoints.length - 1}`
-											: ''}</span
-									>·
+											: ''}
+									</span>·
 									<span>{deviceTypeNames(s.def.matter.endpoints, ', ')}</span>
 								</div>
 							</div>
@@ -181,8 +184,9 @@
 								variant="ghost"
 								aria-label="Remove {s.instance.name}"
 								onclick={() => removePeripheral(config, s.instance.uid)}
-								><Trash2 size={16} /></Button
 							>
+								<Trash2 size={16} />
+							</Button>
 						</div>
 						<SettingsFields
 							fields={firmwareFields(s.def.fields)}
@@ -208,25 +212,28 @@
 	>
 		<div class="grid divide-y divide-border">
 			{#each others as f (f.id)}
-				{@const on = f.id in config.features}
-				{@const block = hardwareBlock(f)}
-				{@const scope = `feature:${f.id}`}
+				{const on = $derived(f.id in config.features)}
+				{const block = $derived(hardwareBlock(f))}
+				{const scope = $derived(`feature:${f.id}`)}
 				<div id={scope} class="py-4 first:pt-0 last:pb-0">
 					<div class="flex items-start gap-3">
 						<span
 							class={[
 								'grid size-9 shrink-0 place-items-center rounded-lg',
 								on ? 'bg-accent-soft text-accent' : 'bg-surface-2 text-muted'
-							]}><PluginIcon name={f.icon} /></span
+							]}
 						>
+							<PluginIcon name={f.icon} />
+						</span>
 						<div class="min-w-0 flex-1">
 							<div class="flex flex-wrap items-center gap-2">
 								<span class="text-sm font-semibold">{f.name}</span>
-								{#if on && count(scope, 'error')}<Badge tone="err"
-										>{count(scope, 'error')} error{count(scope, 'error') > 1 ? 's' : ''}</Badge
-									>{/if}
-								{#each f.slots ?? [] as slot (slot.id)}<Badge tone="info">+ {slot.name}</Badge
-									>{/each}
+								{#if on && count(scope, 'error')}<Badge tone="err">
+										{count(scope, 'error')} error{count(scope, 'error') > 1 ? 's' : ''}
+									</Badge>{/if}
+								{#each f.slots ?? [] as slot (slot.id)}<Badge tone="info">
+										+ {slot.name}
+									</Badge>{/each}
 							</div>
 							<p class="mt-0.5 mb-0 text-xs text-muted">{block ?? f.description}</p>
 						</div>
@@ -282,13 +289,16 @@
 					<div class="rounded-lg bg-surface-2/70 p-3 text-xs">
 						<div class="flex flex-wrap items-center gap-1.5">
 							<Badge tone="accent">{slot.chip.name}</Badge>
-							{#each caps(slot.chip.id) as c (c)}<Badge>{capName(c).replace(/^an? /, '')}</Badge
-								>{/each}
+							{#each caps(slot.chip.id) as c (c)}<Badge>
+									{capName(c).replace(/^an? /, '')}
+								</Badge>{/each}
 							<Badge>{slot.board.flashMB} MB flash</Badge>
 							{#if slot.board.psram !== 'none'}<Badge>{slot.board.psram} PSRAM</Badge>{/if}
 							{#if slot.framework === 'esp-idf'}<Badge tone="info">ESP-IDF</Badge>{:else}<Badge
-									tone="info">esp-matter</Badge
-								>{/if}
+									tone="info"
+								>
+									esp-matter
+								</Badge>{/if}
 						</div>
 						{#if slot.board.description}<p class="mt-2 mb-0 text-muted">
 								{slot.board.description}
@@ -299,8 +309,10 @@
 								class="mt-1 inline-flex items-center gap-1"
 								href={slot.board.url}
 								target="_blank"
-								rel="noreferrer">Datasheet <ExternalLink size={12} /></a
+								rel="noreferrer"
 							>
+								Datasheet <ExternalLink size={12} />
+							</a>
 							<!-- eslint-enable svelte/no-navigation-without-resolve -->
 						{/if}
 					</div>

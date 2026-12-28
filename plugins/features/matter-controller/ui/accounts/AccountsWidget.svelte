@@ -182,15 +182,18 @@
 		{#if secret}
 			<Notice tone="ok">
 				<div class="grid gap-2">
-					<span>Password for <strong>{secret.name}</strong>, shown once – pass it on securely:</span
+					<span>
+						Password for <strong>{secret.name}</strong>, shown once – pass it on securely:
+					</span>
+					<Code
+						class="justify-self-start rounded bg-surface px-2 py-1 text-base text-fg select-all"
 					>
-					<Code class="justify-self-start rounded bg-surface px-2 py-1 text-base text-fg select-all"
-						>{secret.password}</Code
-					>
+						{secret.password}
+					</Code>
 					<span class="text-xs">{secret.name} sets their own password at the first login.</span>
-					<Button size="sm" class="justify-self-start" onclick={() => (secret = undefined)}
-						>Done</Button
-					>
+					<Button size="sm" class="justify-self-start" onclick={() => (secret = undefined)}>
+						Done
+					</Button>
 				</div>
 			</Notice>
 		{:else if status}
@@ -208,7 +211,7 @@
 				{#if groups.length}
 					<ul class="m-0 list-none divide-y divide-border p-0">
 						{#each groups as g (g.id)}
-							{@const count = g.members?.length ?? 0}
+							{const count = $derived(g.members?.length ?? 0)}
 							<li>
 								<!-- eslint-disable svelte/no-navigation-without-resolve -- a hash route of the device web interface -->
 								<a
@@ -222,14 +225,14 @@
 											<span class="truncate text-sm font-medium">{g.name}</span>
 											{#if g.caps?.length}<Badge tone="accent">{roleName(g.caps)}</Badge>{/if}
 										</span>
-										<span class="truncate text-xs text-muted"
-											>{count
+										<span class="truncate text-xs text-muted">
+											{count
 												? accounts
 														.filter((a) => g.members?.includes(a.id))
 														.map((a) => a.name)
 														.join(', ')
-												: 'No members'}</span
-										>
+												: 'No members'}
+										</span>
 									</span>
 									<ChevronRight size={18} class="shrink-0 text-muted" />
 								</a>
@@ -254,8 +257,8 @@
 			{#if dir.current}
 				<ul class="m-0 list-none divide-y divide-border p-0">
 					{#each accounts as a (a.id)}
-						{@const open = editable(a)}
-						{@const caps = capsOf(a)}
+						{const open = $derived(editable(a))}
+						{const caps = $derived(capsOf(a))}
 						<li>
 							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a hash route of the device web interface -->
 							<svelte:element
@@ -273,11 +276,11 @@
 										{#if caps.length}<Badge tone="accent">{roleName(caps)}</Badge>{/if}
 										{#if a.mustChange}<Badge tone="warn">password not changed yet</Badge>{/if}
 									</span>
-									<span class="truncate text-xs text-muted"
-										>{a.builtin
+									<span class="truncate text-xs text-muted">
+										{a.builtin
 											? 'Password set in the app · full access to everything'
-											: groupNames(a, dir.current).join(', ') || 'No group'}</span
-									>
+											: groupNames(a, dir.current).join(', ') || 'No group'}
+									</span>
 								</span>
 								{#if open}<ChevronRight size={18} class="shrink-0 text-muted" />{/if}
 							</svelte:element>

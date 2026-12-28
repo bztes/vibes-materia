@@ -47,7 +47,7 @@
 </script>
 
 <Dialog bind:open title="Change firmware">
-	{@const firmwares = (await listFirmwares()).filter((f) => f.kind === device.kind)}
+	{const firmwares = $derived((await listFirmwares()).filter((f) => f.kind === device.kind))}
 	<div class="grid gap-3">
 		{#if error}<Notice tone="err">{error}</Notice>{/if}
 		<p class="m-0 text-sm text-muted">
@@ -63,17 +63,16 @@
 				>
 					<Radio class="mt-1" name="firmware" value={f.id} bind:group={picked} />
 					<span class="grid min-w-0 gap-0.5 text-sm">
-						<span class="flex flex-wrap items-center gap-2 font-medium"
-							>{f.name}
+						<span class="flex flex-wrap items-center gap-2 font-medium">
+							{f.name}
 							{#if f.id === device.firmware.id}<Badge>current</Badge>{/if}
-							{#if f.errors}<Badge tone="err">{f.errors} error{f.errors > 1 ? 's' : ''}</Badge
-								>{/if}</span
-						>
-						<span class="text-xs text-muted"
-							>{boardNames(f.boards)} · {f.devices} device{f.devices === 1 ? '' : 's'} · {f.latestBuild
+							{#if f.errors}<Badge tone="err">{f.errors} error{f.errors > 1 ? 's' : ''}</Badge>{/if}
+						</span>
+						<span class="text-xs text-muted">
+							{boardNames(f.boards)} · {f.devices} device{f.devices === 1 ? '' : 's'} · {f.latestBuild
 								? `version ${f.latestBuild.version}, ${relativeTime(f.latestBuild.createdAt)}`
-								: 'not built yet'}</span
-						>
+								: 'not built yet'}
+						</span>
 					</span>
 				</label>
 			{/each}
@@ -84,7 +83,9 @@
 		<Button
 			variant="primary"
 			disabled={saving || !picked || picked === device.firmware.id}
-			onclick={save}>{saving ? 'Changing…' : 'Change firmware'}</Button
+			onclick={save}
 		>
+			{saving ? 'Changing…' : 'Change firmware'}
+		</Button>
 	{/snippet}
 </Dialog>

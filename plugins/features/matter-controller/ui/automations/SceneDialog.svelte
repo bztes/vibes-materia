@@ -238,7 +238,7 @@
 					{#if g.label}<h4 class={sectionTitle}>{g.label}</h4>{/if}
 					<div class={list}>
 						{#each g.options as o (o.value)}
-							{@const on = picked.has(o.value)}
+							{const on = $derived(picked.has(o.value))}
 							<button
 								type="button"
 								role="checkbox"
@@ -252,12 +252,14 @@
 										'grid size-5 shrink-0 place-items-center rounded-md border',
 										on ? 'border-accent bg-accent text-accent-fg' : 'border-border-strong'
 									]}
-									>{#if on}<Check size={14} strokeWidth={3} />{/if}</span
 								>
+									{#if on}<Check size={14} strokeWidth={3} />{/if}
+								</span>
 								<span class="grid min-w-0 flex-1 gap-0.5">
 									<span class="truncate text-sm font-medium">{o.label}</span>
-									{#if o.description}<span class="truncate text-xs text-muted">{o.description}</span
-										>{/if}
+									{#if o.description}<span class="truncate text-xs text-muted">
+											{o.description}
+										</span>{/if}
 								</span>
 							</button>
 						{/each}
@@ -265,7 +267,7 @@
 				</section>
 			{/each}
 		{:else if screen === 'device' && row}
-			{@const ep = epOf(row.key)}
+			{const ep = $derived(epOf(row.key))}
 			<Segmented
 				label="On or off"
 				bind:value={() => (row.on ? 'on' : 'off'), (v) => (row.on = v === 'on')}
@@ -314,12 +316,14 @@
 			<Button
 				variant="ghost"
 				class="mt-auto self-center text-err hover:text-err"
-				onclick={() => removeRow(row.key)}><Trash2 size={16} /> Remove from the scene</Button
+				onclick={() => removeRow(row.key)}
 			>
+				<Trash2 size={16} /> Remove from the scene
+			</Button>
 		{/if}
 
 		{#if editing}
-			<div class="grid gap-4" class:hidden={screen !== 'sharing'}>
+			<div class={['grid gap-4', screen !== 'sharing' && 'hidden']}>
 				<SharePanel bind:this={sharing} item={editing} kind="scene" />
 			</div>
 		{/if}
@@ -341,9 +345,9 @@
 							onclick={() => show('device', r.key)}
 						/>
 					{/each}
-					<AddRow onclick={() => show('devices')}
-						>{rows.length ? 'Add or remove devices' : 'Add devices'}</AddRow
-					>
+					<AddRow onclick={() => show('devices')}>
+						{rows.length ? 'Add or remove devices' : 'Add devices'}
+					</AddRow>
 				</div>
 			</section>
 
@@ -359,7 +363,7 @@
 			{/if}
 
 			{#if editing && allowed(editing.access, FULL)}
-				{@const scene = editing}
+				{const scene = $derived(editing)}
 				<div class="mt-auto">
 					<ConfirmDialog
 						label="Delete scene…"

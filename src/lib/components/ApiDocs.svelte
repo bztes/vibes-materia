@@ -67,9 +67,9 @@
 	<div class="mb-5 flex flex-wrap items-center justify-between gap-3">
 		<p class="m-0 max-w-2xl text-sm text-muted">
 			Every device speaks JSON over HTTP – handy for scripts, Home Assistant’s RESTful integration
-			or devices without a UI. Authenticate with the device’s API token as Bearer token. <strong
-				>{assembly.api.length} routes</strong
-			>, from the platform and {groups.length - 1} plugin{groups.length === 2 ? '' : 's'}.
+			or devices without a UI. Authenticate with the device’s API token as Bearer token. <strong>
+				{assembly.api.length} routes
+			</strong>, from the platform and {groups.length - 1} plugin{groups.length === 2 ? '' : 's'}.
 		</p>
 		<div class="flex items-center gap-2">
 			{#if token}<Checkbox
@@ -81,8 +81,10 @@
 				class={button({ size: 'sm', class: 'no-underline' })}
 				href={path('/firmware/[id]/openapi.json', { id: firmwareId })}
 				data-sveltekit-reload
-				download><Download size={15} />OpenAPI</a
+				download
 			>
+				<Download size={15} />OpenAPI
+			</a>
 		</div>
 	</div>
 
@@ -100,13 +102,13 @@
 										size={15}
 										class="shrink-0 text-muted transition-transform group-open:rotate-90"
 									/>
-									<span class="w-16 shrink-0"
-										><Badge tone={methodTone[r.method]}>{r.method}</Badge></span
-									>
+									<span class="w-16 shrink-0">
+										<Badge tone={methodTone[r.method]}>{r.method}</Badge>
+									</span>
 									<Code class="min-w-0 truncate text-[13px]">{r.path}</Code>
-									<span class="ml-auto hidden truncate text-sm text-muted md:block"
-										>{r.summary}</span
-									>
+									<span class="ml-auto hidden truncate text-sm text-muted md:block">
+										{r.summary}
+									</span>
 									{#if r.auth === 'token'}<Lock
 											size={14}
 											class="shrink-0 text-muted"
@@ -129,14 +131,16 @@
 												<tbody>
 													{#each r.params as p (p.name)}
 														<tr class="border-t border-border">
-															<td class="py-1 pr-2 align-top"
-																><Code class="font-semibold">{p.name}</Code>{#if p.required}<span
-																		class="text-err">*</span
-																	>{/if}</td
-															>
-															<td class="py-1 pr-2 align-top text-muted"
-																>{p.type}{p.in === 'query' ? ' · query' : ''}</td
-															>
+															<td class="py-1 pr-2 align-top">
+																<Code class="font-semibold">{p.name}</Code>{#if p.required}<span
+																		class="text-err"
+																	>
+																		*
+																	</span>{/if}
+															</td>
+															<td class="py-1 pr-2 align-top text-muted">
+																{p.type}{p.in === 'query' ? ' · query' : ''}
+															</td>
 															<td class="py-1 align-top">{p.description}</td>
 														</tr>
 													{/each}
@@ -155,9 +159,9 @@
 											</div>
 										</div>
 										{#if r.response}
-											<CodeBlock tone="outline" class="max-h-60"
-												>{JSON.stringify(r.response, null, 2)}</CodeBlock
-											>
+											<CodeBlock tone="outline" class="max-h-60">
+												{JSON.stringify(r.response, null, 2)}
+											</CodeBlock>
 										{/if}
 									</div>
 								</div>

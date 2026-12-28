@@ -67,7 +67,7 @@
 			<UserRound size={16} class="shrink-0 {onAccount ? 'text-accent' : 'text-muted'}" />Account
 		</MenuItem>
 		{#each pages as page (page.id)}
-			{@const on = page === current}
+			{const on = $derived(page === current)}
 			<MenuItem href="#{page.path}" current={on}>
 				{#if page.icon}
 					<page.icon size={16} class={['shrink-0', on ? 'text-accent' : 'text-muted']} />

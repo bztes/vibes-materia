@@ -75,9 +75,9 @@
 	<label class="grid gap-1.5">
 		<span class="flex items-center justify-between gap-2 text-sm font-medium">
 			New password
-			<span class={['text-xs font-normal', tooShort ? 'text-err' : 'text-muted']}
-				>8–64 characters</span
-			>
+			<span class={['text-xs font-normal', tooShort ? 'text-err' : 'text-muted']}>
+				8–64 characters
+			</span>
 		</span>
 		<div class="relative">
 			<Input
@@ -116,8 +116,8 @@
 	{#if error}<p class="m-0 text-sm text-err" role="alert">{error}</p>{/if}
 	<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
 		{@render actions?.()}
-		<Button variant="primary" type="submit" disabled={busy} class="max-sm:h-11"
-			>{busy ? 'Saving…' : 'Save password'}</Button
-		>
+		<Button variant="primary" type="submit" disabled={busy} class="max-sm:h-11">
+			{busy ? 'Saving…' : 'Save password'}
+		</Button>
 	</div>
 </form>

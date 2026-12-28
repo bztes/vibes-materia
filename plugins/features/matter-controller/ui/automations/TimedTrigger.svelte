@@ -45,14 +45,16 @@
 		/>
 		{#if form.once}
 			<div class="grid grid-cols-3 gap-1">
-				<button type="button" class={choice(form.day === today)} onclick={() => (form.day = today)}
-					>Today</button
-				>
+				<button type="button" class={choice(form.day === today)} onclick={() => (form.day = today)}>
+					Today
+				</button>
 				<button
 					type="button"
 					class={choice(form.day === tomorrow)}
-					onclick={() => (form.day = tomorrow)}>Tomorrow</button
+					onclick={() => (form.day = tomorrow)}
 				>
+					Tomorrow
+				</button>
 				<input
 					type="date"
 					class={choice(form.day !== today && form.day !== tomorrow, 'px-1')}
@@ -66,35 +68,42 @@
 		{:else}
 			<div class="grid grid-cols-4 gap-1" role="group" aria-label="Days">
 				{#each DAY_PRESETS as p (p.days)}
-					{@const on = !custom && form.days === p.days}
+					{const on = $derived(!custom && form.days === p.days)}
 					<button
 						type="button"
 						class={choice(on)}
 						aria-pressed={on}
-						onclick={() => ((form.days = p.days), (custom = false))}>{p.label}</button
+						onclick={() => ((form.days = p.days), (custom = false))}
 					>
+						{p.label}
+					</button>
 				{/each}
 				<button
 					type="button"
 					class={choice(custom)}
 					aria-pressed={custom}
-					onclick={() => (custom = true)}>Custom</button
+					onclick={() => (custom = true)}
 				>
+					Custom
+				</button>
 			</div>
 			{#if custom}
 				<div class="grid grid-cols-7 gap-1" role="group" aria-label="Single days">
 					{#each [1, 2, 3, 4, 5, 6, 0] as d (d)}
-						{@const on = !!(form.days & (1 << d))}
+						{const on = $derived(!!(form.days & (1 << d)))}
 						<button
 							type="button"
 							class={choice(on, 'px-0')}
 							aria-label={WEEKDAYS[d]}
 							aria-pressed={on}
 							onclick={() => (form.days ^= 1 << d)}
-							><span class="sm:hidden">{WEEKDAYS[d].slice(0, 2)}</span><span
-								class="hidden sm:inline">{WEEKDAYS[d]}</span
-							></button
 						>
+							<span class="sm:hidden">{WEEKDAYS[d].slice(0, 2)}</span><span
+								class="hidden sm:inline"
+							>
+								{WEEKDAYS[d]}
+							</span>
+						</button>
 					{/each}
 				</div>
 			{/if}

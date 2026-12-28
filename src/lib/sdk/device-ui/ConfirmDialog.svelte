@@ -48,8 +48,9 @@
 
 {#if label}
 	<div class="grid justify-items-start pt-1 text-sm">
-		<Button variant="link" class="text-err" {disabled} onclick={() => (open = true)}>{label}</Button
-		>
+		<Button variant="link" class="text-err" {disabled} onclick={() => (open = true)}>
+			{label}
+		</Button>
 	</div>
 {/if}
 
@@ -74,8 +75,10 @@
 				onclick={() => {
 					open = false;
 					onconfirm();
-				}}>{confirm}</Button
+				}}
 			>
+				{confirm}
+			</Button>
 		</footer>
 	{/if}
 </dialog>

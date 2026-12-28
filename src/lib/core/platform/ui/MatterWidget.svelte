@@ -25,15 +25,15 @@
 </script>
 
 {#if matter.current}
-	{@const m = matter.current}
+	{const m = $derived(matter.current)}
 	<div class="flex items-center justify-between gap-3">
 		<div>
 			<div class="text-xs text-muted">Manual pairing code</div>
 			<div class="font-mono text-2xl font-semibold tracking-wider">{formatted(m.manualCode)}</div>
 		</div>
-		<Badge tone={m.commissioned ? 'ok' : 'warn'}
-			>{m.commissioned ? `${m.fabrics} fabric${m.fabrics === 1 ? '' : 's'}` : 'not paired'}</Badge
-		>
+		<Badge tone={m.commissioned ? 'ok' : 'warn'}>
+			{m.commissioned ? `${m.fabrics} fabric${m.fabrics === 1 ? '' : 's'}` : 'not paired'}
+		</Badge>
 	</div>
 	<div class="mt-2 truncate font-mono text-xs text-muted" title="QR code payload">{m.qr}</div>
 	<div class="mt-3 flex flex-wrap items-center gap-2">

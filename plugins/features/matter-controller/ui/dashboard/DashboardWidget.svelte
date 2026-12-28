@@ -155,7 +155,7 @@
 					class="m-0 grid list-none grid-flow-row-dense auto-rows-[7rem] grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2 p-0"
 				>
 					{#each group.nodes as node (node.id)}
-						{@const t = tiles.get(node.id)!}
+						{const t = $derived(tiles.get(node.id)!)}
 						<DeviceTile
 							{node}
 							tile={t}

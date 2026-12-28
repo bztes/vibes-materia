@@ -141,8 +141,10 @@
 		aria-label="Add"
 		title="Add"
 		aria-haspopup="dialog"
-		onclick={show}><Plus size={18} /></Button
+		onclick={show}
 	>
+		<Plus size={18} />
+	</Button>
 	<Dialog bind:open title="Add">
 		<div class="flex flex-col gap-4">
 			{#each groups as group (group.title)}

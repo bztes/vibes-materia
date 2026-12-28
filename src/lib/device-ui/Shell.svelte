@@ -184,7 +184,7 @@
 
 <!-- A tab of the bottom bar: its icon (else its initial), the current one on a pill. -->
 {#snippet barItem(page: ShellPage)}
-	{@const here = page === current}
+	{const here = $derived(page === current)}
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a hash route of the device web interface -->
 	<a
 		href="#{page.path}"
@@ -212,8 +212,9 @@
 				<a
 					href="#/"
 					class={['shrink-0 font-semibold text-fg no-underline', titled && 'max-md:hidden']}
-					>{name}</a
 				>
+					{name}
+				</a>
 				{#if titled}
 					<h1
 						class={[
@@ -232,7 +233,7 @@
 					aria-label="Pages"
 				>
 					{#each navPages as page (page.id)}
-						{@const here = page === current}
+						{const here = $derived(page === current)}
 						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a hash route of the device web interface -->
 						<a
 							href="#{page.path}"
@@ -331,8 +332,10 @@
 										t === tab
 											? 'bg-accent-soft font-medium text-accent'
 											: 'text-muted hover:bg-surface-2 hover:text-fg'
-									]}>{t}</a
+									]}
 								>
+									{t}
+								</a>
 							{/each}
 						</nav>
 					{/if}
@@ -367,7 +370,7 @@
 			>
 				{#each barPages as page (page.id)}{@render barItem(page)}{/each}
 				{#if morePages.length}
-					{@const here = !!current && morePages.includes(current)}
+					{const here = $derived(!!current && morePages.includes(current))}
 					<div class="flex" bind:this={moreAnchor}>
 						<button
 							type="button"

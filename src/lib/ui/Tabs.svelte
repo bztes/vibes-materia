@@ -42,8 +42,10 @@
 							: tab.tone === 'warn'
 								? 'bg-warn-soft text-warn'
 								: 'bg-surface-2 text-muted'
-					]}>{tab.badge}</span
+					]}
 				>
+					{tab.badge}
+				</span>
 			{/if}
 		</a>
 	{/each}

@@ -58,9 +58,9 @@
 {:else}
 	<div class="mb-4 flex items-center gap-3">
 		<RangePicker view={range.view} onchange={range.set} />
-		<span class="ml-auto truncate text-xl font-semibold tracking-tight tabular-nums" title="Now"
-			>{valueText(series, series.value)}</span
-		>
+		<span class="ml-auto truncate text-xl font-semibold tracking-tight tabular-nums" title="Now">
+			{valueText(series, series.value)}
+		</span>
 	</div>
 
 	{#if load.error}
@@ -100,7 +100,8 @@
 		<a
 			href="#/history?{new URLSearchParams({ device: id })}"
 			class="mx-auto mt-4 flex w-fit items-center gap-1.5 text-sm text-accent no-underline hover:underline"
-			><ChartLine size={15} class="shrink-0" />All values of this device</a
 		>
+			<ChartLine size={15} class="shrink-0" />All values of this device
+		</a>
 	{/if}
 {/if}

@@ -41,7 +41,9 @@
 			onclick={() => {
 				value = option.value;
 				onchange?.(option.value);
-			}}>{option.label}</button
+			}}
 		>
+			{option.label}
+		</button>
 	{/each}
 </div>

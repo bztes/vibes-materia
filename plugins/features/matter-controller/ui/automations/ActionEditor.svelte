@@ -81,8 +81,9 @@
 							aria-pressed={command === c.id}
 							title={c.label}
 							onclick={() => ((draft.picked = c.id), (draft.pickedArg = undefined))}
-							>{c.label}</button
 						>
+							{c.label}
+						</button>
 					{/each}
 				</div>
 				{#if param?.options && arg !== undefined}
@@ -93,8 +94,10 @@
 								type="button"
 								class={choice(arg === o.value)}
 								aria-pressed={arg === o.value}
-								onclick={() => (draft.pickedArg = o.value)}>{o.label}</button
+								onclick={() => (draft.pickedArg = o.value)}
 							>
+								{o.label}
+							</button>
 						{/each}
 					</div>
 				{/if}

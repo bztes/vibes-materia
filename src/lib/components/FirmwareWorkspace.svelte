@@ -122,8 +122,9 @@
 		<a
 			href={path('/(app)')}
 			class="mb-3 inline-flex items-center gap-1 text-xs text-muted no-underline hover:text-fg"
-			><ArrowLeft size={14} />Overview</a
 		>
+			<ArrowLeft size={14} />Overview
+		</a>
 		<div class="flex flex-wrap items-center gap-4">
 			<div
 				class={[
@@ -141,19 +142,20 @@
 				</div>
 			</div>
 			<div class="ml-auto flex items-center gap-3 text-xs">
-				{#if saving === 'saved'}<span class="flex items-center gap-1 text-muted"
-						><Check size={14} />Saved</span
-					>
-				{:else if saving === 'error'}<span class="text-err" title={saveError}
-						>Not saved – {saveError}</span
-					>
+				{#if saving === 'saved'}<span class="flex items-center gap-1 text-muted">
+						<Check size={14} />Saved
+					</span>
+				{:else if saving === 'error'}<span class="text-err" title={saveError}>
+						Not saved – {saveError}
+					</span>
 				{:else}<span class="flex items-center gap-1 text-muted"><Spinner />Saving…</span>{/if}
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built with resolve() in href() -->
 				<a
 					href={href('build')}
 					class={button({ variant: 'primary', size: 'sm', class: 'no-underline' })}
-					><Zap size={15} />Build</a
 				>
+					<Zap size={15} />Build
+				</a>
 			</div>
 		</div>
 		<div class="mt-4"><Tabs {tabs} current={tab} /></div>
@@ -191,12 +193,12 @@
 								<tbody>
 									{#each pins as p, i (i)}
 										<tr class="border-t border-border first:border-0">
-											<td class="py-1.5 pl-5 font-mono font-semibold whitespace-nowrap"
-												>{p.label}</td
-											>
-											<td class="py-1.5 pr-5 text-muted"
-												><span class="text-fg">{p.owner}</span> · {p.what}</td
-											>
+											<td class="py-1.5 pl-5 font-mono font-semibold whitespace-nowrap">
+												{p.label}
+											</td>
+											<td class="py-1.5 pr-5 text-muted">
+												<span class="text-fg">{p.owner}</span> · {p.what}
+											</td>
 										</tr>
 									{/each}
 								</tbody>

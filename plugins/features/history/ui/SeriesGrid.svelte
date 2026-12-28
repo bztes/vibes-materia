@@ -50,9 +50,9 @@
 {:else}
 	<div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
 		{#each series as s (seriesKey(s))}
-			{@const key = seriesKey(s)}
-			{@const points = load.data?.get(key) ?? []}
-			{@const stat = stats(s, points, load.shown.from, load.shown.to).find((x) => x.main)}
+			{const key = $derived(seriesKey(s))}
+			{const points = $derived(load.data?.get(key) ?? [])}
+			{const stat = $derived(stats(s, points, load.shown.from, load.shown.to).find((x) => x.main))}
 			<section class="min-w-0 rounded-card border border-border bg-surface p-3 shadow-card">
 				<button
 					type="button"

@@ -126,9 +126,9 @@
 			<Button type="submit" variant="primary" disabled={!!busy}>Save</Button>
 			<Button disabled={!!busy} onclick={() => run('verify')}>Test connection</Button>
 			{#if saved}
-				<Button variant="ghost" class="text-err" disabled={!!busy} onclick={() => run('remove')}
-					>Remove</Button
-				>
+				<Button variant="ghost" class="text-err" disabled={!!busy} onclick={() => run('remove')}>
+					Remove
+				</Button>
 			{/if}
 		</div>
 	</form>

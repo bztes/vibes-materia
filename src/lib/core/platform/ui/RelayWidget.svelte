@@ -10,7 +10,7 @@
 </script>
 
 {#if relay.current}
-	{@const r = relay.current}
+	{const r = $derived(relay.current)}
 	<Row label="Reports relayed">{r.requests}</Row>
 	<Row label="App requests passed on">{r.forwards}</Row>
 	<Row label="Last device"><span class="font-mono text-xs">{r.lastDevice || '–'}</span></Row>

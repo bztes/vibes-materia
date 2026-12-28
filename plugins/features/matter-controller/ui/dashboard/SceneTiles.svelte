@@ -49,10 +49,10 @@
 {#if scenes.length}
 	<div class="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2">
 		{#each scenes as scene (scene.id)}
-			{@const editable = allowed(scene.access, EDIT)}
-			{@const look = scene.active
-				? 'border-accent bg-accent text-accent-fg'
-				: 'border-border bg-surface text-fg'}
+			{const editable = $derived(allowed(scene.access, EDIT))}
+			{const look = $derived(
+				scene.active ? 'border-accent bg-accent text-accent-fg' : 'border-border bg-surface text-fg'
+			)}
 			{#if allowed(scene.access, RUN)}
 				<button
 					type="button"

@@ -154,8 +154,10 @@
 	<svg
 		bind:this={el}
 		viewBox="0 0 {SIZE} {SIZE}"
-		class="size-40 cursor-grab touch-none rounded-full outline-none select-none focus-visible:ring-2 focus-visible:ring-accent"
-		class:cursor-grabbing={dragging}
+		class={[
+			'size-40 touch-none rounded-full outline-none select-none focus-visible:ring-2 focus-visible:ring-accent',
+			dragging ? 'cursor-grabbing' : 'cursor-grab'
+		]}
 		role="slider"
 		tabindex="0"
 		aria-label={label}
@@ -216,8 +218,10 @@
 				text-anchor="middle"
 				dominant-baseline="middle"
 				font-size="15"
-				class="fill-muted">{caption}</text
+				class="fill-muted"
 			>
+				{caption}
+			</text>
 		{/if}
 		<text
 			x={C}
@@ -225,8 +229,10 @@
 			text-anchor="middle"
 			dominant-baseline="middle"
 			font-size="26"
-			class="fill-fg font-semibold tabular-nums">{text[0]}</text
+			class="fill-fg font-semibold tabular-nums"
 		>
+			{text[0]}
+		</text>
 		{#if text[1]}
 			<text
 				x={C}
@@ -234,8 +240,10 @@
 				text-anchor="middle"
 				dominant-baseline="middle"
 				font-size="15"
-				class="fill-muted">{text[1]}</text
+				class="fill-muted"
 			>
+				{text[1]}
+			</text>
 		{/if}
 	</svg>
 	{#if !bare}
@@ -245,16 +253,20 @@
 				class={nudgeButton}
 				aria-label="Less"
 				tabindex="-1"
-				onclick={() => nudge(-1)}><Minus size={14} /></button
+				onclick={() => nudge(-1)}
 			>
+				<Minus size={14} />
+			</button>
 			<span class="min-w-0 flex-1 truncate text-center text-xs text-muted">{label}</span>
 			<button
 				type="button"
 				class={nudgeButton}
 				aria-label="More"
 				tabindex="-1"
-				onclick={() => nudge(1)}><Plus size={14} /></button
+				onclick={() => nudge(1)}
 			>
+				<Plus size={14} />
+			</button>
 		</div>
 	{/if}
 </div>

@@ -18,9 +18,9 @@
 	{#each useLoginLink.fields.allIssues() ?? [] as issue (issue.message)}
 		<p class="m-0 text-sm text-err">{issue.message}</p>
 	{/each}
-	<Button type="submit" variant="primary" disabled={!!useLoginLink.pending}
-		><LogIn size={15} />Sign in</Button
-	>
+	<Button type="submit" variant="primary" disabled={!!useLoginLink.pending}>
+		<LogIn size={15} />Sign in
+	</Button>
 </form>
 <p class="mt-4 mb-0 text-center text-sm">
 	<a href={resolve('/(auth)/login')}>Ask for a new link</a>

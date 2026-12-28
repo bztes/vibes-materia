@@ -250,8 +250,9 @@
 		<a
 			href={device.location ? `${path('/(app)')}?location=${device.location.id}` : path('/(app)')}
 			class="mb-3 inline-flex items-center gap-1 text-xs text-muted no-underline hover:text-fg"
-			><ArrowLeft size={14} />{device.location?.name ?? 'Overview'}</a
 		>
+			<ArrowLeft size={14} />{device.location?.name ?? 'Overview'}
+		</a>
 		<div class="flex flex-wrap items-center gap-4">
 			<div
 				class={[
@@ -266,30 +267,31 @@
 				<div class="text-xs text-muted">
 					{KINDS[device.kind].name}{#if device.location}
 						· {device.location.name}{/if} · runs
-					<a href={path('/(app)/firmware/[id]', { id: device.firmware.id })}
-						>{device.firmware.name}</a
-					>{#if device.reported.main?.running}
+					<a href={path('/(app)/firmware/[id]', { id: device.firmware.id })}>
+						{device.firmware.name}
+					</a>{#if device.reported.main?.running}
 						v{device.reported.main.running}{/if}
 				</div>
 			</div>
 			<div class="ml-auto flex items-center gap-3 text-xs">
-				{#if errors.length}<Badge tone="err"
-						>{errors.length} error{errors.length > 1 ? 's' : ''}</Badge
-					>{/if}
-				{#if dirty}<a href={href('device')} class="no-underline"
-						><Badge tone="warn">not sent to the device</Badge></a
-					>{:else if saving === 'saved'}<span class="flex items-center gap-1 text-muted"
-						><Check size={14} />Saved</span
-					>
-				{:else if saving === 'error'}<span class="text-err" title={saveError}
-						>Not saved – {saveError}</span
-					>
+				{#if errors.length}<Badge tone="err">
+						{errors.length} error{errors.length > 1 ? 's' : ''}
+					</Badge>{/if}
+				{#if dirty}<a href={href('device')} class="no-underline">
+						<Badge tone="warn">not sent to the device</Badge>
+					</a>{:else if saving === 'saved'}<span class="flex items-center gap-1 text-muted">
+						<Check size={14} />Saved
+					</span>
+				{:else if saving === 'error'}<span class="text-err" title={saveError}>
+						Not saved – {saveError}
+					</span>
 				{:else}<span class="flex items-center gap-1 text-muted"><Spinner />Saving…</span>{/if}
 				<a
 					href={href('firmware')}
 					class={button({ variant: 'primary', size: 'sm', class: 'no-underline' })}
-					><Zap size={15} />Install</a
 				>
+					<Zap size={15} />Install
+				</a>
 			</div>
 		</div>
 		<div class="mt-4"><Tabs {tabs} current={tab} /></div>

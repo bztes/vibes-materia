@@ -51,7 +51,7 @@
 		<h3 class="mt-0 mb-2 text-xs font-semibold tracking-wider text-muted uppercase">{g.title}</h3>
 		<div class="mb-6 grid gap-3 sm:grid-cols-2">
 			{#each g.list as s (s.id)}
-				{@const reason = taken(s.id) ? 'Already added (one per device).' : blocked(s.id)}
+				{const reason = $derived(taken(s.id) ? 'Already added (one per device).' : blocked(s.id))}
 				<button
 					type="button"
 					disabled={!!reason}
@@ -60,8 +60,9 @@
 				>
 					<span
 						class="grid size-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent"
-						><PluginIcon name={s.icon} /></span
 					>
+						<PluginIcon name={s.icon} />
+					</span>
 					<span class="grid min-w-0 gap-1">
 						<span class="flex flex-wrap items-center gap-1.5 text-sm font-semibold">
 							{s.name}
@@ -69,9 +70,9 @@
 							{#if s.dir.startsWith('plugins/external/')}<Badge tone="info">external</Badge>{/if}
 						</span>
 						<span class="text-xs text-muted">{reason ?? s.description}</span>
-						<span class="text-[11px] text-muted/80"
-							>{deviceTypeNames(s.matter.endpoints)}{s.version ? ` · v${s.version}` : ''}</span
-						>
+						<span class="text-[11px] text-muted/80">
+							{deviceTypeNames(s.matter.endpoints)}{s.version ? ` · v${s.version}` : ''}
+						</span>
 					</span>
 				</button>
 			{/each}

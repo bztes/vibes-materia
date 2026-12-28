@@ -75,8 +75,10 @@
 				<button
 					type="button"
 					class="justify-self-start py-2 text-sm font-medium text-accent hover:underline"
-					onclick={() => (held = true)}>+ Only if it lasts a while</button
+					onclick={() => (held = true)}
 				>
+					+ Only if it lasts a while
+				</button>
 			{/if}
 		</div>
 	</div>

@@ -88,7 +88,7 @@
 			The devices talk directly – they keep working without the hub.
 		</p>
 		{#each groups as g (g.key)}
-			{@const state = read[g.endpoint]}
+			{const state = $derived(read[g.endpoint])}
 			<div class="grid gap-2 rounded-lg border border-border bg-surface-2/40 p-3">
 				<span class="font-medium">{g.label}</span>
 				{#if !state}
@@ -126,9 +126,9 @@
 				{/if}
 				{#if state && changed(g)}
 					<div>
-						<Button size="sm" variant="primary" disabled={!!saving} onclick={() => apply(g)}
-							>{saving === g.key ? 'Linking…' : 'Apply'}</Button
-						>
+						<Button size="sm" variant="primary" disabled={!!saving} onclick={() => apply(g)}>
+							{saving === g.key ? 'Linking…' : 'Apply'}
+						</Button>
 					</div>
 				{/if}
 				{#if errors[g.key]}<Notice tone="err">{errors[g.key]}</Notice>{/if}

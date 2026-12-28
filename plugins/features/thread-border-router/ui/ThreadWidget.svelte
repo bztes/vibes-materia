@@ -24,18 +24,17 @@
 </script>
 
 {#if thread.current}
-	{@const t = thread.current}
+	{const t = $derived(thread.current)}
 	{#if t.rcp === 'starting'}
 		<Notice>Starting the radio board – this can take a minute after the hub restarts.</Notice>
 	{:else if t.rcp !== 'ok'}
-		<Notice tone="err"
-			>The radio board doesn’t answer – check the UART wiring and that it is flashed.</Notice
-		>
+		<Notice tone="err">
+			The radio board doesn’t answer – check the UART wiring and that it is flashed.
+		</Notice>
 	{:else}
-		<Row label="Role"
-			><Badge tone={t.role === 'leader' || t.role === 'router' ? 'ok' : 'warn'}>{t.role}</Badge
-			></Row
-		>
+		<Row label="Role">
+			<Badge tone={t.role === 'leader' || t.role === 'router' ? 'ok' : 'warn'}>{t.role}</Badge>
+		</Row>
 		<Row label="Network">{t.networkName}</Row>
 		<Row label="Channel / PAN">{t.channel} · <span class="font-mono">{t.panId}</span></Row>
 		<Row label="Routers / devices">{t.routers} / {t.children}</Row>

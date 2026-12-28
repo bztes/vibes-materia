@@ -34,7 +34,7 @@
 </script>
 
 {#snippet option(o: Option, on: boolean)}
-	{@const d = detail(o)}
+	{const d = $derived(detail(o))}
 	<span class="grid min-w-0 flex-1 gap-0.5">
 		<span class="truncate text-sm font-medium">{o.label}</span>
 		{#if o.warning}<span class="truncate text-xs text-warn">{o.warning}</span>
@@ -50,7 +50,7 @@
 				{#if g.label}<h4 class={sectionTitle}>{g.label}</h4>{/if}
 				<div class={list}>
 					{#each g.options as o (o.value)}
-						{@const on = o.value === value}
+						{const on = $derived(o.value === value)}
 						<button
 							type="button"
 							role="radio"
@@ -72,8 +72,10 @@
 				<button
 					type="button"
 					class="shrink-0 rounded-md px-2 py-2 text-sm font-medium text-accent hover:bg-accent-soft/40"
-					onclick={() => (choosing = true)}>Change</button
+					onclick={() => (choosing = true)}
 				>
+					Change
+				</button>
 			{/snippet}
 		</NavRow>
 	</div>

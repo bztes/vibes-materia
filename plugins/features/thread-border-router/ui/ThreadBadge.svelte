@@ -8,15 +8,11 @@
 </script>
 
 {#if thread.current}
-	{@const rcp = thread.current.rcp}
+	{const rcp = $derived(thread.current.rcp)}
 	<div class="flex items-end justify-between">
 		<Stat label="Thread devices" value={thread.current.children ?? 0} />
-		<Badge tone={rcp === 'ok' ? 'ok' : rcp === 'starting' ? 'warn' : 'err'}
-			>{rcp === 'ok'
-				? thread.current.role
-				: rcp === 'starting'
-					? 'radio starting'
-					: 'radio offline'}</Badge
-		>
+		<Badge tone={rcp === 'ok' ? 'ok' : rcp === 'starting' ? 'warn' : 'err'}>
+			{rcp === 'ok' ? thread.current.role : rcp === 'starting' ? 'radio starting' : 'radio offline'}
+		</Badge>
 	</div>
 {/if}

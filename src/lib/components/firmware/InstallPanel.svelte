@@ -72,8 +72,9 @@
 				<a
 					class="text-base font-semibold"
 					href={resolve('/(app)/firmware/[id]', { id: device.firmware.id })}
-					>{device.firmware.name}</a
 				>
+					{device.firmware.name}
+				</a>
 				<dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
 					<dt class="text-muted">Boards</dt>
 					<dd class="m-0">{fw.slots.map((sl) => sl.board.name).join(' + ')}</dd>
@@ -99,7 +100,7 @@
 			title="Install"
 			description="Builds of {device.firmware.name}. Build new versions on the firmware’s page."
 		>
-			{@const s = selected ? await buildState(selected) : null}
+			{const s = $derived(selected ? await buildState(selected) : null)}
 			{#if !s}
 				<p class="m-0 text-sm text-muted">No finished build of {device.firmware.name} yet.</p>
 			{:else}
@@ -112,19 +113,21 @@
 							value={selected}
 							onchange={(e) => (picked = e.currentTarget.value)}
 						>
-							{#each builds as b (b.id)}<option value={b.id}
-									>Version {b.version} · {relativeTime(b.createdAt)}</option
-								>{/each}
+							{#each builds as b (b.id)}<option value={b.id}>
+									Version {b.version} · {relativeTime(b.createdAt)}
+								</option>{/each}
 						</Select>
 						{#if running === s.version}<Badge tone="ok">running</Badge>
 						{:else if running}<span class="text-xs text-muted">runs version {running}</span>{/if}
 					</div>
 					{#each s.slots as a (a.slot)}
-						{@const why = !a.ota
-							? undefined
-							: a.ota === 'hub' && !device.hub
-								? 'Assign a hub under Settings.'
-								: undefined}
+						{const why = $derived(
+							!a.ota
+								? undefined
+								: a.ota === 'hub' && !device.hub
+									? 'Assign a hub under Settings.'
+									: undefined
+						)}
 						<div class="rounded-xl border border-border p-4">
 							<div class="flex flex-wrap items-center justify-between gap-3">
 								<div>
@@ -132,8 +135,9 @@
 										{a.name}
 										{#if a.viaMain}<span
 												title="Flash it over USB once – after that the main board’s firmware carries it and flashes it over the wires when it changes."
-												><Badge>inside the main board’s firmware</Badge></span
-											>{:else if a.flashFirst}<Badge tone="warn">flash first</Badge>{/if}
+											>
+												<Badge>inside the main board’s firmware</Badge>
+											</span>{:else if a.flashFirst}<Badge tone="warn">flash first</Badge>{/if}
 									</div>
 									<div class="text-xs text-muted">
 										{a.chip} · {a.flashSize} flash · app {(a.appSize / 1024).toFixed(0)} KB
@@ -150,8 +154,10 @@
 										title="Whole flash image, at 0x0{a.config
 											? ' – without the device’s settings'
 											: ''}"
-										data-sveltekit-reload><Download size={15} />merged.bin</a
+										data-sveltekit-reload
 									>
+										<Download size={15} />merged.bin
+									</a>
 									<a
 										class={button({ size: 'sm', variant: 'ghost', class: 'no-underline' })}
 										href="{resolve('/api/v1/firmware/[build]/[slot]/[file]', {
@@ -160,8 +166,10 @@
 											file: a.app
 										})}?download"
 										title="The app only, for a board that already runs this firmware"
-										data-sveltekit-reload><Download size={15} />app.bin</a
+										data-sveltekit-reload
 									>
+										<Download size={15} />app.bin
+									</a>
 								</div>
 							</div>
 							<div class="mt-3 flex flex-wrap items-center gap-2 text-sm">
@@ -175,20 +183,20 @@
 											? `Released through ${device.hub?.name ?? 'the hub'}; the device is asked to check now`
 											: 'Released for the device; it is asked to check now'}
 										onclick={() => install(s.id, a.slot, 'ota')}
-										>{#if a.ota === 'hub'}<Radio size={15} />{:else}<Download
-												size={15}
-											/>{/if}{a.ota === 'hub'
-											? `via ${device.hub?.name ?? 'hub'}`
-											: 'over the air'}</Button
 									>
+										{#if a.ota === 'hub'}<Radio size={15} />{:else}<Download
+												size={15}
+											/>{/if}{a.ota === 'hub' ? `via ${device.hub?.name ?? 'hub'}` : 'over the air'}
+									</Button>
 									<span class="text-muted">or</span>
 								{/if}
 								<Button
 									size="sm"
 									variant={usbSlot === a.slot ? 'primary' : 'secondary'}
 									onclick={() => (usbSlot = usbSlot === a.slot ? undefined : a.slot)}
-									><Usb size={15} />over USB…</Button
 								>
+									<Usb size={15} />over USB…
+								</Button>
 							</div>
 							{#if why}<p class="m-0 mt-2 text-xs text-muted">Over the air: {why}</p>{/if}
 							{#if usbSlot === a.slot}<div class="mt-4 border-t border-border pt-4">
@@ -208,7 +216,7 @@
 	</div>
 
 	<Card title="Updates" flush>
-		{@const list = await deployments(device.id)}
+		{const list = $derived(await deployments(device.id))}
 		{#if !list.length}<p class="m-0 px-5 py-4 text-sm text-muted">
 				Nothing installed from here yet.
 			</p>{/if}
@@ -216,10 +224,10 @@
 			{#each list as d (d.id)}
 				<li class="grid gap-1 px-5 py-3 text-sm">
 					<div class="flex items-center justify-between gap-2">
-						<span class="font-medium"
-							>v{d.version}
-							<span class="font-normal text-muted">· {d.slot} · {methodLabel[d.method]}</span></span
-						>
+						<span class="font-medium">
+							v{d.version}
+							<span class="font-normal text-muted">· {d.slot} · {methodLabel[d.method]}</span>
+						</span>
 						<Badge tone={stateTone[d.state]}>{d.state}</Badge>
 					</div>
 					{#if d.message}<span class="text-xs text-muted">{d.message}</span>{/if}
@@ -230,8 +238,10 @@
 								variant="link"
 								size="sm"
 								class="text-muted hover:text-fg"
-								onclick={() => cancelDeployment(d.id)}>cancel</Button
+								onclick={() => cancelDeployment(d.id)}
 							>
+								cancel
+							</Button>
 						{/if}
 					</span>
 				</li>

@@ -44,9 +44,9 @@
 	{onclick}
 >
 	{#if Icon}
-		<span class="grid size-8 shrink-0 place-items-center rounded-full bg-accent-soft text-accent"
-			><Icon size={16} /></span
-		>
+		<span class="grid size-8 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
+			<Icon size={16} />
+		</span>
 	{/if}
 	<span class="grid min-w-0 flex-1 gap-0.5">
 		{#if label}<span class="text-xs text-muted">{label}</span>{/if}

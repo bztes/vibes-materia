@@ -11,16 +11,17 @@
 </script>
 
 <div class="flex items-center justify-between gap-3">
-	<span class="text-sm font-medium"
-		>{ep.lockState == null ? 'Unknown' : (STATES[ep.lockState] ?? 'Unknown')}</span
-	>
+	<span class="text-sm font-medium">
+		{ep.lockState == null ? 'Unknown' : (STATES[ep.lockState] ?? 'Unknown')}
+	</span>
 	{#if !readonly}
 		<Button
 			class="rounded-full"
 			variant={locked ? 'secondary' : 'primary'}
 			{disabled}
 			onclick={() => run(() => send(node, ep.id, ACTIONS[locked ? 'unlock' : 'lock'].op()))}
-			>{locked ? 'Unlock' : 'Lock'}</Button
 		>
+			{locked ? 'Unlock' : 'Lock'}
+		</Button>
 	{/if}
 </div>

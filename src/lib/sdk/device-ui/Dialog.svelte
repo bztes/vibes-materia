@@ -106,9 +106,9 @@
 	>
 		<div class="flex items-center gap-1 justify-self-start">
 			{#if onback}
-				<Button variant="ghost" class="gap-0.5 pl-1.5" onclick={onback}
-					><ChevronLeft size={18} />Back</Button
-				>
+				<Button variant="ghost" class="gap-0.5 pl-1.5" onclick={onback}>
+					<ChevronLeft size={18} />Back
+				</Button>
 			{:else if submit && onsubmit}
 				<Button variant="ghost" onclick={closed}>{cancel}</Button>
 			{/if}
@@ -116,17 +116,19 @@
 		</div>
 		<h2 class="m-0 min-w-0 truncate text-center text-base font-semibold">{title}</h2>
 		{#if submit && onsubmit}
-			<Button variant="primary" type="submit" class="justify-self-end" disabled={submitDisabled}
-				>{submit}</Button
-			>
+			<Button variant="primary" type="submit" class="justify-self-end" disabled={submitDisabled}>
+				{submit}
+			</Button>
 		{:else}
 			<Button
 				variant="ghost"
 				size="icon"
 				class="justify-self-end text-muted hover:text-fg"
 				aria-label="Close"
-				onclick={closed}><X size={18} /></Button
+				onclick={closed}
 			>
+				<X size={18} />
+			</Button>
 		{/if}
 	</header>
 	{#if shownTabs}
@@ -134,7 +136,7 @@
 		<div class="border-b border-border">
 			<div role="tablist" class="-mb-px flex justify-center gap-1 overflow-x-auto px-2">
 				{#each shownTabs as t (t.id)}
-					{@const active = t.id === (tab ?? shownTabs[0].id)}
+					{const active = $derived(t.id === (tab ?? shownTabs[0].id))}
 					<button
 						type="button"
 						role="tab"
@@ -144,8 +146,9 @@
 							active ? 'border-accent text-fg' : 'border-transparent text-muted hover:text-fg'
 						]}
 						onclick={() => (tab = t.id)}
-						>{#if t.icon}<t.icon size={15} />{/if}{t.label}</button
 					>
+						{#if t.icon}<t.icon size={15} />{/if}{t.label}
+					</button>
 				{/each}
 			</div>
 		</div>

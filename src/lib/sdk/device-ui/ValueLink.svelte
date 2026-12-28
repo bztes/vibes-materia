@@ -22,8 +22,10 @@
 			'cursor-pointer text-left text-inherit no-underline transition-colors hover:bg-border/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
 			className
 		]}
-		onclick={() => openPopup(target.popup)}>{@render children()}</button
+		onclick={() => openPopup(target.popup)}
 	>
+		{@render children()}
+	</button>
 {:else}
 	<div class={className}>{@render children()}</div>
 {/if}

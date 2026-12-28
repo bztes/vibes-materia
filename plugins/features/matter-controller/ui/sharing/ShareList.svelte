@@ -160,8 +160,10 @@
 					variant="ghost"
 					class="size-8 shrink-0 text-muted"
 					aria-label="Remove {p.name}"
-					onclick={() => set(p.key, '')}><X size={16} /></Button
+					onclick={() => set(p.key, '')}
 				>
+					<X size={16} />
+				</Button>
 			</li>
 		{/each}
 		<li class="flex items-center gap-3 py-2">
@@ -170,12 +172,15 @@
 					'grid shrink-0 place-items-center rounded-full bg-surface-2 text-muted',
 					compact ? 'size-7' : 'size-9'
 				]}
-				aria-hidden="true"><Globe size={compact ? 14 : 16} /></span
+				aria-hidden="true"
 			>
+				<Globe size={compact ? 14 : 16} />
+			</span>
 			<span class="grid min-w-0 flex-1">
 				<span class="truncate text-sm font-medium">Everyone</span>
-				{#if !compact}<span class="truncate text-xs text-muted">Every account of this hub</span
-					>{/if}
+				{#if !compact}<span class="truncate text-xs text-muted">
+						Every account of this hub
+					</span>{/if}
 			</span>
 			<div class={compact ? 'w-32' : 'w-36 sm:w-40'}>
 				<Select

@@ -21,11 +21,11 @@
 </script>
 
 <label class="grid gap-1.5 text-sm">
-	<span class="flex justify-between"
-		><span class="text-muted">{label}</span><span class="font-medium tabular-nums"
-			>{value}{unit}</span
-		></span
-	>
+	<span class="flex justify-between">
+		<span class="text-muted">{label}</span><span class="font-medium tabular-nums">
+			{value}{unit}
+		</span>
+	</span>
 	<input
 		type="range"
 		class="w-full accent-accent"

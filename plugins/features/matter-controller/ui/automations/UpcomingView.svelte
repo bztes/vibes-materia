@@ -111,15 +111,17 @@
 		{#each TICKS as t (t.at)}
 			<span
 				class={['absolute top-0 -translate-x-1/2', t.minor && 'max-sm:hidden']}
-				style:left={pct(t.at)}>{timeText(t.h * 60)}</span
+				style:left={pct(t.at)}
 			>
+				{timeText(t.h * 60)}
+			</span>
 		{/each}
 	</div>
 {/snippet}
 
 <!-- A day's runs, labelled in rows; `today` tints it and marks the hub's time. -->
 {#snippet graph(events: Mark[], today: boolean)}
-	{@const { placed, height } = layout(events, graphWidth)}
+	{const { placed, height } = $derived(layout(events, graphWidth))}
 	<div
 		class={[
 			'relative rounded-md border border-border',
@@ -169,11 +171,12 @@
 
 {#snippet legend()}
 	<span class="flex items-center gap-1"><span class="h-3 w-1 rounded-sm bg-accent"></span>on</span>
-	<span class="flex items-center gap-1"
-		><span class="h-3 w-1 rounded-sm bg-muted/60"></span>off</span
-	>
-	<span class="flex items-center gap-1"><span class="h-3 w-1 rounded-sm bg-fg/70"></span>other</span
-	>
+	<span class="flex items-center gap-1">
+		<span class="h-3 w-1 rounded-sm bg-muted/60"></span>off
+	</span>
+	<span class="flex items-center gap-1">
+		<span class="h-3 w-1 rounded-sm bg-fg/70"></span>other
+	</span>
 {/snippet}
 
 <div class="grid gap-5" bind:clientWidth={graphWidth}>

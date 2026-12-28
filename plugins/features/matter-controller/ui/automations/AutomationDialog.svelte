@@ -247,7 +247,7 @@
 >
 	<div class="flex flex-1 flex-col gap-5">
 		<!-- What starts it -->
-		<div class="grid gap-5" class:hidden={screen !== 'when'}>
+		<div class={['grid gap-5', screen !== 'when' && 'hidden']}>
 			<ScreenHeading text={QUESTION[kind]} hint={guided ? 'Step 1 of 2' : undefined} />
 			{#if form instanceof TimedForm}
 				<TimedTrigger {form} {now} />
@@ -261,8 +261,10 @@
 		<!-- An action: all stay rendered, so each keeps its place in the list. -->
 		{#each drafts as d, i (d.id)}
 			<div
-				class="flex flex-1 flex-col gap-5"
-				class:hidden={screen !== 'action' || current !== d.id}
+				class={[
+					'flex flex-1 flex-col gap-5',
+					(screen !== 'action' || current !== d.id) && 'hidden'
+				]}
 			>
 				<ScreenHeading text="What should happen?" hint={guided ? 'Step 2 of 2' : undefined} />
 				<ActionEditor bind:draft={drafts[i]} resolved={resolved[i]} {lists} />
@@ -270,14 +272,16 @@
 					<Button
 						variant="ghost"
 						class="mt-auto justify-self-center text-err hover:text-err"
-						onclick={() => removeAction(d.id)}><Trash2 size={16} /> Remove this action</Button
+						onclick={() => removeAction(d.id)}
 					>
+						<Trash2 size={16} /> Remove this action
+					</Button>
 				{/if}
 			</div>
 		{/each}
 
 		{#if start}
-			<div class="grid gap-4" class:hidden={screen !== 'sharing'}>
+			<div class={['grid gap-4', screen !== 'sharing' && 'hidden']}>
 				<SharePanel bind:this={sharing} item={start} kind="automation" />
 			</div>
 		{/if}
@@ -287,9 +291,9 @@
 				<Notice tone="warn">Not running: {start.problem}</Notice>
 			{/if}
 			{#if readOnly}
-				<Notice tone="info"
-					>{start?.owner} shared this automation with you to look at, not to change.</Notice
-				>
+				<Notice tone="info">
+					{start?.owner} shared this automation with you to look at, not to change.
+				</Notice>
 			{/if}
 
 			<section class="grid gap-1.5">
@@ -309,7 +313,7 @@
 				<h3 class={sectionTitle}>Then</h3>
 				<div class={list}>
 					{#each drafts as d, i (d.id)}
-						{@const action = resolved[i].action}
+						{const action = $derived(resolved[i].action)}
 						<NavRow
 							icon={Zap}
 							value={action && actionText(action, lists)}
@@ -351,9 +355,9 @@
 					<NavRow label="Last run" value={start.lastRun ? agoText(start.lastRun, now) : 'Never'}>
 						{#snippet trailing()}
 							{#if allowed(start.access, RUN)}
-								<Button variant="secondary" disabled={busy} onclick={() => runNow(start.id)}
-									><Play size={16} /> Run now</Button
-								>
+								<Button variant="secondary" disabled={busy} onclick={() => runNow(start.id)}>
+									<Play size={16} /> Run now
+								</Button>
 							{/if}
 						{/snippet}
 					</NavRow>

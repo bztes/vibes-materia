@@ -86,9 +86,9 @@
 						</div>
 						<PasswordForm user={session.user} onsaved={() => ((editing = false), (saved = true))}>
 							{#snippet actions()}
-								<Button variant="ghost" class="max-sm:h-11" onclick={() => (editing = false)}
-									>Cancel</Button
-								>
+								<Button variant="ghost" class="max-sm:h-11" onclick={() => (editing = false)}>
+									Cancel
+								</Button>
 							{/snippet}
 						</PasswordForm>
 					</div>
@@ -112,11 +112,11 @@
 					{@render tile(Smartphone)}
 					<span class="grid min-w-0 flex-1">
 						<span class="text-sm font-medium">Password</span>
-						<span class="text-sm text-muted"
-							>{accounts
+						<span class="text-sm text-muted">
+							{accounts
 								? 'The admin’s password is set in the app under the hub’s settings.'
-								: 'Set in the app under the device’s settings.'}</span
-						>
+								: 'Set in the app under the device’s settings.'}
+						</span>
 					</span>
 				</div>
 			{/if}
@@ -135,16 +135,16 @@
 				class="m-0 list-none divide-y divide-border overflow-hidden rounded-card border border-border bg-surface p-0 shadow-card"
 			>
 				{#each CAPABILITIES as cap (cap)}
-					{@const has = session.caps.includes(cap)}
+					{const has = $derived(session.caps.includes(cap))}
 					<li class="flex items-start gap-3 p-4 sm:px-5">
 						{@render tile(
 							has ? Check : Lock,
 							has ? 'bg-ok-soft text-ok' : 'bg-surface-2 text-muted'
 						)}
 						<span class="grid min-w-0 flex-1 gap-0.5">
-							<span class={['text-sm font-medium', !has && 'text-muted']}
-								>{CAPABILITY_INFO[cap].label}</span
-							>
+							<span class={['text-sm font-medium', !has && 'text-muted']}>
+								{CAPABILITY_INFO[cap].label}
+							</span>
 							<span class="text-sm text-muted">{CAPABILITY_INFO[cap].description}</span>
 						</span>
 						<span class="sr-only">{has ? 'Allowed' : 'Not allowed'}</span>

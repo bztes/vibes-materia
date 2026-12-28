@@ -156,9 +156,9 @@
 						>
 							<span class="grid">
 								<span class="font-medium">{g.name}</span>
-								<span class="text-xs text-muted"
-									>{g.caps?.length ? roleName(g.caps) : 'No capabilities'}</span
-								>
+								<span class="text-xs text-muted">
+									{g.caps?.length ? roleName(g.caps) : 'No capabilities'}
+								</span>
 							</span>
 						</Checkbox>
 					</li>
@@ -197,9 +197,9 @@
 				<KeyRound size={18} class="shrink-0 text-muted" />
 				<span class="grid min-w-0 flex-1">
 					<span class="text-sm font-medium">Reset password</span>
-					<span class="text-sm text-muted"
-						>A new one is generated and shown once; {account.name} must change it at the next login.</span
-					>
+					<span class="text-sm text-muted">
+						A new one is generated and shown once; {account.name} must change it at the next login.
+					</span>
 				</span>
 				<Button disabled={busy} class="max-sm:w-full" onclick={resetPassword}>Reset</Button>
 			</div>

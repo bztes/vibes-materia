@@ -32,6 +32,7 @@
 			>{/each}</pre>
 	{#if live}<span
 			class="absolute top-3 right-4 flex items-center gap-1.5 text-[11px] text-code-muted"
-			><span class="size-1.5 animate-pulse rounded-full bg-code-ok"></span>live</span
-		>{/if}
+		>
+			<span class="size-1.5 animate-pulse rounded-full bg-code-ok"></span>live
+		</span>{/if}
 </div>

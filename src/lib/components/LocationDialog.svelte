@@ -75,14 +75,16 @@
 								await deleteLocation(location.id);
 								open = false;
 								ondeleted?.();
-							})}>Delete</Button
+							})}
 					>
+						Delete
+					</Button>
 				{/if}
 			</div>
 		{/if}
 		<Button onclick={() => (open = false)}>Cancel</Button>
-		<Button variant="primary" type="submit" form="location-form" disabled={busy}
-			>{location ? 'Save' : 'Add'}</Button
-		>
+		<Button variant="primary" type="submit" form="location-form" disabled={busy}>
+			{location ? 'Save' : 'Add'}
+		</Button>
 	{/snippet}
 </Dialog>

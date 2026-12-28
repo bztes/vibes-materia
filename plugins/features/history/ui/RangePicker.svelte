@@ -59,8 +59,10 @@
 							'rounded-lg px-2 py-1.5 text-left hover:bg-surface-2',
 							view.preset === p.value && 'bg-accent-soft/70 font-medium'
 						]}
-						onclick={() => pick(presetView(p.value))}>{p.label}</button
+						onclick={() => pick(presetView(p.value))}
 					>
+						{p.label}
+					</button>
 				{/each}
 			</div>
 		{/each}
@@ -81,9 +83,9 @@
 			<span class="text-muted">To</span>
 			<Input type="datetime-local" size="sm" bind:value={toText} invalid={!draft} />
 		</label>
-		<Button type="submit" size="sm" variant="primary" class="justify-self-end" disabled={!draft}
-			>Show</Button
-		>
+		<Button type="submit" size="sm" variant="primary" class="justify-self-end" disabled={!draft}>
+			Show
+		</Button>
 	</form>
 {/snippet}
 
@@ -94,9 +96,9 @@
 	]}
 	bind:this={root}
 >
-	<button type="button" class={step} aria-label="Earlier" onclick={() => onchange(shift(view, -1))}
-		><ChevronLeft size={16} /></button
-	>
+	<button type="button" class={step} aria-label="Earlier" onclick={() => onchange(shift(view, -1))}>
+		<ChevronLeft size={16} />
+	</button>
 	<button
 		type="button"
 		class="flex min-w-0 items-center gap-2 px-2.5 whitespace-nowrap hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none"
@@ -104,25 +106,30 @@
 		aria-haspopup="dialog"
 		aria-expanded={open}
 		onclick={toggle}
-		><Calendar size={15} class="shrink-0 text-muted" /><span class="truncate tabular-nums"
-			>{viewLabel(view)}</span
-		></button
 	>
+		<Calendar size={15} class="shrink-0 text-muted" /><span class="truncate tabular-nums">
+			{viewLabel(view)}
+		</span>
+	</button>
 	<button
 		type="button"
 		class={step}
 		aria-label="Later"
 		disabled={atEnd}
-		onclick={() => onchange(shift(view, 1))}><ChevronRight size={16} /></button
+		onclick={() => onchange(shift(view, 1))}
 	>
+		<ChevronRight size={16} />
+	</button>
 	<button
 		type="button"
 		class={step}
 		aria-label="Zoom out"
 		title="Zoom out"
 		disabled={view.to - view.from >= MAX_RANGE_S}
-		onclick={() => onchange(zoomOut(view))}><ZoomOut size={16} /></button
+		onclick={() => onchange(zoomOut(view))}
 	>
+		<ZoomOut size={16} />
+	</button>
 </div>
 
 <Popover bind:open anchor={root} title="Time range" placement="bottom-end" class="w-88">

@@ -31,21 +31,21 @@
 </script>
 
 {#if ota.current}
-	{@const o = ota.current}
+	{const o = $derived(ota.current)}
 	<Row label="Version">{o.version}</Row>
 	{#if o.config}<Row label="Configuration"><span class="font-mono">{o.config}</span></Row>{/if}
 	<Row label="Partition"><span class="font-mono">{o.partition}</span></Row>
 	<Row label="State">
-		<Badge tone={o.state === 'failed' ? 'err' : o.state === 'idle' ? 'neutral' : 'accent'}
-			>{o.state}</Badge
-		>
+		<Badge tone={o.state === 'failed' ? 'err' : o.state === 'idle' ? 'neutral' : 'accent'}>
+			{o.state}
+		</Badge>
 	</Row>
 	{#if o.lastError}<p class="mt-2 text-xs text-err">{o.lastError}</p>{/if}
 	{#if o.lastCheckAgo != null}
 		<Row label="Last check">
-			<span title={o.lastCheck ? new Date(o.lastCheck * 1000).toLocaleString() : undefined}
-				>{o.lastCheckAgo < 60 ? 'just now' : `${formatDuration(o.lastCheckAgo)} ago`}</span
-			>
+			<span title={o.lastCheck ? new Date(o.lastCheck * 1000).toLocaleString() : undefined}>
+				{o.lastCheckAgo < 60 ? 'just now' : `${formatDuration(o.lastCheckAgo)} ago`}
+			</span>
 		</Row>
 	{:else if o.lastCheck && o.lastCheck > 1700000000}
 		<Row label="Last check">{new Date(o.lastCheck * 1000).toLocaleString()}</Row>
@@ -59,7 +59,7 @@
 	</p>
 {/if}
 {#if matterOta || (canPull && ota.current?.pull)}
-	<Button size="sm" class="mt-2" disabled={checking} onclick={check}
-		>{checking ? 'Checking…' : 'Check for updates'}</Button
-	>
+	<Button size="sm" class="mt-2" disabled={checking} onclick={check}>
+		{checking ? 'Checking…' : 'Check for updates'}
+	</Button>
 {/if}

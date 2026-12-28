@@ -23,9 +23,9 @@
 
 {#if href}
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a hash route of the device web interface -->
-	<a role="menuitem" {href} aria-current={current ? 'page' : undefined} class={cls} {onclick}
-		>{@render children()}</a
-	>
+	<a role="menuitem" {href} aria-current={current ? 'page' : undefined} class={cls} {onclick}>
+		{@render children()}
+	</a>
 {:else}
 	<button type="button" role="menuitem" class={cls} {onclick}>{@render children()}</button>
 {/if}

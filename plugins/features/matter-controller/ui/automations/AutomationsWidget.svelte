@@ -174,8 +174,10 @@
 		{/if}
 		<button
 			type="button"
-			class="group grid min-w-0 flex-1 cursor-pointer text-left text-sm"
-			class:text-muted={!rule.enabled}
+			class={[
+				'group grid min-w-0 flex-1 cursor-pointer text-left text-sm',
+				!rule.enabled && 'text-muted'
+			]}
 			onclick={() => (editing = rule)}
 		>
 			<span class="flex min-w-0 items-center gap-1.5">

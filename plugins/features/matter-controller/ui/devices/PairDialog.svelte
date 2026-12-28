@@ -162,9 +162,9 @@
 <!-- A step's heading: an icon in a circle, a title and a line about what to do. -->
 {#snippet hero(Icon: typeof ScanQrCode, title: string, text: string)}
 	<div class="grid justify-items-center gap-2 pt-2 text-center">
-		<span class="grid size-12 place-items-center rounded-full bg-accent-soft text-accent"
-			><Icon size={24} /></span
-		>
+		<span class="grid size-12 place-items-center rounded-full bg-accent-soft text-accent">
+			<Icon size={24} />
+		</span>
 		<h3 class="m-0 text-lg font-semibold">{title}</h3>
 		<p class="m-0 max-w-xs text-sm text-muted">{text}</p>
 	</div>
@@ -181,9 +181,9 @@
 >
 	{#snippet actions()}
 		{#if STEPS[step].back && !busy}
-			<Button size="sm" variant="ghost" aria-label="Back" onclick={back}
-				><ChevronLeft size={16} /></Button
-			>
+			<Button size="sm" variant="ghost" aria-label="Back" onclick={back}>
+				<ChevronLeft size={16} />
+			</Button>
 		{/if}
 	{/snippet}
 	<div class="flex flex-1 flex-col gap-6">
@@ -194,8 +194,9 @@
 					<span class="absolute inset-0 animate-ping rounded-full bg-accent/20"></span>
 					<span
 						class="relative grid size-20 place-items-center rounded-full bg-accent-soft text-accent"
-						><Cpu size={36} /></span
 					>
+						<Cpu size={36} />
+					</span>
 				</span>
 				<div class="grid gap-2">
 					<h3 class="m-0 text-lg font-semibold">Connecting to the device…</h3>
@@ -229,8 +230,10 @@
 						size="icon"
 						class="absolute top-2 right-2 rounded-full bg-black/50 text-white hover:bg-black/70"
 						aria-label="Stop scanning"
-						onclick={() => (scanning = false)}><X size={18} /></Button
+						onclick={() => (scanning = false)}
 					>
+						<X size={18} />
+					</Button>
 					<p class="absolute inset-x-0 bottom-0 m-0 p-3 text-center text-sm text-white">
 						Fit the QR code into the frame
 					</p>
@@ -242,9 +245,9 @@
 					class="mx-auto flex aspect-square w-full max-w-xs flex-col items-center justify-center gap-3 rounded-card border-2 border-dashed border-border-strong bg-surface-2/50 p-6 text-center transition-colors hover:border-accent hover:bg-accent-soft/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
 				>
 					<QrCode size={72} class="text-muted" strokeWidth={1.25} />
-					<span class="text-sm font-medium"
-						>{liveCamera() ? 'Tap to start the camera' : 'Tap to take a photo'}</span
-					>
+					<span class="text-sm font-medium">
+						{liveCamera() ? 'Tap to start the camera' : 'Tap to take a photo'}
+					</span>
 				</button>
 			{/if}
 			<div class="mt-auto grid gap-3">
@@ -269,7 +272,7 @@
 			/>
 		{:else if paired}
 			<!-- All steps stay rendered, so going back keeps their drafts. -->
-			<div class="grid gap-6" class:hidden={step !== 'name'}>
+			<div class={['grid gap-6', step !== 'name' && 'hidden']}>
 				{@render hero(
 					PencilLine,
 					'Give it a name',
@@ -280,7 +283,7 @@
 					<Input placeholder="Desk lamp" maxlength={31} required bind:value={paired.name} />
 				</label>
 			</div>
-			<div class="grid gap-6" class:hidden={step !== 'tags'}>
+			<div class={['grid gap-6', step !== 'tags' && 'hidden']}>
 				{@render hero(
 					Tags,
 					'Where is it?',
@@ -288,7 +291,7 @@
 				)}
 				<TagsInput bind:tags={paired.tags} known={paired.known} chips id="espm-pair-tags" />
 			</div>
-			<div class="grid gap-6" class:hidden={step !== 'share'}>
+			<div class={['grid gap-6', step !== 'share' && 'hidden']}>
 				{@render hero(Users, 'Share it', 'Choose who else can see and use the device.')}
 				<SharePanel
 					bind:this={sharing}

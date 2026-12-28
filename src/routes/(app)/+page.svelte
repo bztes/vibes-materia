@@ -117,9 +117,9 @@
 		</div>
 		<div class="flex gap-2">
 			<Button onclick={() => (creating = 'hub')}><Router size={16} />New hub firmware</Button>
-			<Button variant="primary" onclick={() => (creating = 'device')}
-				><Plus size={16} />New device firmware</Button
-			>
+			<Button variant="primary" onclick={() => (creating = 'device')}>
+				<Plus size={16} />New device firmware
+			</Button>
 		</div>
 	</div>
 
@@ -139,20 +139,20 @@
 				>
 					{#if tab.id && tab.id !== 'none'}<MapPin size={14} />{/if}
 					{tab.name}
-					<span class="rounded-full bg-surface-2 px-1.5 text-xs leading-5 text-muted"
-						>{tab.count}</span
-					>
+					<span class="rounded-full bg-surface-2 px-1.5 text-xs leading-5 text-muted">
+						{tab.count}
+					</span>
 				</a>
 			{/each}
 			<div class="ml-auto flex gap-1 pb-1">
 				{#if current}
-					<Button size="sm" variant="ghost" onclick={() => (editing = current)}
-						><Pencil size={14} />Edit {current.name}</Button
-					>
+					<Button size="sm" variant="ghost" onclick={() => (editing = current)}>
+						<Pencil size={14} />Edit {current.name}
+					</Button>
 				{/if}
-				<Button size="sm" variant="ghost" onclick={() => (editing = 'new')}
-					><Plus size={14} />Location</Button
-				>
+				<Button size="sm" variant="ghost" onclick={() => (editing = 'new')}>
+					<Plus size={14} />Location
+				</Button>
 			</div>
 		</div>
 		{#if !locations.length}
@@ -213,26 +213,30 @@
 									</div>
 								</a>
 								{#if f.errors}<Badge tone="err">{f.errors} error{f.errors > 1 ? 's' : ''}</Badge>
-								{:else if f.latestBuild}<Badge tone={buildTone(f.latestBuild.status)}
-										>v{f.latestBuild.version} {f.latestBuild.status}</Badge
-									>
+								{:else if f.latestBuild}<Badge tone={buildTone(f.latestBuild.status)}>
+										v{f.latestBuild.version}
+										{f.latestBuild.status}
+									</Badge>
 								{:else}<Badge>not built</Badge>{/if}
 								<Button
 									size="sm"
 									onclick={() => (adding = { kind: f.kind, firmwareId: f.id })}
-									aria-label="Add device to {f.name}"><Plus size={14} />Device</Button
+									aria-label="Add device to {f.name}"
 								>
+									<Plus size={14} />Device
+								</Button>
 							</div>
 							<div class="flex flex-wrap gap-1.5 pl-13">
 								{#if f.kind === 'device'}
-									{#each f.peripherals.slice(0, 4) as s, i (i)}<Badge tone="accent">{s.name}</Badge
-										>{/each}
+									{#each f.peripherals.slice(0, 4) as s, i (i)}<Badge tone="accent">
+											{s.name}
+										</Badge>{/each}
 									{#if f.peripherals.length > 4}<Badge>+{f.peripherals.length - 4}</Badge>{/if}
 									{#if !f.peripherals.length}<Badge tone="warn">no peripherals</Badge>{/if}
 								{/if}
-								{#each f.features.filter((x) => f.kind === 'hub' || ['wifi', 'thread'].includes(x)) as x (x)}<Badge
-										>{x}</Badge
-									>{/each}
+								{#each f.features.filter((x) => f.kind === 'hub' || ['wifi', 'thread'].includes(x)) as x (x)}<Badge>
+										{x}
+									</Badge>{/each}
 							</div>
 						</div>
 
@@ -258,18 +262,16 @@
 												class="mt-auto flex flex-wrap items-center justify-between gap-2 text-xs text-muted"
 											>
 												<span class="flex flex-wrap gap-1.5">
-													{#each [installState(d)] as st (st.text)}<Badge tone={st.tone}
-															>{st.text}</Badge
-														>{/each}
-													{#if selected === null && locationName(d.locationId)}<Badge
-															><MapPin size={11} />{locationName(d.locationId)}</Badge
-														>{/if}
+													{#each [installState(d)] as st (st.text)}<Badge tone={st.tone}>
+															{st.text}
+														</Badge>{/each}
+													{#if selected === null && locationName(d.locationId)}<Badge>
+															<MapPin size={11} />{locationName(d.locationId)}
+														</Badge>{/if}
 												</span>
-												<span
-													>{d.lastSeenAt
-														? `seen ${relativeTime(d.lastSeenAt)}`
-														: 'never seen'}</span
-												>
+												<span>
+													{d.lastSeenAt ? `seen ${relativeTime(d.lastSeenAt)}` : 'never seen'}
+												</span>
 											</div>
 										</a>
 									{/each}
@@ -328,8 +330,8 @@
 	</form>
 	{#snippet footer()}
 		<Button onclick={() => (creating = undefined)}>Cancel</Button>
-		<Button variant="primary" type="submit" form="new-firmware" disabled={busy}
-			>{busy ? 'Creating…' : 'Create'}</Button
-		>
+		<Button variant="primary" type="submit" form="new-firmware" disabled={busy}>
+			{busy ? 'Creating…' : 'Create'}
+		</Button>
 	{/snippet}
 </Dialog>

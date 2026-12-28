@@ -10,6 +10,6 @@
 	type="button"
 	class="flex min-h-12 w-full cursor-pointer items-center gap-3 px-3 text-left text-sm font-medium text-accent transition-colors hover:bg-accent-soft/40"
 	{onclick}
-	><span class="grid size-8 place-items-center"><Plus size={18} /></span
-	>{@render children()}</button
 >
+	<span class="grid size-8 place-items-center"><Plus size={18} /></span>{@render children()}
+</button>

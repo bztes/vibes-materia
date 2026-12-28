@@ -58,10 +58,10 @@
 				class="grid max-w-sm gap-4"
 			>
 				{#if updateAccount.result?.saved}
-					<Notice tone="ok"
-						>Saved.{#if updateAccount.result.emailChanged}
-							You were signed out on your other devices.{/if}</Notice
-					>
+					<Notice tone="ok">
+						Saved.{#if updateAccount.result.emailChanged}
+							You were signed out on your other devices.{/if}
+					</Notice>
 				{/if}
 				<Field label="Name" id="account-name" error={name.issues()?.[0]?.message}>
 					<Input

@@ -110,8 +110,9 @@
 					/>
 					{#if f.unit}<span
 							class="pointer-events-none absolute inset-y-0 right-3 grid place-items-center text-xs text-muted"
-							>{f.unit}</span
-						>{/if}
+						>
+							{f.unit}
+						</span>{/if}
 				</div>
 			{:else if f.type === 'select'}
 				<Select id={id(f.key)} bind:value={() => String(settings[f.key]), (v) => set(f.key, v)}>
@@ -126,9 +127,9 @@
 				>
 					<option value={-1}>{f.optional ? '— not connected —' : '— pick a pin —'}</option>
 					{#each pinOptions(f) as o (o.gpio)}
-						<option value={o.gpio} disabled={o.disabled}
-							>{o.label}{o.note ? `  · ${o.note}` : ''}</option
-						>
+						<option value={o.gpio} disabled={o.disabled}>
+							{o.label}{o.note ? `  · ${o.note}` : ''}
+						</option>
 					{/each}
 				</Select>
 			{/if}

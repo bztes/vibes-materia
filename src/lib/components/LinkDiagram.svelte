@@ -168,8 +168,10 @@
 				fill={e.color}
 				stroke="var(--color-surface)"
 				stroke-width="4"
-				paint-order="stroke">{e.label}</text
+				paint-order="stroke"
 			>
+				{e.label}
+			</text>
 		{/each}
 
 		{#each nodes as n (n.x)}
@@ -191,21 +193,23 @@
 					text-anchor="middle"
 					font-size="13"
 					font-weight="600"
-					fill="var(--color-fg)">{n.title.length > 17 ? n.title.slice(0, 16) + '…' : n.title}</text
+					fill="var(--color-fg)"
 				>
-				<text x={n.x} y={Y + 14} text-anchor="middle" font-size="10.5" fill="var(--color-muted)"
-					>{n.sub.length > 22 ? n.sub.slice(0, 21) + '…' : n.sub}</text
-				>
+					{n.title.length > 17 ? n.title.slice(0, 16) + '…' : n.title}
+				</text>
+				<text x={n.x} y={Y + 14} text-anchor="middle" font-size="10.5" fill="var(--color-muted)">
+					{n.sub.length > 22 ? n.sub.slice(0, 21) + '…' : n.sub}
+				</text>
 			</g>
 		{/each}
 	</svg>
 </div>
 <div class="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
-	<span class="flex items-center gap-1.5"
-		><span class="h-0.5 w-5 rounded" style:background={UPDATES}></span>Updates and reports (pulled)</span
-	>
-	<span class="flex items-center gap-1.5"
-		><span class="h-0.5 w-5 rounded" style:background={ACCESS}></span>The app reaches it (web
-		interface, REST API)</span
-	>
+	<span class="flex items-center gap-1.5">
+		<span class="h-0.5 w-5 rounded" style:background={UPDATES}></span>Updates and reports (pulled)
+	</span>
+	<span class="flex items-center gap-1.5">
+		<span class="h-0.5 w-5 rounded" style:background={ACCESS}></span>The app reaches it (web
+		interface, REST API)
+	</span>
 </div>

@@ -11,9 +11,9 @@
 {#if readonly}
 	<div class="flex items-baseline justify-between gap-2 text-sm">
 		<span class="text-muted">Fan</span>
-		<span class="font-medium"
-			>{FAN_MODES.find((m) => m.value === String(ep.fanMode))?.label ?? '–'}</span
-		>
+		<span class="font-medium">
+			{FAN_MODES.find((m) => m.value === String(ep.fanMode))?.label ?? '–'}
+		</span>
 	</div>
 {:else}
 	<div class="grid gap-1.5">

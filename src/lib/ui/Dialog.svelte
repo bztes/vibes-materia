@@ -47,8 +47,10 @@
 				size="icon"
 				class="justify-self-end text-muted hover:text-fg"
 				aria-label="Close"
-				onclick={() => (open = false)}><X size={18} /></Button
+				onclick={() => (open = false)}
 			>
+				<X size={18} />
+			</Button>
 		</header>
 		<div class="max-h-[70vh] overflow-y-auto p-5 max-sm:max-h-none max-sm:min-h-0 max-sm:flex-1">
 			{@render children()}

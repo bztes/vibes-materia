@@ -21,9 +21,9 @@
 	<span class="text-muted">{label}</span>
 	<span class="min-w-0 truncate text-right font-medium">
 		{#if ref}
-			<ValueLink ref={{ ...ref, label }} class="-mx-1 inline rounded px-1"
-				>{@render children()}</ValueLink
-			>
+			<ValueLink ref={{ ...ref, label }} class="-mx-1 inline rounded px-1">
+				{@render children()}
+			</ValueLink>
 		{:else}
 			{@render children()}
 		{/if}
