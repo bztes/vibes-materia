@@ -43,16 +43,8 @@ const flashedOverWire = (a: Assembly) =>
 
 const PHASES: InitPhase[] = ['early', 'matter', 'started', 'late'];
 
-/**
- * esp-matter's registry package writes app/AppBuildConfig.h with the dynamic server hardcoded off
- * (only its GN build reads the Kconfig option): switch it on once esp-matter has written the header,
- * and add the mock ZAP headers the GN build gives the dynamic server.
- */
-const DYNAMIC_SERVER_FIX = `set(espm_app_cfg "\${CMAKE_BINARY_DIR}/esp-idf/espressif__esp_matter/app/AppBuildConfig.h")
-file(READ "\${espm_app_cfg}" espm_app_cfg_text)
-string(REPLACE "#define CHIP_DEVICE_CONFIG_DYNAMIC_SERVER 0" "#define CHIP_DEVICE_CONFIG_DYNAMIC_SERVER 1" espm_app_cfg_text "\${espm_app_cfg_text}")
-file(WRITE "\${espm_app_cfg}" "\${espm_app_cfg_text}")
-idf_component_get_property(espm_matter_lib espressif__esp_matter COMPONENT_LIB)
+/** Adds the mock ZAP headers esp-matter's GN build gives the dynamic server. */
+const DYNAMIC_SERVER_FIX = `idf_component_get_property(espm_matter_lib espressif__esp_matter COMPONENT_LIB)
 idf_component_get_property(espm_matter_dir espressif__esp_matter COMPONENT_DIR)
 target_include_directories(\${espm_matter_lib} PRIVATE "\${espm_matter_dir}/connectedhomeip/connectedhomeip/src/app/dynamic_server/mock_includes")
 `;
