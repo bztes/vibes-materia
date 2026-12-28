@@ -186,8 +186,8 @@ importers:
   .:
     dependencies:
       '@bztes/vibes-pwdless':
-        specifier: ^0.1.0
-        version: 0.1.0(@simplewebauthn/browser@14.2.0)(@simplewebauthn/server@14.2.1)(@sveltejs/kit@3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(drizzle-orm@0.45.4(@libsql/client@0.18.0))(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@6.0.3)
+        specifier: ^0.2.0
+        version: 0.2.0(@simplewebauthn/browser@14.2.0)(@simplewebauthn/server@14.2.1)(@sveltejs/kit@3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(drizzle-orm@0.45.4(@libsql/client@0.18.0))(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@6.0.3)
       '@libsql/client':
         specifier: ^0.18.0
         version: 0.18.0
@@ -318,8 +318,8 @@ packages:
   '@blazediff/core@1.10.0':
     resolution: {integrity: sha512-AOQff0zgR7cGsZL+4E7hVkmujoPUpm0J9xzWGWZj5wCjd3gmxESXAPfKyuzs93VdpQNFhHlBhfOjrcZ+XTERtQ==}
 
-  '@bztes/vibes-pwdless@0.1.0':
-    resolution: {integrity: sha512-1TOb8otSoCdrrjvr6DTrqaw9pDjs14MH1T79RG+h3Xp4kETzgoP/Wzd81LDy724vgoFvLswaTngZYhP/xSPguw==}
+  '@bztes/vibes-pwdless@0.2.0':
+    resolution: {integrity: sha512-8h3eudAIDqeBP3fStWucTPjEvNAgI6zeGZRVnTrSiTwquucrK2Ed45ezXIHIm8ykRU6IAReCsQ7GcCHnyAlFPg==}
     peerDependencies:
       '@simplewebauthn/browser': ^14.2.0
       '@simplewebauthn/server': ^14.2.0
@@ -2566,7 +2566,7 @@ snapshots:
 
   '@blazediff/core@1.10.0': {}
 
-  '@bztes/vibes-pwdless@0.1.0(@simplewebauthn/browser@14.2.0)(@simplewebauthn/server@14.2.1)(@sveltejs/kit@3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(drizzle-orm@0.45.4(@libsql/client@0.18.0))(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@6.0.3)':
+  '@bztes/vibes-pwdless@0.2.0(@simplewebauthn/browser@14.2.0)(@simplewebauthn/server@14.2.1)(@sveltejs/kit@3.7.0(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@6.0.3)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(drizzle-orm@0.45.4(@libsql/client@0.18.0))(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@6.0.3)':
     dependencies:
       '@simplewebauthn/browser': 14.2.0
       '@simplewebauthn/server': 14.2.1

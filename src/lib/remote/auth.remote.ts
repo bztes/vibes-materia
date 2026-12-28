@@ -2,7 +2,7 @@ import * as v from 'valibot';
 import { invalid, redirect } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { command, form, query } from '$app/server';
-import { createRemotes, safeNext } from '@bztes/vibes-pwdless/server';
+import { createRemotes, safeNext, type Channel } from '@bztes/vibes-pwdless/server';
 import {
 	auth,
 	createUser,
@@ -63,19 +63,36 @@ export const signUp = form(
 
 /**
  * Your name and email. A new email needs a recent sign-in or confirmation (code to the old
- * address or a passkey), so a stolen session can't redirect the sign-in links.
+ * address or a passkey), so a stolen session can't redirect the sign-in links. It only changes
+ * once the code sent to the new address is entered, see `confirmNewEmail`.
  */
 export const updateAccount = form(v.object({ name, email }), async (data, issue) => {
 	const me = requireUser();
+	let channel: Channel | null = null;
 	if (data.email !== me.email) {
-		if (!(await emailFree(data.email, me.id)))
-			invalid(issue.email('An account with this email exists.'));
 		if (!auth.isRecentlyVerified()) return { confirm: true };
+		const sent = await auth.sendSignInIdCode(data.email);
+		if (!sent.channel) invalid(issue.email(auth.messages.tooManyCodes(sent.wait)));
+		channel = sent.channel;
 	}
-	if (data.name !== me.name)
+	if (data.name !== me.name) {
 		await db.update(user).set({ name: data.name }).where(eq(user.id, me.id));
-	if (data.email !== me.email)
-		await setUserEmail(me, data.email, auth.currentSessionId() ?? undefined);
+		// getMe returns the user the hook loaded before this change
+		me.name = data.name;
+	}
 	void getMe().refresh();
-	return { saved: true, emailChanged: data.email !== me.email };
+	return channel ? { sentTo: data.email, channel } : { saved: true };
+});
+
+/** The code from the new address proves it's theirs: sign-in links go there from now on. */
+export const confirmNewEmail = form(v.object({ code: v.string() }), async ({ code }, issue) => {
+	const me = requireUser();
+	const email = await auth.checkSignInIdCode(code);
+	if (!email) invalid(issue.code(auth.messages.wrongCode));
+	// only now, so nobody can probe for accounts
+	if (!(await emailFree(email, me.id))) invalid(issue.code('An account with this email exists.'));
+	await setUserEmail({ ...me }, email, auth.currentSessionId() ?? undefined);
+	// getMe returns the user the hook loaded before this change
+	me.email = email;
+	void getMe().refresh();
 });

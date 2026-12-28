@@ -35,7 +35,7 @@ const base = createAuth<SessionUser>({
 	appName: 'Materia',
 	getRequestEvent,
 	// from ORIGIN, never from the Host header; `pnpm dev` without it falls back to the request
-	origin: () => ORIGIN ?? getRequestEvent().url.origin,
+	origin: () => ORIGIN,
 	store: drizzleStore(db, { session, loginToken, credential }),
 	cookie: { name: 'espm_session' },
 	users: {

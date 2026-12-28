@@ -2,6 +2,7 @@
 	import Download from '@lucide/svelte/icons/download';
 	import Upload from '@lucide/svelte/icons/upload';
 	import ConfirmIdentity from '#lib/components/ConfirmIdentity.svelte';
+	import ConfirmNewEmail from '#lib/components/ConfirmNewEmail.svelte';
 	import PasskeysCard from '#lib/components/PasskeysCard.svelte';
 	import { getMe, updateAccount } from '#lib/remote/auth.remote.ts';
 	import { exportMySetup, importMySetup } from '#lib/remote/setup.remote.ts';
@@ -14,6 +15,8 @@
 	let accountForm = $state<HTMLFormElement>();
 	/** Changing the email needs a recent sign-in, like adding a passkey. */
 	let confirming = $state(false);
+	/** A new email first has to be proven with the code sent there. */
+	let enteringCode = $state(false);
 
 	let busy = $state(false);
 	let result = $state<{ ok: boolean; text: string }>();
@@ -53,15 +56,16 @@
 			<form
 				bind:this={accountForm}
 				{...updateAccount.enhance(async ({ submit }) => {
-					if ((await submit()) && updateAccount.result?.confirm) confirming = true;
+					if (!(await submit())) return;
+					confirming = !!updateAccount.result?.confirm;
+					enteringCode = !!updateAccount.result?.sentTo;
 				})}
 				class="grid max-w-sm gap-4"
 			>
 				{#if updateAccount.result?.saved}
-					<Notice tone="ok">
-						Saved.{#if updateAccount.result.emailChanged}
-							You were signed out on your other devices.{/if}
-					</Notice>
+					<Notice tone="ok">Saved.</Notice>
+				{:else if updateAccount.result?.sentTo === me.email}
+					<Notice tone="ok">Email changed. You were signed out on your other devices.</Notice>
 				{/if}
 				<Field label="Name" id="account-name" error={name.issues()?.[0]?.message}>
 					<Input
@@ -114,4 +118,15 @@
 		}}
 		oncancel={() => (confirming = false)}
 	/>
+</Dialog>
+
+<Dialog bind:open={enteringCode} title="Confirm your new email">
+	{#if updateAccount.result?.sentTo}
+		<ConfirmNewEmail
+			sentTo={updateAccount.result.sentTo}
+			channel={updateAccount.result.channel}
+			onconfirmed={() => (enteringCode = false)}
+			oncancel={() => (enteringCode = false)}
+		/>
+	{/if}
 </Dialog>

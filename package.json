@@ -58,7 +58,7 @@
 		"#plugins/*": "./plugins/*"
 	},
 	"dependencies": {
-		"@bztes/vibes-pwdless": "^0.1.0",
+		"@bztes/vibes-pwdless": "^0.2.0",
 		"@libsql/client": "^0.18.0",
 		"@lucide/svelte": "^1.96.0",
 		"@simplewebauthn/browser": "^14.2.0",
