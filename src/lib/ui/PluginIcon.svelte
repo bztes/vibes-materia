@@ -3,6 +3,7 @@
 	import Cable from '@lucide/svelte/icons/cable';
 	import Cpu from '@lucide/svelte/icons/cpu';
 	import DoorOpen from '@lucide/svelte/icons/door-open';
+	import Gauge from '@lucide/svelte/icons/gauge';
 	import Heater from '@lucide/svelte/icons/heater';
 	import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
 	import Lightbulb from '@lucide/svelte/icons/lightbulb';
@@ -24,6 +25,7 @@
 		cable: Cable,
 		cpu: Cpu,
 		'door-open': DoorOpen,
+		gauge: Gauge,
 		heater: Heater,
 		'layout-dashboard': LayoutDashboard,
 		lightbulb: Lightbulb,

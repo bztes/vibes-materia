@@ -422,6 +422,22 @@ export default [
 						]
 					},
 					{
+						id: 26,
+						name: 'Smart meter',
+						state: 'online',
+						online: true,
+						endpoints: [
+							{
+								id: 1,
+								deviceTypes: [0x0514],
+								clusters: [0x90, 0x91],
+								power: -1240.4,
+								energy: 12345.6,
+								energyExported: 2017.2
+							}
+						]
+					},
+					{
 						id: 23,
 						name: 'Balcony plug',
 						state: 'offline',

@@ -55,6 +55,8 @@ export interface Endpoint {
 	power?: number | null;
 	/** Electrical Energy Measurement CumulativeEnergyImported, kWh. */
 	energy?: number | null;
+	/** … CumulativeEnergyExported, kWh: only meters that tell what is fed in. */
+	energyExported?: number | null;
 	/** Generic Switch FeatureMap: 0x10 multi-press (double press), 0x20 action switch. */
 	switchFeatures?: number | null;
 }
@@ -201,7 +203,8 @@ const ATTRIBUTE_CLUSTERS: [keyof Endpoint, number][] = [
 	['illuminance', CLUSTER.illuminanceMeasurement],
 	['pressure', CLUSTER.pressureMeasurement],
 	['power', CLUSTER.electricalPowerMeasurement],
-	['energy', CLUSTER.electricalEnergyMeasurement]
+	['energy', CLUSTER.electricalEnergyMeasurement],
+	['energyExported', CLUSTER.electricalEnergyMeasurement]
 ];
 
 /** The server clusters of an endpoint. */

@@ -301,6 +301,26 @@ describe('device', () => {
 		expect(a.api.some((r) => r.path.startsWith('/api/v1/peripherals/'))).toBe(true);
 	});
 
+	it('reads smart meters over any interface', () => {
+		const dev = createConfig('device', 'Meter');
+		const meter = addPeripheral(dev, 'smart-meter', 'Main');
+		expect(meter.settings.rx).toBeGreaterThanOrEqual(0);
+		for (const source of ['pulse', 'ir', 'p1', 'mbus', 'tic']) {
+			meter.settings.source = source;
+			expect(hasErrors(validate(dev)), source).toBe(false);
+			const a = assemble(dev);
+			const [main] = generate(a, (ref) => `// ${ref.file}`);
+			expect(main.files['main/app_main.cpp']).toContain(`, ESPM_METER_${source.toUpperCase()}, `);
+			// Every wire ends at a pin of a part or the board.
+			const parts = new Map(a.parts.map((p) => [`part:${p.id}`, p]));
+			for (const end of a.wires.flatMap((w) => [w.from, w.to])) {
+				const part = parts.get(end.node);
+				if (!part) expect(end.node).toBe('slot:main');
+				else expect([...part.pins, ...(part.outer ?? [])].map((p) => p.label)).toContain(end.pin);
+			}
+		}
+	});
+
 	it('gets its updates over Matter on Thread', () => {
 		const dev = createConfig('device', 'Thread sensor');
 		setBoard(dev, 'main', 'esp32-h2-supermini');

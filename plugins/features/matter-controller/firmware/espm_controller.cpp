@@ -73,9 +73,10 @@ static const Attr ATTRS[] = {
     {OccupancySensing::Id, 0x0000, "occupied", 1, K_BIT, "occupancy", "1", ESPM_STATE},
     {IlluminanceMeasurement::Id, 0x0000, "illuminance", 1, K_LUX, "illuminance", "lx", ESPM_GAUGE},
     {PressureMeasurement::Id, 0x0000, "pressure", 1, K_NUM, "pressure", "hPa", ESPM_GAUGE}, // 0.1 kPa = hPa
-    // Electrical Power / Energy Measurement (e.g. plugs): ActivePower mW, CumulativeEnergyImported mWh.
+    // Electrical Power / Energy Measurement (plugs, meters): ActivePower mW, CumulativeEnergyImported / …Exported mWh.
     {0x0090, 0x0008, "power", 0.001f, K_NUM, "power", "W", ESPM_GAUGE},
     {0x0091, 0x0001, "energy", 1e-6f, K_FIELD0, "energy", "kWh", ESPM_COUNTER},
+    {0x0091, 0x0002, "energyExported", 1e-6f, K_FIELD0, "energy_exported", "kWh", ESPM_COUNTER},
     // Generic Switch: which gestures its buttons report (bit 4 multi-press, bit 5 action switch).
     {Switch::Id, 0xFFFC, "switchFeatures", 1, K_NUM, nullptr, nullptr}, // FeatureMap
 };

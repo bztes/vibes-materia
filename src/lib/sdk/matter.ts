@@ -67,6 +67,8 @@ export const DEVICE_TYPE = {
 	bridgedNode: 0x0013,
 	// Measures power next to what it measures (e.g. a plug's endpoint)
 	electricalSensor: 0x0510,
+	// The utility's meter
+	electricalMeter: 0x0514,
 	// Lighting
 	onOffLight: 0x0100,
 	dimmableLight: 0x0101,
@@ -122,6 +124,10 @@ export const DEVICE_TYPES: Record<DeviceTypeId, DeviceTypeInfo> = {
 		name: 'Electrical Sensor',
 		clusters: [C.electricalPowerMeasurement, C.electricalEnergyMeasurement],
 		utility: true
+	},
+	[D.electricalMeter]: {
+		name: 'Electrical Meter',
+		clusters: [C.electricalPowerMeasurement, C.electricalEnergyMeasurement]
 	},
 	[D.otaRequestor]: { name: 'OTA requestor', clusters: [], utility: true },
 	[D.otaProvider]: { name: 'OTA provider', clusters: [], utility: true },

@@ -41,6 +41,8 @@ export interface Reading {
 	value: (ep: Endpoint) => string | undefined;
 	unit?: string;
 	tone?: (ep: Endpoint) => 'default' | 'warn' | 'accent';
+	/** Left out without a value: an optional attribute of its cluster. */
+	optional?: boolean;
 }
 
 /** A value of an endpoint of a paired device, for `ValueLink`. */
@@ -107,6 +109,14 @@ export const READINGS: Reading[] = [
 		unit: 'kWh'
 	},
 	{
+		cluster: CLUSTER.electricalEnergyMeasurement,
+		metric: 'energy_exported',
+		label: () => 'Fed in',
+		value: (ep) => fixed(ep.energyExported, (ep.energyExported ?? 0) < 100 ? 2 : 1),
+		unit: 'kWh',
+		optional: true
+	},
+	{
 		cluster: CLUSTER.booleanState,
 		metric: 'boolean_state',
 		label: (ep) =>
@@ -136,7 +146,9 @@ export const controlsOf = (ep: Endpoint) => {
 
 export const readingsOf = (ep: Endpoint) => {
 	const clusters = clustersOf(ep);
-	return READINGS.filter((r) => clusters.includes(r.cluster));
+	return READINGS.filter(
+		(r) => clusters.includes(r.cluster) && (!r.optional || r.value(ep) !== undefined)
+	);
 };
 
 /** Whether the dashboard has a control or a reading for the endpoint. */
