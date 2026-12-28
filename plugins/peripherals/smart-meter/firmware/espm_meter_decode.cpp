@@ -6,6 +6,7 @@
 #include <memory>
 #include <stdlib.h>
 #include <string.h>
+#include <utility>
 
 /** Longest telegram: P1 of a three-phase meter with gas and water is about 2 KB. */
 static const size_t MAX_TELEGRAM = 4096;
@@ -494,8 +495,7 @@ void EspmMeterDecoder::hdlc_done()
         if (m_apdu.size() + n > MAX_TELEGRAM) m_apdu.clear();
         m_apdu.insert(m_apdu.end(), p + i, p + n - 2);
         if (!(p[0] & 0x08)) { // the last segment
-            std::vector<uint8_t> whole;
-            whole.swap(m_apdu);
+            auto whole = std::exchange(m_apdu, {});
             apdu(whole.data(), whole.size());
         }
     }
@@ -521,8 +521,7 @@ void EspmMeterDecoder::mbus_done()
     if (m_apdu.size() + len > MAX_TELEGRAM) return fail();
     m_apdu.insert(m_apdu.end(), p + 9, p + 4 + len);
     if (!(ci & 0x10)) return;
-    std::vector<uint8_t> whole;
-    whole.swap(m_apdu);
+    auto whole = std::exchange(m_apdu, {});
     apdu(whole.data(), whole.size());
 }
 
@@ -549,8 +548,7 @@ void EspmMeterDecoder::block(const uint8_t *p, size_t n, int depth)
     if (m_gbt.size() + len > MAX_TELEGRAM) return m_gbt.clear();
     m_gbt.insert(m_gbt.end(), p + i, p + i + len);
     if (!(p[1] & 0x80)) return;
-    std::vector<uint8_t> whole;
-    whole.swap(m_gbt);
+    auto whole = std::exchange(m_gbt, {});
     apdu(whole.data(), whole.size(), depth + 1);
 }
 
@@ -894,8 +892,8 @@ void EspmMeterDecoder::tic_byte(uint8_t b)
     if (is("BASE") || is("EAST")) m_ticv.imported = v;
     else if (is("EAIT")) m_ticv.exported = v;
     // The meter tells apparent power (VA) only.
-    else if (is("PAPP") || is("SINSTS")) m_ticv.power = net(v, isnan(m_ticv.power) ? NAN : -m_ticv.power);
-    else if (is("SINSTI")) m_ticv.power = net(isnan(m_ticv.power) ? NAN : m_ticv.power, v);
+    else if (is("PAPP") || is("SINSTS")) m_ticv.power = net(v, -m_ticv.power);
+    else if (is("SINSTI")) m_ticv.power = net(m_ticv.power, v);
     else if (is("SINSTS1") || is("SINSTS2") || is("SINSTS3")) m_ticv.phase_power[label[6] - '1'] = v;
     else if (is("IINST") || is("IRMS1") || is("IINST1")) m_ticv.current[0] = v;
     else if (is("IRMS2") || is("IINST2")) m_ticv.current[1] = v;

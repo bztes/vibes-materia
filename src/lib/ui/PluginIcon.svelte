@@ -13,6 +13,7 @@
 	import RadioTower from '@lucide/svelte/icons/radio-tower';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Settings from '@lucide/svelte/icons/settings';
+	import Sun from '@lucide/svelte/icons/sun';
 	import Thermometer from '@lucide/svelte/icons/thermometer';
 	import Waypoints from '@lucide/svelte/icons/waypoints';
 	import Wifi from '@lucide/svelte/icons/wifi';
@@ -34,6 +35,7 @@
 		'radio-tower': RadioTower,
 		'refresh-cw': RefreshCw,
 		settings: Settings,
+		sun: Sun,
 		thermometer: Thermometer,
 		waypoints: Waypoints,
 		wifi: Wifi

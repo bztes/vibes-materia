@@ -504,7 +504,10 @@ export interface Contributor {
 	/** Firmware of a slot (`main` by default). */
 	firmware(slot?: string): FirmwareBuilder;
 	api(...routes: ApiRoute[]): void;
-	/** Features only: peripherals have no web UI (their Matter device types are the interface). */
+	/**
+	 * Peripherals: only for what Matter can't do, their device types are the interface. Name the page
+	 * in `needs`, e.g. `ui-page:settings`: its feature is then enabled with the peripheral.
+	 */
 	ui(...widgets: UiWidget[]): void;
 	/** Features only: components in spots of other widgets. */
 	spot(...items: UiSpotItem[]): void;

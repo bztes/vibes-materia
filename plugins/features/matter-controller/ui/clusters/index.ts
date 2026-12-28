@@ -55,6 +55,7 @@ export const valueRef = (node: number, ep: Endpoint, metric: string, label: stri
 
 const fixed = (v: number | null | undefined, digits: number) =>
 	v == null ? undefined : v.toFixed(digits);
+const kwh = (v: number | null | undefined) => fixed(v, (v ?? 0) < 100 ? 2 : 1);
 
 /** Boolean State: what `true` means depends on the device type. */
 export const booleanState = (ep: Endpoint) => {
@@ -105,14 +106,15 @@ export const READINGS: Reading[] = [
 		cluster: CLUSTER.electricalEnergyMeasurement,
 		metric: 'energy',
 		label: () => 'Energy',
-		value: (ep) => (ep.energy == null ? undefined : fixed(ep.energy, ep.energy < 100 ? 2 : 1)),
-		unit: 'kWh'
+		value: (ep) => kwh(ep.energy),
+		unit: 'kWh',
+		optional: true
 	},
 	{
 		cluster: CLUSTER.electricalEnergyMeasurement,
 		metric: 'energy_exported',
 		label: () => 'Fed in',
-		value: (ep) => fixed(ep.energyExported, (ep.energyExported ?? 0) < 100 ? 2 : 1),
+		value: (ep) => kwh(ep.energyExported),
 		unit: 'kWh',
 		optional: true
 	},
@@ -193,6 +195,7 @@ export type DeviceKind =
 	| 'leak'
 	| 'motion'
 	| 'climate'
+	| 'solar'
 	| 'sensor'
 	| 'device';
 
@@ -207,6 +210,7 @@ export function deviceKind(ep: Endpoint): DeviceKind {
 	if (any(D.fan, D.airPurifier) || clusters.includes(CLUSTER.fanControl)) return 'fan';
 	if (any(D.windowCovering) || clusters.includes(CLUSTER.windowCovering)) return 'blinds';
 	if (any(D.doorLock) || clusters.includes(CLUSTER.doorLock)) return 'lock';
+	if (any(D.solarPower)) return 'solar';
 	if (any(D.contactSensor)) return 'contact';
 	if (any(D.waterLeakDetector)) return 'leak';
 	if (any(D.occupancySensor) || clusters.includes(CLUSTER.occupancySensing)) return 'motion';

@@ -69,6 +69,8 @@ export const DEVICE_TYPE = {
 	electricalSensor: 0x0510,
 	// The utility's meter
 	electricalMeter: 0x0514,
+	// Solar panels with their inverter
+	solarPower: 0x0017,
 	// Lighting
 	onOffLight: 0x0100,
 	dimmableLight: 0x0101,
@@ -127,6 +129,10 @@ export const DEVICE_TYPES: Record<DeviceTypeId, DeviceTypeInfo> = {
 	},
 	[D.electricalMeter]: {
 		name: 'Electrical Meter',
+		clusters: [C.electricalPowerMeasurement, C.electricalEnergyMeasurement]
+	},
+	[D.solarPower]: {
+		name: 'Solar Power',
 		clusters: [C.electricalPowerMeasurement, C.electricalEnergyMeasurement]
 	},
 	[D.otaRequestor]: { name: 'OTA requestor', clusters: [], utility: true },

@@ -80,7 +80,7 @@
 	{@const all = eps.flatMap((ep) => readingsOf(ep).map((r) => ({ ep, r })))}
 	{#if all.length}
 		<div class="grid grid-cols-2 gap-2">
-			{#each all as { ep, r } (`${ep.id}-${r.cluster}`)}
+			{#each all as { ep, r } (`${ep.id}-${r.metric}`)}
 				<ReadingTile node={n.id} {ep} reading={r} />
 			{/each}
 		</div>

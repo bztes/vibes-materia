@@ -58,12 +58,9 @@ export interface Assembly {
 	notes: string[];
 }
 
-/**
- * Peripherals have no web UI: a peripheral is a Matter device type, and Matter controllers (the hub's
- * dashboard among them) bring the UI for each type.
- */
-const noPeripheralUi = (name: string) =>
-	new Error(`${name}: peripherals can't add web UI – their Matter device types are the interface.`);
+/** Matter controllers bring the UI for peripherals; widgets are for what Matter can't do. */
+const widgetsOnly = (name: string) =>
+	new Error(`${name}: peripherals can only add widgets to the web UI.`);
 
 /** What only the server knows when it builds. Nothing of a device: that's in its configuration. */
 export interface BuildInfo {
@@ -161,20 +158,17 @@ export function assemble(config: FirmwareConfig, build?: BuildInfo): Assembly {
 				return builders.get(id)!;
 			},
 			api: (...routes) => out.api.push(...routes.map((route) => ({ ...route, source: name }))),
-			ui: (...widgets) => {
-				if (peripheral) throw noPeripheralUi(name);
-				out.widgets.push(...widgets.map((w) => ({ ...w, dir, by: name })));
-			},
+			ui: (...widgets) => out.widgets.push(...widgets.map((w) => ({ ...w, dir, by: name }))),
 			spot: (...items) => {
-				if (peripheral) throw noPeripheralUi(name);
+				if (peripheral) throw widgetsOnly(name);
 				out.spotItems.push(...items.map((a) => ({ ...a, dir, by: name })));
 			},
 			valueTarget: (...targets) => {
-				if (peripheral) throw noPeripheralUi(name);
+				if (peripheral) throw widgetsOnly(name);
 				out.valueTargets.push(...targets.map((t) => ({ ...t, dir, by: name })));
 			},
 			page: (page) => {
-				if (peripheral) throw noPeripheralUi(name);
+				if (peripheral) throw widgetsOnly(name);
 				out.pages.push({ ...page, by: name });
 			},
 			capability: (...caps) => {

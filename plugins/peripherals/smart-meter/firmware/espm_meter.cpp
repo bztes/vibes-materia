@@ -2,6 +2,7 @@
 // interface, it ends in espm_meter_values_t: pulses are counted here, serial data goes through
 // EspmMeterDecoder. The line's speed, polarity and protocol are found by trying.
 #include "espm.h"
+#include "espm_energy.h"
 #include "espm_meter.h"
 #include "espm_meter_decode.h"
 
@@ -19,10 +20,6 @@
 #include <soc/soc_caps.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
-#include <app/AttributeAccessInterface.h>
-#include <app/AttributeAccessInterfaceRegistry.h>
-#include <app/EventLogging.h>
-#include <app/reporting/reporting.h>
 
 using namespace esp_matter;
 using namespace chip::app::Clusters;
@@ -36,7 +33,6 @@ static const int64_t SECOND = 1000000;               // µs
 static const int64_t STALE_US = 90 * SECOND;         // no telegram for this long: offline
 static const int64_t LOST_US = 120 * SECOND;         // … search for the line's settings again
 static const int64_t SAVE_US = 600 * SECOND;         // counted energy to flash (wear)
-static const int64_t EVENT_US = 900 * SECOND;        // CumulativeEnergyMeasured event
 
 /** Serial settings. 7E1 is read as 8N1, the decoder checks the parity. */
 struct Format {
@@ -60,22 +56,11 @@ static const char *const TRY_TIC[] = {"1200n", "9600n", nullptr};
 
 struct Meter;
 
-/** Matter reads the measurements from here (esp-matter has no storage for them). */
+/** Matter reads the power from here, the energy from EspmEnergyAttrs. */
 class PowerAttrs : public chip::app::AttributeAccessInterface {
 public:
     PowerAttrs(chip::EndpointId ep, Meter &m)
         : AttributeAccessInterface(chip::MakeOptional(ep), ElectricalPowerMeasurement::Id), m_meter(m)
-    {
-    }
-    CHIP_ERROR Read(const ConcreteReadAttributePath &path, AttributeValueEncoder &encoder) override;
-
-private:
-    Meter &m_meter;
-};
-class EnergyAttrs : public chip::app::AttributeAccessInterface {
-public:
-    EnergyAttrs(chip::EndpointId ep, Meter &m)
-        : AttributeAccessInterface(chip::MakeOptional(ep), ElectricalEnergyMeasurement::Id), m_meter(m)
     {
     }
     CHIP_ERROR Read(const ConcreteReadAttributePath &path, AttributeValueEncoder &encoder) override;
@@ -94,11 +79,11 @@ struct Meter {
     int64_t at = 0; // µs of the last telegram, 0: none
 
     // Matter stack lock: what Matter reads.
-    double power = NAN, imported = NAN, exported = NAN;
-    int64_t measured_at = 0;
+    double power = NAN;
+    EspmEnergyAttrs *energy_attrs = nullptr;
 
     // Publishing task.
-    int64_t published_at = 0, event_at = 0;
+    int64_t published_at = 0;
 
     // Serial.
     EspmMeterDecoder *decoder = nullptr;
@@ -125,19 +110,7 @@ static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
 // Matter
 // ---------------------------------------------------------------------------------------------
 
-/** What measured (or `kElectricalEnergy`): a class 1 meter, ±1 %. `range` must outlive the struct. */
-template <typename Accuracy, typename Range, typename Type>
-static void accuracy(Accuracy &a, Range &range, Type type, int64_t min, int64_t max)
-{
-    range.rangeMin = min;
-    range.rangeMax = max;
-    range.percentMax.SetValue(100); // 0.01 %
-    a.measurementType = type;
-    a.measured = true;
-    a.minMeasuredValue = min;
-    a.maxMeasuredValue = max;
-    a.accuracyRanges = {&range, 1};
-}
+static const uint16_t ACCURACY = 100; // 0.01 %: a class 1 meter
 
 CHIP_ERROR PowerAttrs::Read(const ConcreteReadAttributePath &path, AttributeValueEncoder &encoder)
 {
@@ -149,42 +122,11 @@ CHIP_ERROR PowerAttrs::Read(const ConcreteReadAttributePath &path, AttributeValu
         return encoder.EncodeList([](const auto &list) -> CHIP_ERROR {
             P::Structs::MeasurementAccuracyRangeStruct::Type range;
             P::Structs::MeasurementAccuracyStruct::Type a;
-            accuracy(a, range, P::MeasurementTypeEnum::kActivePower, -100000000LL, 100000000LL); // ±100 kW
+            espm_accuracy(a, range, P::MeasurementTypeEnum::kActivePower, -100000000LL, 100000000LL, ACCURACY); // ±100 kW
             return list.Encode(a);
         });
-    case P::Attributes::ActivePower::Id:
-        if (isnan(m_meter.power)) return encoder.EncodeNull();
-        return encoder.Encode((int64_t)llround(m_meter.power * 1000)); // mW
+    case P::Attributes::ActivePower::Id: return espm_encode_milli(encoder, m_meter.power);
     default: return CHIP_NO_ERROR; // revision and features: esp-matter's
-    }
-}
-
-/** Energy in Wh as Matter's struct (mWh), up to now. */
-static ElectricalEnergyMeasurement::Structs::EnergyMeasurementStruct::Type energy_struct(double wh, int64_t at)
-{
-    ElectricalEnergyMeasurement::Structs::EnergyMeasurementStruct::Type e;
-    e.energy = llround(wh * 1000);
-    e.endSystime.SetValue(at / 1000);
-    return e;
-}
-
-CHIP_ERROR EnergyAttrs::Read(const ConcreteReadAttributePath &path, AttributeValueEncoder &encoder)
-{
-    namespace E = ElectricalEnergyMeasurement;
-    switch (path.mAttributeId) {
-    case E::Attributes::Accuracy::Id: {
-        E::Structs::MeasurementAccuracyRangeStruct::Type range;
-        E::Structs::MeasurementAccuracyStruct::Type a;
-        accuracy(a, range, E::MeasurementTypeEnum::kElectricalEnergy, 0, 1000000000000000LL); // 1 TWh
-        return encoder.Encode(a);
-    }
-    case E::Attributes::CumulativeEnergyImported::Id:
-        if (isnan(m_meter.imported)) return encoder.EncodeNull();
-        return encoder.Encode(energy_struct(m_meter.imported, m_meter.measured_at));
-    case E::Attributes::CumulativeEnergyExported::Id:
-        if (isnan(m_meter.exported)) return encoder.EncodeNull();
-        return encoder.Encode(energy_struct(m_meter.exported, m_meter.measured_at));
-    default: return CHIP_NO_ERROR;
     }
 }
 
@@ -199,38 +141,20 @@ static void create_endpoint(Meter *m)
     if (m->cfg.source != ESPM_METER_PULSE)
         config.electrical_energy_measurement.feature_flags |= ef::exported_energy::get_id();
     m->endpoint = endpoint::get_id(endpoint::electrical_meter::create(espm_node(), &config, ENDPOINT_FLAG_NONE, m));
+    m->energy_attrs = new EspmEnergyAttrs(m->endpoint, ACCURACY);
     auto &registry = chip::app::AttributeAccessInterfaceRegistry::Instance();
-    if (!registry.Register(new PowerAttrs(m->endpoint, *m)) || !registry.Register(new EnergyAttrs(m->endpoint, *m)))
+    if (!registry.Register(new PowerAttrs(m->endpoint, *m)) || !registry.Register(m->energy_attrs))
         ESP_LOGE(TAG, "%s: Matter attributes not registered", m->cfg.name);
 }
-
-/** Equal, or both unknown. */
-static bool same(double a, double b) { return a == b || (isnan(a) && isnan(b)); }
 
 static void report(Meter *m, const espm_meter_values_t &v, int64_t now)
 {
     espm_locked([&] {
-        const bool power = !same(m->power, v.power);
-        const bool imported = !same(m->imported, v.imported), exported = !same(m->exported, v.exported);
-        m->power = v.power;
-        m->imported = v.imported;
-        m->exported = v.exported;
-        m->measured_at = now;
         namespace P = ElectricalPowerMeasurement;
-        namespace E = ElectricalEnergyMeasurement;
-        if (power) MatterReportingAttributeChangeCallback(m->endpoint, P::Id, P::Attributes::ActivePower::Id);
-        if (imported)
-            MatterReportingAttributeChangeCallback(m->endpoint, E::Id, E::Attributes::CumulativeEnergyImported::Id);
-        if (exported)
-            MatterReportingAttributeChangeCallback(m->endpoint, E::Id, E::Attributes::CumulativeEnergyExported::Id);
-
-        if (now - m->event_at < EVENT_US || (isnan(v.imported) && isnan(v.exported))) return;
-        m->event_at = now;
-        E::Events::CumulativeEnergyMeasured::Type event;
-        if (!isnan(v.imported)) event.energyImported.SetValue(energy_struct(v.imported, now));
-        if (!isnan(v.exported)) event.energyExported.SetValue(energy_struct(v.exported, now));
-        chip::EventNumber number;
-        if (chip::app::LogEvent(event, m->endpoint, number) != CHIP_NO_ERROR) ESP_LOGW(TAG, "Energy event not logged");
+        const bool changed = !espm_same(m->power, v.power);
+        m->power = v.power;
+        if (changed) MatterReportingAttributeChangeCallback(m->endpoint, P::Id, P::Attributes::ActivePower::Id);
+        m->energy_attrs->set(v.imported, v.exported, now);
     });
 }
 
@@ -616,11 +540,6 @@ static void publish_task(void *)
 }
 
 #if ESPM_HTTP
-static void add_number(cJSON *o, const char *key, double v, double digits)
-{
-    if (!isnan(v)) cJSON_AddNumberToObject(o, key, round(v * digits) / digits);
-}
-
 static esp_err_t get_state(httpd_req_t *req)
 {
     static const char *const SOURCES[] = {"pulse", "ir", "p1", "mbus", "tic"};
@@ -639,9 +558,9 @@ static esp_err_t get_state(httpd_req_t *req)
     cJSON_AddStringToObject(json, "name", m->cfg.name);
     cJSON_AddStringToObject(json, "source", SOURCES[m->cfg.source]);
     cJSON_AddBoolToObject(json, "online", on);
-    if (on) add_number(json, "power", v.power, 10);
-    add_number(json, "energy", v.imported / 1000, 1000);
-    add_number(json, "energyExported", v.exported / 1000, 1000);
+    if (on) espm_json_number(json, "power", v.power, 10);
+    espm_json_number(json, "energy", v.imported / 1000, 1000);
+    espm_json_number(json, "energyExported", v.exported / 1000, 1000);
     if (on) {
         int phases = 0;
         for (int i = 0; i < 3; i++)
@@ -650,9 +569,9 @@ static esp_err_t get_state(httpd_req_t *req)
             cJSON *list = cJSON_AddArrayToObject(json, "phases");
             for (int i = 0; i < phases; i++) {
                 cJSON *p = cJSON_CreateObject();
-                add_number(p, "power", v.phase_power[i], 10);
-                add_number(p, "voltage", v.voltage[i], 10);
-                add_number(p, "current", v.current[i], 100);
+                espm_json_number(p, "power", v.phase_power[i], 10);
+                espm_json_number(p, "voltage", v.voltage[i], 10);
+                espm_json_number(p, "current", v.current[i], 100);
                 cJSON_AddItemToArray(list, p);
             }
         }

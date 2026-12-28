@@ -18,6 +18,7 @@
 	import Lock from '@lucide/svelte/icons/lock';
 	import LockOpen from '@lucide/svelte/icons/lock-open';
 	import Plug from '@lucide/svelte/icons/plug';
+	import Sun from '@lucide/svelte/icons/sun';
 	import Thermometer from '@lucide/svelte/icons/thermometer';
 	import ThermometerSun from '@lucide/svelte/icons/thermometer-sun';
 	import WifiOff from '@lucide/svelte/icons/wifi-off';
@@ -40,6 +41,7 @@
 		leak: Droplets,
 		motion: Footprints,
 		climate: Thermometer,
+		solar: Sun,
 		sensor: Gauge,
 		device: Cpu
 	};
@@ -127,7 +129,9 @@
 		</button>
 	{:else}
 		<!-- Nothing to switch: a tap falls through to the tile, opening its controls. -->
-		<span class={[...cls, 'pointer-events-none']} {style}><Icon size={20} strokeWidth={1.75} /></span>
+		<span class={[...cls, 'pointer-events-none']} {style}
+			><Icon size={20} strokeWidth={1.75} /></span
+		>
 	{/if}
 {/snippet}
 

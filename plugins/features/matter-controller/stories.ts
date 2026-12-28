@@ -438,6 +438,22 @@ export default [
 						]
 					},
 					{
+						id: 27,
+						name: 'Solar roof',
+						state: 'online',
+						online: true,
+						endpoints: [
+							{
+								id: 1,
+								deviceTypes: [0x0017, 0x0011, 0x0510],
+								clusters: [0x2f, 0x90, 0x91],
+								power: -412.5,
+								energyExported: 1284.3
+							},
+							{ id: 2, deviceTypes: [0x0302], clusters: [0x402], temperature: 38.2 }
+						]
+					},
+					{
 						id: 23,
 						name: 'Balcony plug',
 						state: 'offline',

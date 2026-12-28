@@ -1,6 +1,7 @@
 // Platform API for plugin firmware. Part of every Matter firmware.
 #pragma once
 
+#include <cmath>
 #include <stdint.h>
 #include <string>
 #include <esp_err.h>
@@ -177,6 +178,11 @@ void *espm_route_ctx(httpd_req_t *req);
 esp_err_t espm_send_json(httpd_req_t *req, cJSON *json, int status = 200);
 esp_err_t espm_send_error(httpd_req_t *req, int status, const char *message);
 esp_err_t espm_send_ok(httpd_req_t *req);
+/** Add `v` to `o`, rounded to 1/`digits` (10: one decimal); NAN: left out. */
+inline void espm_json_number(cJSON *o, const char *key, double v, double digits)
+{
+    if (!std::isnan(v)) cJSON_AddNumberToObject(o, key, std::round(v * digits) / digits);
+}
 
 /** Read a JSON body (sends 400 and returns null if it isn't one). Free with cJSON_Delete. */
 cJSON *espm_read_json(httpd_req_t *req, size_t max_len = 4096);

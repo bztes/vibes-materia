@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { assemble } from './assemble';
 import { addPeripheral, createConfig, enableFeature, normalize, resolve, setBoard } from './engine';
+import { normalizeDevice } from './device';
 import { generate, partitionTable } from './generate';
 import { manualPairingCode, qrPayload } from './matter';
 import { boards, features, peripherals } from './registry';
-import { fittingBoards, hasErrors, noBoardFor, slotRequirements, validate } from './validate';
+import {
+	fittingBoards,
+	hasErrors,
+	noBoardFor,
+	slotRequirements,
+	validate,
+	validateDevice
+} from './validate';
 import { checkEndpoint } from '#sdk/matter';
 import { uiSpec } from '#lib/server/builds/device-ui.ts';
 
@@ -318,6 +326,39 @@ describe('device', () => {
 				if (!part) expect(end.node).toBe('slot:main');
 				else expect([...part.pins, ...(part.outer ?? [])].map((p) => p.label)).toContain(end.pin);
 			}
+		}
+	});
+
+	it('reads a Hoymiles inverter: the radio is the firmware’s, the serial number the device’s', () => {
+		const dev = createConfig('device', 'Solar');
+		const inverter = addPeripheral(dev, 'hoymiles-inverter');
+		// Its power limit is set on the device's admin page.
+		expect(Object.keys(dev.features)).toContain('admin-ui');
+		expect(assemble(dev).widgets.map((w) => w.file)).toContain('InverterWidget.svelte');
+		expect(inverter.settings).not.toHaveProperty('serial');
+
+		const scope = `peripheral:${inverter.uid}`;
+		const serialErrors = (serial: string) =>
+			validateDevice(
+				dev,
+				normalizeDevice({ plugins: { [scope]: { serial } } }, dev),
+				'Roof'
+			).filter((i) => i.scope === scope && i.field === 'serial');
+		for (const [radio, part, fits, other] of [
+			['nrf24', 'nRF24L01+ module', ['116180000000', '282180000000'], '116480000000'],
+			['cmt2300', 'CMT2300A module', ['116480000000', '138280000000'], '116180000000']
+		] as const) {
+			inverter.settings.radio = radio;
+			expect(errors(dev), radio).toEqual([]);
+			const a = assemble(dev);
+			expect(a.parts.map((p) => p.name)).toContain(part);
+			const [main] = generate(a, (ref) => `// ${ref.file}`);
+			expect(main.files['main/app_main.cpp']).toContain(
+				`espm_cfg_str("p.${inverter.uid}", "serial", ""), ${radio === 'cmt2300'}, {`
+			);
+			for (const serial of fits) expect(serialErrors(serial), serial).toEqual([]);
+			for (const serial of ['', other, '11618000000', '999980000000', '1161 8000 0000'])
+				expect(serialErrors(serial), serial).toHaveLength(1);
 		}
 	});
 

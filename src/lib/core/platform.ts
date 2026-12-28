@@ -422,6 +422,7 @@ export function platform(r: Resolved, out: Contributor, build?: BuildInfo) {
 		// Everything of the device comes from its configuration partition (espm_cfg.cpp).
 		fw.source(
 			'espm.h',
+			'espm_energy.h',
 			'espm_cfg.h',
 			'espm_cfg.cpp',
 			'espm_matter.cpp',

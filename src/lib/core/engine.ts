@@ -411,6 +411,11 @@ export function addPeripheral(
 	name?: string
 ): PeripheralInstance {
 	const def = peripherals.get(peripheralId);
+	// The page its widgets are on.
+	for (const cap of (def.needs ?? []).filter((c) => c.startsWith('ui-page:'))) {
+		const page = featuresFor(config.kind).find((f) => f.provides?.includes(cap));
+		if (page && !(page.id in config.features)) enableFeature(config, page.id);
+	}
 	const count = config.peripherals.filter((s) => s.peripheral === peripheralId).length;
 	const instance: PeripheralInstance = {
 		uid: newUid(config.peripherals.map((s) => s.uid)),
