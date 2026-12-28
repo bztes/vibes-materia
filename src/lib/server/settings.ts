@@ -31,6 +31,11 @@ export async function getSetting<K extends keyof Settings>(key: K): Promise<Sett
 }
 
 export async function setSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
+	if (value === null) {
+		// removed: back to the default
+		await db.delete(setting).where(eq(setting.key, key));
+		return;
+	}
 	await db
 		.insert(setting)
 		.values({ key, value })
