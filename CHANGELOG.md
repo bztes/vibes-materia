@@ -1,5 +1,33 @@
 # vibes-espmatter
 
+## 0.17.0
+
+### Minor Changes
+
+- [`2600923`](https://github.com/bztes/vibes-materia/commit/2600923ae81b71611549ca8a0d0f7bfe11bd71a9) Thanks [@bztes](https://github.com/bztes)! - API tokens for hub accounts
+
+- [`10da191`](https://github.com/bztes/vibes-materia/commit/10da1919729a23d818188a213a40a2c42e93e441) Thanks [@bztes](https://github.com/bztes)! - Hoymiles inverter peripheral
+
+- [`2600923`](https://github.com/bztes/vibes-materia/commit/2600923ae81b71611549ca8a0d0f7bfe11bd71a9) Thanks [@bztes](https://github.com/bztes)! - Hub accounts log in with one-time links instead of passwords
+
+- [`32ad945`](https://github.com/bztes/vibes-materia/commit/32ad94545beb4d45fd4e942b0bc8677cf922b3e8) Thanks [@bztes](https://github.com/bztes)! - Smart meter peripheral
+
+### Patch Changes
+
+- [`4f6673f`](https://github.com/bztes/vibes-materia/commit/4f6673fb35397088bedf4a89ed27ecc9c867812f) Thanks [@bztes](https://github.com/bztes)! - The wiring diagram draws all boards with their ports up
+
+- [`9277662`](https://github.com/bztes/vibes-materia/commit/9277662014e03fb18b0b0f773755f3b6c2e6010a) Thanks [@bztes](https://github.com/bztes)! - Dev UI page: the component list opens from a menu button, the preview fills the screen
+
+- [`e50ab67`](https://github.com/bztes/vibes-materia/commit/e50ab675499d125e822e0e7542130555863104c8) Thanks [@bztes](https://github.com/bztes)! - Back closes the open dialog in the device web interface
+
+- [`f5f5137`](https://github.com/bztes/vibes-materia/commit/f5f5137426776bc62c475551561e5d91658fae5c) Thanks [@bztes](https://github.com/bztes)! - Hub firmware builds again with the current esp-matter package
+
+- [`3452935`](https://github.com/bztes/vibes-materia/commit/3452935ff32e0b25c47810949cc43e5eae07e336) Thanks [@bztes](https://github.com/bztes)! - Run on Node.js 26 and update dependencies.
+
+- [`978eb35`](https://github.com/bztes/vibes-materia/commit/978eb35ab1e707bf023e13d5c1828a9c118d3f9c) Thanks [@bztes](https://github.com/bztes)! - Fix removing the mail server in the admin settings
+
+- [`9e3e494`](https://github.com/bztes/vibes-materia/commit/9e3e494c42e608c28d7703ae38c30fa53d1c627e) Thanks [@bztes](https://github.com/bztes)! - Update @bztes/vibes-pwdless to 0.2.0: safer sign-in links, confirmation codes and page guard. A new email address has to be confirmed with a code sent to it.
+
 ## 0.16.4
 
 ### Patch Changes
