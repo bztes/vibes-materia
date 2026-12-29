@@ -213,25 +213,17 @@ export function assemble(config: FirmwareConfig, build?: BuildInfo): Assembly {
 				method: 'POST',
 				path: '/api/v1/auth/login',
 				summary: 'Log in to the web interface',
-				description: accounts
-					? 'Returns a session token (kept in RAM until restart) to use as Bearer token, like the API token. `admin` is the built-in admin with the password set in the app; other accounts are created on the hub. A session of a user (not admin) may only call the routes that say so, and sees only what it has grants for. `mustChange`: the account has a generated password and may only change it (`/api/v1/auth/password`).'
-					: 'Returns a session token (kept in RAM until restart) to use as Bearer token, like the API token.',
+				description:
+					'Returns a session token to use as Bearer token, like the API token.' +
+					(accounts
+						? ' For the built-in `admin`; accounts created on the hub log in with a link (`/api/v1/auth/link`). A session of a user (not admin) may only call the routes that say so, and sees only what is shared with it.'
+						: ''),
 				auth: 'public',
 				params: [
-					...(accounts
-						? [
-								{
-									name: 'user',
-									type: 'string' as const,
-									description: 'Account name (default `admin`)',
-									in: 'body' as const
-								}
-							]
-						: []),
 					{
 						name: 'password',
 						type: 'string',
-						description: accounts ? 'Password of the account' : 'Admin password',
+						description: 'Admin password',
 						required: true,
 						in: 'body'
 					}
@@ -246,6 +238,23 @@ export function assemble(config: FirmwareConfig, build?: BuildInfo): Assembly {
 				description: accounts ? 'Any account.' : undefined,
 				auth: 'token',
 				response: { ok: true, user: 'admin', admin: true },
+				source: 'Platform'
+			},
+			{
+				method: 'POST',
+				path: '/api/v1/auth/logout',
+				summary: 'Log out',
+				description: accounts ? 'Any account.' : undefined,
+				auth: 'token',
+				params: [
+					{
+						name: 'others',
+						type: 'boolean',
+						description: 'End the other sessions of the account instead of this one',
+						in: 'body'
+					}
+				],
+				response: { ok: true },
 				source: 'Platform'
 			},
 			...(accounts ? ACCOUNTS_API.map((a) => ({ ...a, source: 'Platform' })) : [])

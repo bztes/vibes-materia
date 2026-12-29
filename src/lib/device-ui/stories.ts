@@ -57,6 +57,14 @@ export function mockFetch(routes: () => Record<string, unknown>) {
 			}
 		if (url.pathname === '/api/v1/auth/me')
 			return Response.json({ ok: true, user: 'admin', admin: true });
+		if (url.pathname === '/api/v1/auth/links')
+			return Response.json({ token: '9f2c41d07be35a68c1d4f0927a6b3e85', expiresIn: 600 });
+		if (url.pathname === '/api/v1/auth/tokens')
+			return Response.json(
+				method === 'GET'
+					? { tokens: [{ id: 1, name: 'Home Assistant', account: 0 }] }
+					: { id: 2, name: 'New', account: 0, token: 'mat_9f2c41d07be35a68c1d4f0927a6b3e85' }
+			);
 		if (method !== 'GET') return Response.json({ ok: true });
 		return Response.json({ error: `${url.pathname} is not mocked by this story` }, { status: 404 });
 	};

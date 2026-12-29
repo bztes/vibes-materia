@@ -58,6 +58,9 @@ export {
 } from './api';
 export { Poll } from './poll.svelte';
 export { Stored } from './stored.svelte';
+export { default as ApiTokens } from './ApiTokens.svelte';
+export { default as LoginLink } from './LoginLink.svelte';
+export { loginToken, type LoginToken } from './login-link';
 export { default as Card } from './Card.svelte';
 export { cardHeader, provideCardHeader } from './card-header.svelte';
 export { pageHeader, providePageHeader } from './page-header.svelte';

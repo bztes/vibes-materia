@@ -3,7 +3,7 @@
  * Each has an owner and is shared with accounts (`u<id>`), groups (`g<id>`) or everyone (`*`) at a
  * level; the owner, admins and accounts with the capability of its kind have full access.
  */
-import { api } from '#sdk/device-ui';
+import { api, type LoginToken } from '#sdk/device-ui';
 import type { Capability, CapabilityDef } from '#sdk/types.ts';
 import { AUTOMATIONS, DEVICES, SCENES } from '../capabilities';
 
@@ -117,10 +117,8 @@ export interface Account {
 	groups?: number[];
 	/** The admin whose password is set in the app. */
 	builtin?: boolean;
-	/** Still has a generated password. */
-	mustChange?: boolean;
-	/** Only in the answer to creating it or resetting its password. */
-	password?: string;
+	/** A login link for it; only in the answer to creating it. */
+	login?: LoginToken;
 }
 
 /** A group of accounts; for non-admins only `id` and `name`. */

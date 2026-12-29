@@ -169,6 +169,18 @@ bool espm_nvs_fits(nvs_handle_t h, const char *key, size_t bytes)
     return stats.available_entries >= needed + ESPM_NVS_RESERVE / 32;
 }
 
+esp_err_t espm_nvs_save(const char *ns, const char *key, const void *data, size_t len)
+{
+    nvs_handle_t h;
+    esp_err_t err = nvs_open(ns, NVS_READWRITE, &h);
+    if (err != ESP_OK) return err;
+    if (len) err = espm_nvs_fits(h, key, len) ? nvs_set_blob(h, key, data, len) : ESP_ERR_NVS_NOT_ENOUGH_SPACE;
+    else if ((err = nvs_erase_key(h, key)) == ESP_ERR_NVS_NOT_FOUND) err = ESP_OK;
+    if (err == ESP_OK) err = nvs_commit(h);
+    nvs_close(h);
+    return err;
+}
+
 #if ESPM_HTTP
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
@@ -338,7 +350,8 @@ struct CfgRoutes {
     {
         espm_route(HTTP_GET, "/api/v1/config", get_config);
         espm_route(HTTP_PUT, "/api/v1/config", put_config);
-        espm_route(HTTP_POST, "/api/v1/config", post_config);
+        // Not with an account's API token: the device sends its own token to the app URL set here.
+        espm_route(HTTP_POST, "/api/v1/config", post_config, ESPM_ADMIN | ESPM_LOGIN);
     }
 };
 static CfgRoutes s_routes;

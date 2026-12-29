@@ -1,25 +1,28 @@
 <!--
-  The account page (`#/account`): who is logged in, what the account may do (hubs), its password
-  (hub accounts change theirs here; the built-in admin's is set in the app) and logging out.
+  The account page (`#/account`): who is logged in, what the account may do (hubs), logging in on
+  another device (hub accounts: with a login link; the built-in admin's password is set in the app), API tokens (hubs) and logging out.
 -->
 <script lang="ts">
 	import Check from '@lucide/svelte/icons/check';
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import Lock from '@lucide/svelte/icons/lock';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import Smartphone from '@lucide/svelte/icons/smartphone';
 	import {
+		ApiTokens,
 		Avatar,
 		Badge,
 		Button,
 		CAPABILITIES,
 		CAPABILITY_INFO,
+		LoginLink,
 		Notice,
+		api,
+		errorText,
 		roleName,
-		session
+		session,
+		type LoginToken
 	} from '#sdk/device-ui';
-	import PasswordForm from './PasswordForm.svelte';
 
 	let {
 		name,
@@ -33,10 +36,35 @@
 		onlogout: () => void;
 	} = $props();
 
-	/** The built-in admin's password is set in the app; accounts change theirs here. */
-	const ownPassword = $derived(accounts && session.user !== 'admin');
-	let editing = $state(false);
-	let saved = $state(false);
+	/** The built-in admin has a password instead, set in the app. */
+	const links = $derived(accounts && session.id !== 0);
+	let link = $state<LoginToken>();
+	let busy = $state(false);
+	let status = $state<{ tone: 'ok' | 'err'; text: string }>();
+
+	async function run(action: () => Promise<void>) {
+		busy = true;
+		status = undefined;
+		try {
+			await action();
+		} catch (err) {
+			status = { tone: 'err', text: errorText(err) };
+		} finally {
+			busy = false;
+		}
+	}
+
+	const createLink = () =>
+		run(async () => {
+			link = await api<LoginToken>('/api/v1/auth/links', { method: 'POST' });
+		});
+
+	const logoutOthers = () =>
+		run(async () => {
+			await api('/api/v1/auth/logout', { body: { others: true } });
+			link = undefined; // ended too
+			status = { tone: 'ok', text: 'Your other devices are logged out.' };
+		});
 </script>
 
 {#snippet group(title: string, hint?: string)}
@@ -67,49 +95,30 @@
 		{/if}
 	</section>
 
-	{#if saved}
-		<Notice tone="ok">Your password is changed. Your other sessions were logged out.</Notice>
-	{/if}
+	{#if status}<Notice tone={status.tone}>{status.text}</Notice>{/if}
 
 	<section>
 		{@render group('Security')}
 		<div class="overflow-hidden rounded-card border border-border bg-surface shadow-card">
-			{#if ownPassword}
-				{#if editing}
-					<div class="p-4 sm:p-5">
-						<div class="mb-4 flex items-center gap-3">
-							{@render tile(KeyRound, 'bg-accent-soft text-accent')}
-							<div class="min-w-0">
-								<div class="text-sm font-medium">Change password</div>
-								<div class="text-sm text-muted">Other sessions of this account are logged out.</div>
-							</div>
-						</div>
-						<PasswordForm user={session.user} onsaved={() => ((editing = false), (saved = true))}>
-							{#snippet actions()}
-								<Button variant="ghost" class="max-sm:h-11" onclick={() => (editing = false)}>
-									Cancel
-								</Button>
-							{/snippet}
-						</PasswordForm>
-					</div>
-				{:else}
-					<button
-						type="button"
-						class="flex w-full cursor-pointer items-center gap-3 p-4 text-left hover:bg-surface-2 sm:px-5"
-						onclick={() => ((editing = true), (saved = false))}
-					>
-						{@render tile(KeyRound)}
-						<span class="grid min-w-0 flex-1">
-							<span class="text-sm font-medium">Password</span>
-							<span class="truncate text-sm tracking-widest text-muted">••••••••</span>
+			{#if links}
+				<div class="flex flex-wrap items-center gap-3 p-4 sm:px-5">
+					{@render tile(Smartphone)}
+					<span class="grid min-w-0 flex-1">
+						<span class="text-sm font-medium">Log in on another device</span>
+						<span class="text-sm text-muted">
+							With a link that works once: scan it with your phone or open it there.
 						</span>
-						<span class="text-sm font-medium text-accent max-sm:hidden">Change</span>
-						<ChevronRight size={18} class="shrink-0 text-muted sm:hidden" />
-					</button>
+					</span>
+					<Button class="max-sm:h-11 max-sm:w-full" disabled={busy} onclick={createLink}>
+						{link ? 'New link' : 'Create link'}
+					</Button>
+				</div>
+				{#if link}
+					<div class="border-t border-border p-4 sm:p-5"><LoginLink {link} /></div>
 				{/if}
 			{:else}
 				<div class="flex items-center gap-3 p-4 sm:px-5">
-					{@render tile(Smartphone)}
+					{@render tile(KeyRound)}
 					<span class="grid min-w-0 flex-1">
 						<span class="text-sm font-medium">Password</span>
 						<span class="text-sm text-muted">
@@ -124,6 +133,16 @@
 	</section>
 
 	{#if accounts}
+		<section>
+			{@render group(
+				'API tokens',
+				'For scripts and other systems: they may do what this account may, until you delete them. Logging out doesn’t end them.'
+			)}
+			<div class="overflow-hidden rounded-card border border-border bg-surface shadow-card">
+				<ApiTokens account={session.id} />
+			</div>
+		</section>
+
 		<section>
 			{@render group(
 				'Access',
@@ -156,7 +175,23 @@
 
 	<section>
 		{@render group('Session')}
-		<div class="overflow-hidden rounded-card border border-border bg-surface shadow-card">
+		<div
+			class="divide-y divide-border overflow-hidden rounded-card border border-border bg-surface shadow-card"
+		>
+			<button
+				type="button"
+				class="flex w-full cursor-pointer items-center gap-3 p-4 text-left hover:bg-surface-2 sm:px-5"
+				disabled={busy}
+				onclick={logoutOthers}
+			>
+				{@render tile(Smartphone)}
+				<span class="grid min-w-0 flex-1">
+					<span class="text-sm font-medium">Log out other devices</span>
+					<span class="text-sm text-muted">
+						E.g. after losing a phone; this browser stays logged in
+					</span>
+				</span>
+			</button>
 			<button
 				type="button"
 				class="flex w-full cursor-pointer items-center gap-3 p-4 text-left hover:bg-err-soft sm:px-5"

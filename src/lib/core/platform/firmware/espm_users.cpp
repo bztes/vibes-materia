@@ -5,9 +5,9 @@
 // owner and is shared with accounts, groups or everyone at a level (espm_perm_t): its access list.
 // Admins (every capability) manage accounts and groups. Capabilities are stored by name: names this
 // build doesn't have (a feature switched off, a newer firmware) stay with an account or group, unused,
-// and are saved again. Passwords: PBKDF2-SHA256.
-// New accounts and password resets get a random password (shown once to the admin) that the user
-// must change at the next login; until then the session may only do that (espm_http.cpp).
+// and are saved again.
+// Accounts have no passwords: they log in with one-time links (espm_http.cpp), made by an admin or,
+// for another browser of theirs, by themselves.
 // Stored as JSON in the default NVS partition, which configuration updates from the app leave alone,
 // never taking the space kept free there for Matter, Wi-Fi and Thread (ESPM_NVS_RESERVE). Access
 // lists are split into a few blobs, so a change rewrites only a small one. A change that can't be
@@ -28,12 +28,7 @@
 #include <string>
 #include <vector>
 #include <esp_log.h>
-#include <esp_random.h>
-#include <freertos/FreeRTOS.h>
-#include <freertos/task.h>
 #include <nvs.h>
-#include <mbedtls/md.h>
-#include <mbedtls/pkcs5.h>
 
 static const char *TAG = "espm_users";
 static const char *NS = "espm_users";
@@ -52,7 +47,8 @@ static constexpr int MAX_RESOURCES = 200;
 static constexpr int MAX_SHARES = 12;
 /** Access lists are kept in this many blobs (`acl0`…), by a hash of the resource. */
 static constexpr int ACL_BLOBS = 8;
-static constexpr int ITERATIONS = 2000;
+/** How long login links work, s: made by an admin, by the account itself. */
+static constexpr int LINK_ADMIN = 24 * 3600, LINK_OWN = 10 * 60;
 static constexpr int NAME_LEN = 24;
 static constexpr int RES_LEN = 16;
 
@@ -71,10 +67,6 @@ struct Account {
     espm_caps_t caps;
     std::vector<std::string> other_caps;
     std::vector<uint16_t> groups;
-    /** Has a generated password: must change it before doing anything else. */
-    bool must_change;
-    uint8_t salt[16];
-    uint8_t hash[32];
 };
 
 /** Who a share is for: an account (`u`), a group (`g`) or everyone (`*`). */
@@ -102,22 +94,6 @@ using Guard = std::lock_guard<std::recursive_mutex>;
 // Storage
 // ---------------------------------------------------------------------------------------------
 
-static void hex(const uint8_t *in, size_t n, char *out)
-{
-    for (size_t i = 0; i < n; i++) sprintf(out + 2 * i, "%02x", in[i]);
-}
-
-static bool unhex(const char *in, uint8_t *out, size_t n)
-{
-    if (!in || strlen(in) != 2 * n) return false;
-    for (size_t i = 0; i < n; i++) {
-        unsigned v;
-        if (sscanf(in + 2 * i, "%2x", &v) != 1) return false;
-        out[i] = (uint8_t)v;
-    }
-    return true;
-}
-
 static bool valid_resource(const char *res)
 {
     size_t n = strlen(res);
@@ -137,7 +113,7 @@ static cJSON *read_blob(nvs_handle_t h, const char *key)
     return cJSON_ParseWithLength(text.data(), text.size());
 }
 
-/** Save `json` (and free it); null: remove the key. NVS leaves a blob alone that is the same already. */
+/** Save `json` (and free it); null: remove the key. */
 static esp_err_t write_blob(const char *key, cJSON *json)
 {
     char *text = nullptr;
@@ -146,15 +122,7 @@ static esp_err_t write_blob(const char *key, cJSON *json)
         cJSON_Delete(json);
         if (!text) return ESP_ERR_NO_MEM;
     }
-    nvs_handle_t h;
-    esp_err_t err = nvs_open(NS, NVS_READWRITE, &h);
-    if (err == ESP_OK) {
-        if (text) err = espm_nvs_fits(h, key, strlen(text)) ? nvs_set_blob(h, key, text, strlen(text))
-                                                            : ESP_ERR_NVS_NOT_ENOUGH_SPACE;
-        else if ((err = nvs_erase_key(h, key)) == ESP_ERR_NVS_NOT_FOUND) err = ESP_OK;
-        if (err == ESP_OK) err = nvs_commit(h);
-        nvs_close(h);
-    }
+    const esp_err_t err = espm_nvs_save(NS, key, text, text ? strlen(text) : 0);
     cJSON_free(text);
     if (err != ESP_OK) ESP_LOGE(TAG, "Saving %s failed: %s", key, esp_err_to_name(err));
     return err;
@@ -330,10 +298,6 @@ static void load()
             a.caps = cJSON_IsTrue(cJSON_GetObjectItem(item, "admin")) ? ESPM_CAP_ADMIN : 0;
             load_grants(a.id, cJSON_GetObjectItem(item, "grants"));
         }
-        a.must_change = cJSON_IsTrue(cJSON_GetObjectItem(item, "change"));
-        if (!unhex(cJSON_GetStringValue(cJSON_GetObjectItem(item, "salt")), a.salt, sizeof(a.salt)) ||
-            !unhex(cJSON_GetStringValue(cJSON_GetObjectItem(item, "hash")), a.hash, sizeof(a.hash)))
-            continue;
         s_accounts->push_back(std::move(a));
         if (s_next_id <= s_accounts->back().id) s_next_id = s_accounts->back().id + 1;
     }
@@ -364,18 +328,12 @@ static esp_err_t save()
     }
     cJSON *list = cJSON_AddArrayToObject(json, "accounts");
     for (auto &a : *s_accounts) {
-        char salt[33], hash[65];
-        hex(a.salt, sizeof(a.salt), salt);
-        hex(a.hash, sizeof(a.hash), hash);
         cJSON *o = cJSON_CreateObject();
         cJSON_AddNumberToObject(o, "id", a.id);
         cJSON_AddStringToObject(o, "name", a.name);
         caps_to(o, a.caps, a.other_caps);
         cJSON *ag = cJSON_AddArrayToObject(o, "groups");
         for (uint16_t g : a.groups) cJSON_AddItemToArray(ag, cJSON_CreateNumber(g));
-        if (a.must_change) cJSON_AddBoolToObject(o, "change", true);
-        cJSON_AddStringToObject(o, "salt", salt);
-        cJSON_AddStringToObject(o, "hash", hash);
         cJSON_AddItemToArray(list, o);
     }
     return write_blob("accounts", json);
@@ -519,63 +477,6 @@ static void root_of(const char *resource, char *out)
 {
     strlcpy(out, resource, RES_LEN);
     if (char *dot = strchr(out, '.')) *dot = 0;
-}
-
-// ---------------------------------------------------------------------------------------------
-// Passwords
-// ---------------------------------------------------------------------------------------------
-
-static void derive(const char *password, const uint8_t *salt, uint8_t *out)
-{
-    mbedtls_pkcs5_pbkdf2_hmac_ext(MBEDTLS_MD_SHA256, (const unsigned char *)password, strlen(password), salt, 16,
-                                  ITERATIONS, 32, out);
-}
-
-static void set_password(Account &a, const char *password)
-{
-    esp_fill_random(a.salt, sizeof(a.salt));
-    derive(password, a.salt, a.hash);
-}
-
-/** `password` is the account's. Same work whether or not there is an account. */
-static bool check_password(const Account *a, const char *password)
-{
-    static const uint8_t dummy[16] = {};
-    uint8_t hash[32];
-    derive(password, a ? a->salt : dummy, hash);
-    if (!a) return false;
-    uint8_t diff = 0;
-    for (int i = 0; i < 32; i++) diff |= hash[i] ^ a->hash[i];
-    return !diff;
-}
-
-/** A random password for the admin to pass on (no look-alike characters), and the change flag. */
-static std::string generate_password(Account &a)
-{
-    static const char CHARS[] = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    std::string pw(14, ' ');
-    for (auto &c : pw) c = CHARS[esp_random() % (sizeof(CHARS) - 1)];
-    set_password(a, pw.c_str());
-    a.must_change = true;
-    return pw;
-}
-
-int espm_users_login(const char *name, const char *password)
-{
-    std::optional<Account> a;
-    {
-        Guard g(s_mutex);
-        if (Account *found = find(name)) a = *found;
-    }
-    // Hashing takes a while: not with the lock held.
-    return check_password(a ? &*a : nullptr, password) ? a->id : -1;
-}
-
-bool espm_users_must_change(int user)
-{
-    Guard g(s_mutex);
-    Account *a = find(user);
-    return a && a->must_change;
 }
 
 int espm_users_caps(int user)
@@ -862,17 +763,6 @@ static bool valid_name(const char *name)
     return true;
 }
 
-static bool valid_group_name(const char *name)
-{
-    size_t n = strlen(name);
-    if (!n || n >= NAME_LEN) return false;
-    for (const char *p = name; *p; p++)
-        if ((unsigned char)*p < 0x20) return false;
-    return true;
-}
-
-static bool valid_password(cJSON *pw) { return cJSON_IsString(pw) && strlen(pw->valuestring) >= 8 && strlen(pw->valuestring) <= 64; }
-
 /** Everything about an account (`full`: for admins), else its name. */
 static cJSON *account_json(const Account &a, bool full)
 {
@@ -887,7 +777,6 @@ static cJSON *account_json(const Account &a, bool full)
     cJSON *groups = cJSON_AddArrayToObject(o, "groups");
     for (uint16_t g : a.groups)
         if (find_group(g)) cJSON_AddItemToArray(groups, cJSON_CreateNumber(g));
-    cJSON_AddBoolToObject(o, "mustChange", a.must_change);
     return o;
 }
 
@@ -904,12 +793,13 @@ static cJSON *group_json(const Group &g, bool full)
     return o;
 }
 
-/** The account and, once, its new generated password. */
-static esp_err_t send_with_password(httpd_req_t *req, const Account &a, const std::string &pw)
+/** A new login link of the account: {"token", "expiresIn"}; the web interface makes the address. */
+static cJSON *link_json(int user, int seconds)
 {
-    cJSON *o = account_json(a, true);
-    cJSON_AddStringToObject(o, "password", pw.c_str());
-    return espm_send_json(req, o);
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddStringToObject(o, "token", espm_link_create(user, seconds));
+    cJSON_AddNumberToObject(o, "expiresIn", seconds);
+    return o;
 }
 
 static const char *const CAPS_PROBLEM = "caps: a list of capabilities of this hub";
@@ -983,12 +873,13 @@ static esp_err_t create(httpd_req_t *req)
     Snapshot before;
     a.id = s_next_id++;
     strlcpy(a.name, name->valuestring, sizeof(a.name));
-    std::string pw = generate_password(a);
     cJSON_Delete(body);
     s_accounts->push_back(std::move(a));
     int status;
     if (const char *err = keep(before, true, NO_ACLS, status)) return espm_send_error(req, status, err);
-    return send_with_password(req, s_accounts->back(), pw);
+    cJSON *json = account_json(s_accounts->back(), true);
+    cJSON_AddItemToObject(json, "login", link_json(s_accounts->back().id, LINK_ADMIN));
+    return espm_send_json(req, json);
 }
 
 static int id_of(httpd_req_t *req) { return atoi(strrchr(req->uri, '/') + 1); }
@@ -1000,21 +891,20 @@ static esp_err_t update(httpd_req_t *req)
     if (!a) return espm_send_error(req, 404, "no such account");
     cJSON *body = espm_read_json(req, 2048);
     if (!body) return ESP_FAIL;
-    bool reset = cJSON_IsTrue(cJSON_GetObjectItem(body, "resetPassword"));
+    const bool logout = cJSON_IsTrue(cJSON_GetObjectItem(body, "logout"));
     Account changed = *a;
     const char *problem = apply_account(changed, body);
     if (problem) {
         cJSON_Delete(body);
         return espm_send_error(req, 400, problem);
     }
-    std::string pw = reset ? generate_password(changed) : "";
     cJSON_Delete(body);
     Snapshot before;
     *a = std::move(changed);
     int status;
     if (const char *err = keep(before, true, NO_ACLS, status)) return espm_send_error(req, status, err);
-    if (reset) espm_session_clear(a->id); // a new password logs the account out everywhere
-    return reset ? send_with_password(req, *a, pw) : espm_send_json(req, account_json(*a, true));
+    if (logout) espm_session_clear(a->id);
+    return espm_send_json(req, account_json(*a, true));
 }
 
 static esp_err_t drop(httpd_req_t *req)
@@ -1031,6 +921,7 @@ static esp_err_t drop(httpd_req_t *req)
     int status;
     if (const char *err = keep(before, true, ALL_ACLS, status)) return espm_send_error(req, status, err);
     espm_session_clear(id);
+    espm_tokens_forget(id);
     return espm_send_ok(req);
 }
 
@@ -1040,7 +931,7 @@ static const char *apply_group(Group &grp, cJSON *body, std::optional<std::vecto
     cJSON *name = cJSON_GetObjectItem(body, "name"), *caps = cJSON_GetObjectItem(body, "caps");
     cJSON *list = cJSON_GetObjectItem(body, "members");
     if (name) {
-        if (!cJSON_IsString(name) || !valid_group_name(name->valuestring)) return "name: 1–23 characters";
+        if (!cJSON_IsString(name) || !espm_valid_name(name->valuestring, NAME_LEN)) return "name: 1–23 characters";
         for (auto &other : s_groups)
             if (other.id != grp.id && !strcasecmp(other.name, name->valuestring)) return "a group with this name exists";
         strlcpy(grp.name, name->valuestring, sizeof(grp.name));
@@ -1130,63 +1021,35 @@ static esp_err_t drop_group(httpd_req_t *req)
 }
 
 /**
- * POST /api/v1/auth/password {"current", "password"} → {"token"}: change your own password (any
- * account but the built-in admin, whose password is set in the app). Ends all sessions of the
- * account and returns a new one.
+ * POST /api/v1/auth/links {"account"?} → {"token", "expiresIn"}: a login link, for POST
+ * /api/v1/auth/link. Own account: to log in on another browser; others': admins only. Not for the
+ * built-in admin, whose password is set in the app.
  */
-static esp_err_t change_password(httpd_req_t *req)
+static esp_err_t create_link(httpd_req_t *req)
 {
-    int id = espm_caller_user();
-    std::optional<Account> copy;
-    {
-        Guard g(s_mutex);
-        if (Account *found = id > 0 ? find(id) : nullptr) copy = *found;
-    }
-    if (!copy) return espm_send_error(req, 409, "the admin password is set in the app");
-    cJSON *body = espm_read_json(req, 256);
+    cJSON *body = espm_read_json(req, 64);
     if (!body) return ESP_FAIL;
-    cJSON *current = cJSON_GetObjectItem(body, "current"), *pw = cJSON_GetObjectItem(body, "password");
-    const char *problem = nullptr;
-    int status = 400;
-    if (!cJSON_IsString(current) || !check_password(&*copy, current->valuestring)) {
-        problem = "the current password is wrong";
-        status = 403;
-    } else if (!valid_password(pw)) problem = "password: 8–64 characters";
-    else if (!strcmp(pw->valuestring, current->valuestring)) problem = "choose a different password";
-    if (problem) {
-        cJSON_Delete(body);
-        if (status == 403) vTaskDelay(pdMS_TO_TICKS(1000)); // slow down guessing
-        return espm_send_error(req, status, problem);
-    }
-    set_password(*copy, pw->valuestring);
+    cJSON *account = cJSON_GetObjectItem(body, "account");
+    const int me = espm_caller_user(), id = cJSON_IsNumber(account) ? account->valueint : me;
     cJSON_Delete(body);
-    {
-        Guard g(s_mutex);
-        Account *a = find(id);
-        if (!a) return espm_send_error(req, 404, "no such account");
-        Snapshot before;
-        memcpy(a->salt, copy->salt, sizeof(a->salt));
-        memcpy(a->hash, copy->hash, sizeof(a->hash));
-        a->must_change = false;
-        if (const char *err = keep(before, true, NO_ACLS, status)) return espm_send_error(req, status, err);
-    }
-    espm_session_clear(id);
-    cJSON *json = cJSON_CreateObject();
-    cJSON_AddStringToObject(json, "token", espm_session_create(id));
-    return espm_send_json(req, json);
+    if (id != me && !espm_caller_can(ESPM_ADMIN))
+        return espm_send_error(req, 403, "not allowed for this account");
+    if (id <= 0) return espm_send_error(req, 409, "the built-in admin logs in with the password set in the app");
+    if (!espm_account_exists(id)) return espm_send_error(req, 404, "no such account");
+    return espm_send_json(req, link_json(id, id == me ? LINK_OWN : LINK_ADMIN));
 }
 
 struct UserRoutes {
     UserRoutes()
     {
         espm_route(HTTP_GET, "/api/v1/auth/accounts", list, ESPM_ACCOUNT);
-        espm_route(HTTP_POST, "/api/v1/auth/accounts", create, ESPM_ADMIN);
-        espm_route(HTTP_PUT, "/api/v1/auth/accounts/*", update, ESPM_ADMIN);
-        espm_route(HTTP_DELETE, "/api/v1/auth/accounts/*", drop, ESPM_ADMIN);
-        espm_route(HTTP_POST, "/api/v1/auth/groups", create_group, ESPM_ADMIN);
-        espm_route(HTTP_PUT, "/api/v1/auth/groups/*", update_group, ESPM_ADMIN);
-        espm_route(HTTP_DELETE, "/api/v1/auth/groups/*", drop_group, ESPM_ADMIN);
-        espm_route(HTTP_POST, "/api/v1/auth/password", change_password, ESPM_ACCOUNT);
+        espm_route(HTTP_POST, "/api/v1/auth/accounts", create, ESPM_ADMIN | ESPM_LOGIN);
+        espm_route(HTTP_PUT, "/api/v1/auth/accounts/*", update, ESPM_ADMIN | ESPM_LOGIN);
+        espm_route(HTTP_DELETE, "/api/v1/auth/accounts/*", drop, ESPM_ADMIN | ESPM_LOGIN);
+        espm_route(HTTP_POST, "/api/v1/auth/groups", create_group, ESPM_ADMIN | ESPM_LOGIN);
+        espm_route(HTTP_PUT, "/api/v1/auth/groups/*", update_group, ESPM_ADMIN | ESPM_LOGIN);
+        espm_route(HTTP_DELETE, "/api/v1/auth/groups/*", drop_group, ESPM_ADMIN | ESPM_LOGIN);
+        espm_route(HTTP_POST, "/api/v1/auth/links", create_link, ESPM_ACCOUNT | ESPM_LOGIN);
     }
 };
 static UserRoutes s_routes;

@@ -100,7 +100,7 @@ export const CORE_API: ApiRoute[] = [
 		path: '/api/v1/config',
 		summary: 'Change some settings and restart',
 		description:
-			'The others stay. Admins of the web interface only the device settings (as GET returns them).',
+			'The others stay. Admins of the web interface only the device settings (as GET returns them), not with an account’s API token.',
 		auth: 'token',
 		params: [
 			{
@@ -161,9 +161,11 @@ const ACCOUNT_EXAMPLE = {
 	admin: false,
 	caps: [],
 	allCaps: ['devices', 'scenes'],
-	groups: [1],
-	mustChange: false
+	groups: [1]
 };
+
+/** A login link: the web interface opens it as `#/login?token=…`. */
+const LINK_EXAMPLE = { token: '9f2c41d0…', expiresIn: 86400 };
 
 const GROUP_EXAMPLE = { id: 1, name: 'Parents', caps: ['devices', 'scenes'], members: [3] };
 
@@ -186,7 +188,7 @@ export const ACCOUNTS_API: ApiRoute[] = [
 		path: '/api/v1/auth/accounts',
 		summary: 'Accounts and groups of the web interface',
 		description:
-			'Any account gets the `id` and `name` of every account and group – whom to share with. Admins (`admin` capability) also get: per account `caps` (its own), `allCaps` (with its groups’), `groups` (ids), `admin` (every capability: full access to everything) and `mustChange`; per group `caps` and `members` (account ids). Capabilities: `admin` (every capability: accounts and groups, Wi-Fi, Ethernet, Thread, the hub’s own Matter pairing, settings, firmware, reboot, factory reset, metrics) and those of the hub’s features, e.g. `devices` (pair devices; full access to all of them), `scenes`, `automations` (full access to all). Names of capabilities a feature that is switched off brought stay with an account and come back with it. The built-in `admin` (password from the app) is id 0.',
+			'Any account gets the `id` and `name` of every account and group – whom to share with. Admins (`admin` capability) also get: per account `caps` (its own), `allCaps` (with its groups’), `groups` (ids), and `admin` (every capability: full access to everything); per group `caps` and `members` (account ids). Capabilities: `admin` (every capability: accounts and groups, Wi-Fi, Ethernet, Thread, settings, firmware, reboot, factory reset, metrics) and those of the hub’s features, e.g. `devices` (pair devices; full access to all of them), `scenes`, `automations` (full access to all). Names of capabilities a feature that is switched off brought stay with an account and come back with it. The built-in `admin` (password from the app) is id 0.',
 		auth: 'token',
 		response: {
 			accounts: [
@@ -207,7 +209,7 @@ export const ACCOUNTS_API: ApiRoute[] = [
 		path: '/api/v1/auth/accounts',
 		summary: 'Create an account',
 		description:
-			'The hub generates the password and returns it once (`password`). The account must change it at the first login (`mustChange`); until then its session may only call `/api/v1/auth/password`, `/me` and `/logout`. Admins only.',
+			'Accounts have no password: `login` is the token of a login link for it, as from `/api/v1/auth/links`. Admins only.',
 		auth: 'token',
 		params: [
 			{
@@ -220,20 +222,20 @@ export const ACCOUNTS_API: ApiRoute[] = [
 			CAPS_PARAM,
 			{ name: 'groups', type: 'object', description: 'Group ids, e.g. `[1]`', in: 'body' }
 		],
-		response: { ...ACCOUNT_EXAMPLE, mustChange: true, password: 'h7KmQ2xR9pLw4z' }
+		response: { ...ACCOUNT_EXAMPLE, login: LINK_EXAMPLE }
 	},
 	{
 		method: 'PUT',
 		path: '/api/v1/auth/accounts/*',
 		summary: 'Change an account (`/api/v1/auth/accounts/<id>`)',
 		description:
-			'Admins only. Fields left out stay. `resetPassword` generates a new password (returned once as `password`, to be changed at the next login) and ends the account’s sessions.',
+			'Admins only. Fields left out stay. `logout` ends the account’s sessions and its login link, not its API tokens.',
 		auth: 'token',
 		params: [
 			{
-				name: 'resetPassword',
+				name: 'logout',
 				type: 'boolean',
-				description: 'Generate a new password',
+				description: 'Log the account out everywhere',
 				in: 'body'
 			},
 			CAPS_PARAM,
@@ -243,28 +245,78 @@ export const ACCOUNTS_API: ApiRoute[] = [
 	},
 	{
 		method: 'POST',
-		path: '/api/v1/auth/password',
-		summary: 'Change your own password',
+		path: '/api/v1/auth/links',
+		summary: 'Create a login link',
 		description:
-			'Any account but the built-in `admin` (its password is set in the app). Ends all sessions of the account and returns a new session token.',
+			'For the own account (another browser; works for 10 minutes) or, as an admin, any other (24 hours). It works once, until the hub restarts at most, and replaces the account’s earlier link. Not for the built-in `admin`, whose password is set in the app.',
 		auth: 'token',
 		params: [
 			{
-				name: 'current',
-				type: 'string',
-				description: 'The current password',
-				required: true,
+				name: 'account',
+				type: 'number',
+				description: 'Account id (default: the own account)',
 				in: 'body'
-			},
+			}
+		],
+		response: LINK_EXAMPLE
+	},
+	{
+		method: 'POST',
+		path: '/api/v1/auth/link',
+		summary: 'Log in with a login link',
+		description:
+			'Uses up the link and answers like `/api/v1/auth/login`, for its account. 410 when it was used already or is too old.',
+		auth: 'public',
+		params: [
 			{
-				name: 'password',
+				name: 'token',
 				type: 'string',
-				description: 'The new password, 8–64 characters',
+				description: 'The link’s token',
 				required: true,
 				in: 'body'
 			}
 		],
-		response: { token: '9f2c41d0…' }
+		response: { token: '9f2c41d0…', user: 'anna', admin: false }
+	},
+	{
+		method: 'GET',
+		path: '/api/v1/auth/tokens',
+		summary: 'API tokens of accounts',
+		description: 'The own account’s; admins get everybody’s. The tokens themselves aren’t kept.',
+		auth: 'token',
+		response: { tokens: [{ id: 1, name: 'Home Assistant', account: 3 }] }
+	},
+	{
+		method: 'POST',
+		path: '/api/v1/auth/tokens',
+		summary: 'Create an API token for an account',
+		description:
+			'For the own account or, as an admin, any other. The answer has the token, the only time it is shown. Use it as Bearer token: it has the rights of its account and works until it, or the account, is deleted. It can’t create or delete tokens nor login links itself, nor change accounts, groups or `/api/v1/config`. Up to 8 per account.',
+		auth: 'token',
+		params: [
+			{
+				name: 'name',
+				type: 'string',
+				description: 'What it is for, 1–31 characters',
+				required: true,
+				in: 'body'
+			},
+			{
+				name: 'account',
+				type: 'number',
+				description: 'Account id (default: the own account)',
+				in: 'body'
+			}
+		],
+		response: { id: 1, name: 'Home Assistant', account: 3, token: 'mat_9f2c41d0…' }
+	},
+	{
+		method: 'DELETE',
+		path: '/api/v1/auth/tokens/*',
+		summary: 'Delete an API token (`/api/v1/auth/tokens/<id>`)',
+		description: 'One of the own account’s; admins may delete any.',
+		auth: 'token',
+		response: { ok: true }
 	},
 	{
 		method: 'DELETE',
@@ -498,7 +550,7 @@ export function platform(r: Resolved, out: Contributor, build?: BuildInfo) {
 		if (link.viaHub) fw.sdkconfig(r.has('uplink') ? MDNS : { CONFIG_OPENTHREAD_DNS_CLIENT: true });
 		if (link.viaHub && r.has('uplink')) fw.component('espressif/mdns', '^1.8.0');
 		if (http) {
-			fw.source('espm_http.cpp', 'espm_system.cpp', 'espm_users.cpp')
+			fw.source('espm_http.cpp', 'espm_system.cpp', 'espm_users.cpp', 'espm_tokens.cpp')
 				.sdkconfig({
 					CONFIG_HTTPD_MAX_URI_LEN: 512,
 					CONFIG_HTTPD_MAX_REQ_HDR_LEN: 1024,

@@ -6,8 +6,9 @@
   (`pageHeader`) and the user menu (`UserMenu`: the account, the pages marked `menu` such as the admin page, logging out).
   `#/` is the dashboard (the page with path `/`); a page whose widgets have several tabs has them as subpages
   (`#/admin/<tab>`), a segmented control above the widgets; a `?query` is for the page (`route.query`).
-  `#/account` is the account page (`AccountPage`), opened from the user menu. Hub accounts logged in with a generated
-  password (new account, reset) must first choose their own.
+  `#/account` is the account page (`AccountPage`), opened from the user menu.
+  The built-in admin logs in with the password set in the app, hub accounts with a one-time link (`LinkLogin`): opened
+  (`#/login?token=…`) or pasted into the login page.
 -->
 <script lang="ts">
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
@@ -29,11 +30,12 @@
 		can,
 		session,
 		setToken,
-		CAPABILITIES
+		CAPABILITIES,
+		Input
 	} from '#sdk/device-ui';
 	import type { Capability } from '#sdk/types.ts';
 	import AccountPage from './AccountPage.svelte';
-	import PasswordForm from './PasswordForm.svelte';
+	import LinkLogin from './LinkLogin.svelte';
 	import UserMenu from './UserMenu.svelte';
 	import type { ShellPage, ShellProps } from './types';
 
@@ -46,13 +48,8 @@
 	let unreachable = $state(false);
 	// The firmware's name until the device tells its own (one firmware, many devices).
 	let name = $state(untrack(() => device.name));
-	let user = $state('');
 	let password = $state('');
 	let loginError = $state('');
-	/** Logged in with a generated password: choosing an own one comes first. */
-	let mustChange = $state(false);
-	/** That generated password, when just typed: no need to ask for it again. */
-	let generated = $state('');
 
 	/** Hubs have accounts: each sees the widgets of its capabilities, and the devices it has grants for. */
 	const accounts = $derived(device.kind === 'hub');
@@ -60,6 +57,10 @@
 	const shown = $derived(pages.filter((p) => allowed.some((w) => w.page === p.id)));
 	const listed = $derived(shown.filter((p) => !p.hidden));
 	const route = $derived(hashRoute.path);
+	/** A login link was opened, maybe by somebody logged in already. */
+	const linkToken = $derived(accounts && route === '/login' ? hashRoute.query.get('token') : null);
+	/** Logged in, and not asked about a login link. */
+	const inside = $derived(authed && !linkToken);
 	const onPage = (path: string) =>
 		path === '/' ? route === '/' : route === path || route.startsWith(path + '/');
 	/** The dashboard (`/`) is home; without one (a device, or no dashboard), the first page. */
@@ -70,7 +71,7 @@
 	const onAccount = $derived(route === '/account');
 	const current = $derived(onAccount ? undefined : (shown.find((p) => onPage(p.path)) ?? home));
 	/** The tabs (pages), once there are pages to tell apart; those marked `menu` are in the user menu. */
-	const showNav = $derived(authed && !mustChange && navPages.length > 1 && !!home);
+	const showNav = $derived(inside && navPages.length > 1 && !!home);
 	/** The header names the page after the hub's name, except on the dashboard. */
 	const titled = $derived(showNav && (onAccount || current?.path !== '/'));
 	/** A tab shows the page's title from md on: the header needn't. */
@@ -106,7 +107,6 @@
 		id?: number;
 		admin?: boolean;
 		caps?: Capability[];
-		mustChange?: boolean;
 	}
 	/** Older firmware doesn't tell: then it's the admin; before capabilities, admins had all. */
 	function identify(who: Identity) {
@@ -114,7 +114,6 @@
 		session.id = who.id ?? 0;
 		session.admin = who.admin ?? true;
 		session.caps = who.caps ?? (session.admin ? [...CAPABILITIES] : []);
-		mustChange = !!who.mustChange;
 	}
 
 	onMount(() => {
@@ -154,26 +153,32 @@
 		e.preventDefault();
 		loginError = '';
 		try {
-			const body = accounts
-				? { user: user.trim().toLowerCase() || 'admin', password }
-				: { password };
-			const res = await api<Identity & { token: string }>('/api/v1/auth/login', { body });
-			setToken(res.token);
-			identify(res);
-			// A generated password is the current one: no need to type it again.
-			generated = res.mustChange ? password : '';
+			start(await api<Login>('/api/v1/auth/login', { body: { password } }));
 			password = '';
-			authed = true;
 		} catch (err) {
 			loginError = errorText(err);
 		}
+	}
+
+	type Login = Identity & { token: string };
+	function start(res: Login) {
+		// The session this browser had until now isn't used anymore.
+		if (getToken()) api('/api/v1/auth/logout', { method: 'POST' }).catch(() => {});
+		setToken(res.token);
+		identify(res);
+		authed = true;
+	}
+
+	/** Uses up a login link; throws when it doesn't work (anymore). */
+	async function linkLogin(token: string) {
+		start(await api<Login>('/api/v1/auth/link', { body: { token } }));
+		if (route === '/login') location.replace('#/');
 	}
 
 	function logout() {
 		api('/api/v1/auth/logout', { method: 'POST' }).catch(() => {});
 		setToken('');
 		identify({});
-		generated = '';
 		authed = false;
 	}
 </script>
@@ -249,10 +254,10 @@
 				</nav>
 			{/if}
 			<div class="flex flex-1 items-center justify-end gap-1">
-				{#if authed && pageHead.actions.length && !onAccount}
+				{#if inside && pageHead.actions.length && !onAccount}
 					{#each pageHead.actions as action (action)}{@render action()}{/each}
 				{/if}
-				{#if authed && !mustChange}{@render userMenu()}{/if}
+				{#if inside}{@render userMenu()}{/if}
 			</div>
 		</div>
 	</header>
@@ -261,59 +266,52 @@
 		<main class="min-w-0 flex-1 overflow-y-auto">
 			<!-- On phones the floating tab bar covers the foot: room to scroll past it. -->
 			<div class={['mx-auto px-4 py-6', showNav ? 'max-w-6xl max-md:pb-28 md:px-6' : 'max-w-5xl']}>
-				{#if authed === undefined && unreachable}
+				{#if linkToken}
+					<LinkLogin
+						{name}
+						token={linkToken}
+						user={authed ? session.user : undefined}
+						login={linkLogin}
+					/>
+				{:else if authed === undefined && unreachable}
 					<div class="mx-auto mt-12 max-w-xs">
 						<Notice tone="warn">Can’t reach the device – trying again…</Notice>
 					</div>
 				{:else if authed === false}
-					<form
-						class="mx-auto mt-12 grid max-w-xs gap-3 rounded-card border border-border bg-surface p-6 shadow-card"
-						onsubmit={login}
-					>
-						<h1 class="m-0 text-lg font-semibold">Log in</h1>
-						<p class="m-0 text-sm text-muted">
-							{accounts
-								? 'Your account on this hub – or “admin” with the password shown in the app under the device’s settings.'
-								: 'The password is shown in the app under the device’s settings.'}
-						</p>
-						{#if accounts}
-							<input
-								autocomplete="username"
-								autocapitalize="none"
-								placeholder="User (admin)"
-								class="h-10 rounded-lg border border-border-strong bg-surface px-3"
-								bind:value={user}
-							/>
-						{/if}
-						<input
-							type="password"
-							autocomplete="current-password"
-							placeholder="Password"
-							class="h-10 rounded-lg border border-border-strong bg-surface px-3"
-							bind:value={password}
-						/>
-						{#if loginError}<p class="m-0 text-sm text-err">{loginError}</p>{/if}
-						<Button variant="primary" type="submit">Log in</Button>
-					</form>
-				{:else if authed && mustChange}
 					<div
-						class="mx-auto mt-6 grid max-w-sm gap-4 rounded-card border border-border bg-surface p-5 shadow-card sm:mt-12 sm:p-6"
+						class="mx-auto mt-12 grid max-w-xs gap-5 rounded-card border border-border bg-surface p-6 shadow-card"
 					>
-						<div class="grid gap-1">
-							<h1 class="m-0 text-lg font-semibold">Choose your password</h1>
+						{#if accounts}
+							<LinkLogin {name} login={linkLogin} />
+							<div class="flex items-center gap-3 text-xs text-muted">
+								<span class="h-px flex-1 bg-border"></span>or<span class="h-px flex-1 bg-border"
+								></span>
+							</div>
+						{/if}
+						<form class="grid gap-3" onsubmit={login}>
+							{#if accounts}
+								<h2 class="m-0 text-sm font-semibold">Log in as admin</h2>
+							{:else}
+								<h1 class="m-0 text-lg font-semibold">Log in</h1>
+							{/if}
 							<p class="m-0 text-sm text-muted">
-								{session.user}, you logged in with a generated password. Set your own to continue.
+								The password is set in the app under the {accounts ? 'hub' : 'device'}’s settings.
 							</p>
-						</div>
-						<PasswordForm
-							user={session.user}
-							known={generated}
-							onsaved={() => ((mustChange = false), (generated = ''))}
-						>
-							{#snippet actions()}
-								<Button variant="ghost" class="max-sm:h-11" onclick={logout}>Log out</Button>
-							{/snippet}
-						</PasswordForm>
+							<input type="text" autocomplete="username" value="admin" hidden readonly />
+							<Input
+								type="password"
+								autocomplete="current-password"
+								placeholder="Admin password"
+								aria-label="Admin password"
+								required
+								class="h-10"
+								bind:value={password}
+							/>
+							{#if loginError}<p class="m-0 text-sm text-err" role="alert">{loginError}</p>{/if}
+							<Button variant={accounts ? 'secondary' : 'primary'} type="submit" class="h-10">
+								Log in
+							</Button>
+						</form>
 					</div>
 				{:else if authed && onAccount}
 					<AccountPage {name} {accounts} onlogout={logout} />

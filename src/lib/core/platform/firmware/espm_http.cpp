@@ -6,9 +6,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <map>
 #include <vector>
 #include <esp_log.h>
 #include <esp_random.h>
+#include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 #include <freertos/task.h>
@@ -43,7 +45,8 @@ static uint32_t s_clock;
 struct Caller {
     bool known;
     espm_caps_t caps;
-    int user; // -1: the API token
+    int user;         // -1: the device's API token
+    Session *session; // null: with an API token, the device's or an account's
 };
 static Caller s_caller;
 
@@ -88,7 +91,7 @@ bool espm_password_check(const char *stored, const char *password)
 }
 
 // Sessions are kept in the default NVS partition too, so a reboot doesn't log everybody out (a
-// session table of fixed layout; written on login, logout and password changes only). Last use is
+// session table of fixed layout; written on login and logout only). Last use is
 // tracked in memory and saved along with them. An older, shorter table is taken as it is.
 static const char *SESSION_NS = "espm_http";
 static bool s_sessions_loaded;
@@ -126,37 +129,45 @@ static void save_sessions()
     if (err != ESP_OK) ESP_LOGW(TAG, "Saving sessions failed: %s", esp_err_to_name(err));
 }
 
-const char *espm_session_create(int user)
+void espm_random_token(char (&out)[33])
 {
-    load_sessions();
-    // A free slot, else the session unused for longest (not one somebody is still using).
-    int slot = 0;
-    for (int i = 0; i < MAX_SESSIONS; i++) {
-        if (!s_sessions[i].token[0]) {
-            slot = i;
-            break;
-        }
-        if (s_used[i] < s_used[slot]) slot = i;
-    }
-    Session &s = s_sessions[slot];
-    s_used[slot] = ++s_clock;
-    for (int i = 0; i < 32; i += 8) snprintf(s.token + i, 9, "%08lx", (unsigned long)esp_random());
-    s.user = user;
-    save_sessions();
-    return s.token;
+    for (int i = 0; i < 32; i += 8) snprintf(out + i, 9, "%08lx", (unsigned long)esp_random());
 }
 
-void espm_session_clear(int user)
+#if ESPM_USERS
+// Login links: one per account at most, in memory only (a restart ends them).
+struct Link {
+    char token[33];
+    int64_t until; // esp_timer, µs
+};
+static std::map<int, Link> s_links; // by account
+
+const char *espm_link_create(int user, int seconds)
 {
+    Link &l = s_links[user];
+    espm_random_token(l.token);
+    l.until = esp_timer_get_time() + seconds * 1000000LL;
+    return l.token;
+}
+#endif
+
+/** End the account's sessions, except `keep`, and drop its login link. */
+static void clear_sessions(int user, const Session *keep)
+{
+#if ESPM_USERS
+    s_links.erase(user);
+#endif
     load_sessions();
     bool changed = false;
     for (auto &s : s_sessions)
-        if (s.token[0] && (user < 0 || s.user == user)) {
+        if (s.token[0] && s.user == user && &s != keep) {
             s = {};
             changed = true;
         }
     if (changed) save_sessions();
 }
+
+void espm_session_clear(int user) { clear_sessions(user, nullptr); }
 
 const espm_cap_info_t ESPM_CAPS[ESPM_CAP_COUNT] = ESPM_CAP_TABLE;
 
@@ -215,8 +226,12 @@ static Caller identify(httpd_req_t *req)
         s_used[&s - s_sessions] = ++s_clock;
         int caps = caps_of(s.user);
         if (caps < 0) return {};
-        return {true, (espm_caps_t)caps, s.user};
+        return {true, (espm_caps_t)caps, s.user, &s};
     }
+#if ESPM_USERS
+    if (const int user = espm_tokens_user(token); user >= 0)
+        if (const int caps = caps_of(user); caps >= 0) return {true, (espm_caps_t)caps, user};
+#endif
     return {};
 }
 
@@ -226,17 +241,6 @@ bool espm_caller_can(espm_caps_t caps)
 }
 
 int espm_caller_user() { return s_caller.known ? s_caller.user : -1; }
-
-/** The caller has a generated password to change: then only these routes. */
-static bool must_change_password()
-{
-#if ESPM_USERS
-    return s_caller.known && s_caller.user > 0 && espm_users_must_change(s_caller.user);
-#else
-    return false;
-#endif
-}
-static const char *const WHILE_CHANGING[] = {"/api/v1/auth/me", "/api/v1/auth/logout", "/api/v1/auth/password"};
 
 espm_perm_t espm_permission(const char *resource)
 {
@@ -366,13 +370,12 @@ static esp_err_t dispatch(httpd_req_t *req)
     auto *route = static_cast<Route *>(req->user_ctx);
     cors(req);
     s_caller = identify(req);
-    if (route->access != ESPM_PUBLIC && !s_caller.known) return espm_send_error(req, 401, "unauthorized");
-    if (route->access != ESPM_PUBLIC && !espm_caller_can((espm_caps_t)route->access))
-        return espm_send_error(req, 403, "not allowed for this account");
-    if (route->access != ESPM_PUBLIC && must_change_password()) {
-        bool allowed = false;
-        for (auto *uri : WHILE_CHANGING) allowed |= !strcmp(route->uri, uri);
-        if (!allowed) return espm_send_error(req, 403, "change your password first");
+    if (route->access != ESPM_PUBLIC) {
+        if (!s_caller.known) return espm_send_error(req, 401, "unauthorized");
+        if ((route->access & ESPM_LOGIN) && s_caller.user >= 0 && !s_caller.session)
+            return espm_send_error(req, 403, "log in to the web interface for this, an API token can't do it");
+        if (!espm_caller_can((espm_caps_t)(route->access & ~ESPM_LOGIN)))
+            return espm_send_error(req, 403, "not allowed for this account");
     }
     esp_err_t err = route->handler(req);
     s_caller = {};
@@ -434,41 +437,89 @@ static void add_identity(cJSON *json, int user)
     int caps = caps_of(user);
     cJSON_AddBoolToObject(json, "admin", caps == ESPM_CAP_ALL);
     cJSON_AddItemToObject(json, "caps", espm_caps_json(caps < 0 ? 0 : caps));
-#if ESPM_USERS
-    if (user > 0 && espm_users_must_change(user)) cJSON_AddBoolToObject(json, "mustChange", true);
-#endif
 }
 
 /**
- * POST /api/v1/auth/login {"user", "password"} → {"token", "user", "admin", "caps", "mustChange"?}: a
- * session for the web interface. `user` "admin" (or none) is the built-in admin with the password
- * set in the app. `mustChange`: a generated password – the session may only change it.
+ * A new session token of account `user` (0: the built-in admin). Up to MAX_SESSIONS at a time, the
+ * one unused for longest goes first.
+ */
+static const char *create_session(int user)
+{
+    load_sessions();
+    // A free slot, else the session unused for longest (not one somebody is still using).
+    int slot = 0;
+    for (int i = 0; i < MAX_SESSIONS; i++) {
+        if (!s_sessions[i].token[0]) {
+            slot = i;
+            break;
+        }
+        if (s_used[i] < s_used[slot]) slot = i;
+    }
+    Session &s = s_sessions[slot];
+    s_used[slot] = ++s_clock;
+    espm_random_token(s.token);
+    s.user = user;
+    save_sessions();
+    return s.token;
+}
+
+/** Answers a login: a new session of the account. */
+static esp_err_t send_session(httpd_req_t *req, int user)
+{
+    cJSON *json = cJSON_CreateObject();
+    cJSON_AddStringToObject(json, "token", create_session(user));
+    add_identity(json, user);
+    return espm_send_json(req, json);
+}
+
+/**
+ * POST /api/v1/auth/login {"password"} → {"token", "user", "admin", "caps"}: a session of the
+ * built-in admin, whose password is set in the app. Accounts log in with a link.
  */
 static esp_err_t login(httpd_req_t *req)
 {
     cJSON *body = espm_read_json(req, 256);
     if (!body) return ESP_FAIL;
-    cJSON *name = cJSON_GetObjectItem(body, "user");
-    cJSON *pw = cJSON_GetObjectItem(body, "password");
-    int user = -1;
-    if (cJSON_IsString(pw)) {
-        bool builtin = !cJSON_IsString(name) || !name->valuestring[0] || !strcmp(name->valuestring, "admin");
-        // No configuration, no password: the built-in admin can't log in.
-        if (builtin) user = espm_password_check(ESPM_UI_PW_HASH, pw->valuestring) ? 0 : -1;
-#if ESPM_USERS
-        else user = espm_users_login(name->valuestring, pw->valuestring);
-#endif
-    }
+    const char *pw = cJSON_GetStringValue(cJSON_GetObjectItem(body, "password"));
+    // No configuration, no password: the built-in admin can't log in.
+    const bool ok = pw && espm_password_check(ESPM_UI_PW_HASH, pw);
     cJSON_Delete(body);
-    if (user < 0) {
+    if (!ok) {
         vTaskDelay(pdMS_TO_TICKS(1000)); // slow down guessing
-        return espm_send_error(req, 401, "wrong user or password");
+        return espm_send_error(req, 401, "wrong password");
     }
-    cJSON *json = cJSON_CreateObject();
-    cJSON_AddStringToObject(json, "token", espm_session_create(user));
-    add_identity(json, user);
-    return espm_send_json(req, json);
+    return send_session(req, 0);
 }
+
+#if ESPM_USERS
+/** The account of a login link, which is used up by this; -1: there is no such link (anymore). */
+static int link_redeem(const char *token)
+{
+    for (auto it = s_links.begin(); it != s_links.end(); ++it) {
+        if (!secret_eq(token, it->second.token)) continue;
+        const int user = esp_timer_get_time() < it->second.until ? it->first : -1;
+        s_links.erase(it);
+        return user;
+    }
+    return -1;
+}
+
+/**
+ * POST /api/v1/auth/link {"token"} → as /auth/login: a session of the account the login link is
+ * for (espm_link_create). 410, not 401: a session the browser has already stays good.
+ */
+static esp_err_t link_login(httpd_req_t *req)
+{
+    cJSON *body = espm_read_json(req, 256);
+    if (!body) return ESP_FAIL;
+    const char *token = cJSON_GetStringValue(cJSON_GetObjectItem(body, "token"));
+    const int user = token ? link_redeem(token) : -1;
+    cJSON_Delete(body);
+    if (user < 0 || caps_of(user) < 0)
+        return espm_send_error(req, 410, "this login link was used already or is too old");
+    return send_session(req, user);
+}
+#endif
 
 /** Who is logged in. With the API token: the built-in admin. */
 static esp_err_t me(httpd_req_t *req)
@@ -479,17 +530,19 @@ static esp_err_t me(httpd_req_t *req)
     return espm_send_json(req, json);
 }
 
+/** POST /api/v1/auth/logout {"others"?}: ends this session, or (`others`) all others of the account. */
 static esp_err_t logout(httpd_req_t *req)
 {
-    char header[96] = {};
-    bool changed = false;
-    if (httpd_req_get_hdr_value_str(req, "Authorization", header, sizeof(header)) == ESP_OK)
-        for (auto &s : s_sessions)
-            if (s.token[0] && secret_eq(header + 7, s.token)) {
-                s = {};
-                changed = true;
-            }
-    if (changed) save_sessions();
+    cJSON *body = espm_read_json(req, 64);
+    if (!body) return ESP_FAIL;
+    const bool others = cJSON_IsTrue(cJSON_GetObjectItem(body, "others"));
+    cJSON_Delete(body);
+    if (!s_caller.session) return espm_send_ok(req); // API tokens aren't sessions
+    if (others) clear_sessions(s_caller.user, s_caller.session);
+    else {
+        *s_caller.session = {};
+        save_sessions();
+    }
     return espm_send_ok(req);
 }
 #endif
@@ -499,6 +552,9 @@ void espm_http_start()
 #if ESPM_UI
     espm_http_page("/", ui_start, ui_end);
     espm_route(HTTP_POST, "/api/v1/auth/login", login, ESPM_PUBLIC);
+#if ESPM_USERS
+    espm_route(HTTP_POST, "/api/v1/auth/link", link_login, ESPM_PUBLIC);
+#endif
     espm_route(HTTP_GET, "/api/v1/auth/me", me, ESPM_ACCOUNT);
     espm_route(HTTP_POST, "/api/v1/auth/logout", logout, ESPM_ACCOUNT);
 #endif

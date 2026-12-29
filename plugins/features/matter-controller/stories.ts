@@ -135,7 +135,7 @@ const ACCOUNTS = {
 		},
 		{ id: 2, name: 'anna', admin: false, caps: [], allCaps: [], groups: [2] },
 		{ id: 5, name: 'lea', admin: false, caps: [], allCaps: [], groups: [2] },
-		{ id: 3, name: 'guest', admin: false, caps: [], allCaps: [], groups: [], mustChange: true }
+		{ id: 3, name: 'guest', admin: false, caps: [], allCaps: [], groups: [] }
 	],
 	groups: [
 		{ id: 1, name: 'Parents', caps: ['devices', 'scenes', 'automations'], members: [1, 4] },
@@ -538,8 +538,7 @@ export default [
 				caps: [],
 				allCaps: [],
 				groups: [],
-				mustChange: true,
-				password: 'h7KmQ2xR9pLw4z'
+				login: { token: '9f2c41d07be35a68c1d4f0927a6b3e85', expiresIn: 86400 }
 			},
 			'POST /api/v1/auth/groups': { id: 3, name: 'Guests', caps: [], members: [] },
 			'/api/v1/controller/scenes': SCENES,

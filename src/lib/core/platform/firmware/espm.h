@@ -26,6 +26,11 @@ static constexpr size_t ESPM_NVS_RESERVE = 8 * 1024;
  * ESP_ERR_NVS_NOT_ENOUGH_SPACE.
  */
 bool espm_nvs_fits(nvs_handle_t h, const char *key, size_t bytes);
+/**
+ * Save a blob in the default partition, if it fits (espm_nvs_fits); no `len`: remove the key. NVS
+ * leaves a blob alone that is the same already.
+ */
+esp_err_t espm_nvs_save(const char *ns, const char *key, const void *data, size_t len);
 /** A failed save for the client: 409 the hub's storage is full (espm_nvs_fits), else 500. */
 inline const char *espm_save_problem(esp_err_t err, int &status)
 {
@@ -58,7 +63,7 @@ void espm_http_start();
  * full access to everything, and alone manage accounts and groups, the network and the system.
  */
 #include "espm_caps.h"
-static_assert(ESPM_CAP_COUNT <= 31, "bit 31 of espm_access_t is ESPM_PUBLIC");
+static_assert(ESPM_CAP_COUNT <= 30, "bits 30 and 31 of espm_access_t are ESPM_LOGIN and ESPM_PUBLIC");
 
 /** A capability of this build: its name and the first letter of the resources it owns (0: none). */
 struct espm_cap_info_t {
@@ -77,7 +82,7 @@ bool espm_caps_parse(const cJSON *json, espm_caps_t &caps);
 /**
  * Who may call a route: ESPM_PUBLIC (anybody, no token), ESPM_ACCOUNT (any session: the handler
  * checks what the caller may see or do, espm_permission), or sessions with all the capabilities
- * given (ESPM_ADMIN, ESPM_CAP_…).
+ * given (ESPM_ADMIN, ESPM_CAP_…). With `| ESPM_LOGIN`: not with an account's API token.
  */
 typedef uint32_t espm_access_t;
 static constexpr espm_access_t ESPM_ACCOUNT = 0;
@@ -85,6 +90,8 @@ static constexpr espm_access_t ESPM_ACCOUNT = 0;
 static constexpr espm_access_t ESPM_ADMIN = ESPM_CAP_ADMIN;
 /** Outside of every capability's bits. */
 static constexpr espm_access_t ESPM_PUBLIC = 1u << 31;
+/** For what gives access: a leaked API token can't make itself another one, deleting it is enough. */
+static constexpr espm_access_t ESPM_LOGIN = 1u << 30;
 
 /**
  * Add a route. Callers authenticate with `Authorization: Bearer <token>`. `uri` may end in `*`
@@ -137,7 +144,7 @@ bool espm_permission_any(const char *resource);
 espm_perm_t espm_access(int user, const char *resource);
 /** The caller of the current request has all of `caps` (admins and the API token: everything). */
 bool espm_caller_can(espm_caps_t caps);
-/** The account of the current request's session: 0 the built-in admin, -1 the API token or none. */
+/** The account of the current request (its session or API token): 0 the built-in admin, -1 the device's API token or none. */
 int espm_caller_user();
 /** The caller's account for owning things: the API token counts as the built-in admin. */
 inline int espm_caller_owner()
@@ -184,30 +191,32 @@ inline void espm_json_number(cJSON *o, const char *key, double v, double digits)
     if (!std::isnan(v)) cJSON_AddNumberToObject(o, key, std::round(v * digits) / digits);
 }
 
+/** A name for display from a request: not empty, fits `size` (with the end), no control characters. */
+inline bool espm_valid_name(const char *name, size_t size)
+{
+    const size_t n = strlen(name);
+    if (!n || n >= size) return false;
+    for (const char *p = name; *p; p++)
+        if ((unsigned char)*p < 0x20) return false;
+    return true;
+}
+
 /** Read a JSON body (sends 400 and returns null if it isn't one). Free with cJSON_Delete. */
 cJSON *espm_read_json(httpd_req_t *req, size_t max_len = 4096);
 
-/**
- * A new web interface session token of account `user` (0: the built-in admin, whose password
- * hash is the app's ui_hash). Kept in the default NVS partition (survives reboots); up to 16 at a time,
- * the oldest goes first.
- */
-const char *espm_session_create(int user);
-/** End all sessions (of every account: user < 0). */
-void espm_session_clear(int user = -1);
+/** 128 random bits as hex, for a secret. */
+void espm_random_token(char (&out)[33]);
+/** End all web interface sessions of account `user` (0: the built-in admin) and drop its login link. */
+void espm_session_clear(int user);
 /** `password` matches `stored` (`pbkdf2-sha256$<iterations>$<salt hex>$<hash hex>`), in constant time. */
 bool espm_password_check(const char *stored, const char *password);
 
 #if ESPM_USERS
 // Accounts (espm_users.cpp), stored in the default NVS partition: configuration updates don't touch them.
-/** The account with this name and password, or -1. Not the built-in admin. */
-int espm_users_login(const char *name, const char *password);
 /** The account's capabilities (ESPM_CAP_…, its own and its groups'), -1: no such account (deleted). */
 int espm_users_caps(int user);
 /** The account's name, "" if there is none. */
 std::string espm_users_name(int user);
-/** The account has a generated password it must change (POST /api/v1/auth/password) first. */
-bool espm_users_must_change(int user);
 espm_perm_t espm_users_access(int user, const char *resource);
 bool espm_users_access_any(int user, const char *resource);
 int espm_users_owner(const char *resource);
@@ -219,6 +228,18 @@ void espm_users_resource_json(cJSON *o, const char *resource, int caller);
 cJSON *espm_users_shares_json(const char *resource);
 const char *espm_users_apply(const char *resource, cJSON *body, int caller, int &status);
 const char *espm_users_shares_apply(const char *resource, const char *parent, cJSON *share, int caller, int &status);
+
+/**
+ * The token of a login link for account `user` (POST /api/v1/auth/link): works once, for `seconds`
+ * and at most until the next restart. Replaces the account's earlier link.
+ */
+const char *espm_link_create(int user, int seconds);
+
+// API tokens of accounts (espm_tokens.cpp).
+/** The account whose API token this is, or -1. */
+int espm_tokens_user(const char *token);
+/** Delete all API tokens of a deleted account. */
+void espm_tokens_forget(int user);
 #endif
 
 /** Serve a gzipped page at `uri` (the web interface). */

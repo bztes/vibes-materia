@@ -211,15 +211,8 @@ static void save(Meter *m)
     m->unsaved = false;
     portEXIT_CRITICAL(&s_lock);
     if (!unsaved) return;
-    nvs_handle_t h;
-    esp_err_t err = nvs_open(NVS_NS, NVS_READWRITE, &h);
-    if (err == ESP_OK) {
-        err = espm_nvs_fits(h, m->cfg.uid, sizeof(s)) ? nvs_set_blob(h, m->cfg.uid, &s, sizeof(s))
-                                                      : ESP_ERR_NVS_NOT_ENOUGH_SPACE;
-        if (err == ESP_OK) err = nvs_commit(h);
-        nvs_close(h);
-    }
-    if (err != ESP_OK) ESP_LOGE(TAG, "%s: energy not saved: %s", m->cfg.name, esp_err_to_name(err));
+    if (esp_err_t err = espm_nvs_save(NVS_NS, m->cfg.uid, &s, sizeof(s)); err != ESP_OK)
+        ESP_LOGE(TAG, "%s: energy not saved: %s", m->cfg.name, esp_err_to_name(err));
 }
 
 /** Before a restart, e.g. for an update. */

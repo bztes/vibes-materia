@@ -1,11 +1,13 @@
 <!--
   One account's page (admins): its login name (new ones), groups, own capabilities on top of its
-  groups', what is shared with it, its password and deleting it.
+  groups', what is shared with it, API tokens, login links, logging it out and deleting it.
 -->
 <script lang="ts">
-	import KeyRound from '@lucide/svelte/icons/key-round';
+	import Link from '@lucide/svelte/icons/link';
+	import LogOut from '@lucide/svelte/icons/log-out';
 	import UsersRound from '@lucide/svelte/icons/users-round';
 	import {
+		ApiTokens,
 		Avatar,
 		api,
 		Badge,
@@ -15,10 +17,12 @@
 		Input,
 		Notice,
 		roleName,
-		withAdmin
+		withAdmin,
+		type LoginToken
 	} from '#sdk/device-ui';
 	import type { Capability } from '#sdk/types.ts';
 	import type { Account, Directory, Item } from '../access';
+	import ActionRow from './ActionRow.svelte';
 	import CapabilityChecklist from './CapabilityChecklist.svelte';
 	import DeleteRow from './DeleteRow.svelte';
 	import FormActions from './FormActions.svelte';
@@ -41,7 +45,7 @@
 		resources: { devices?: Item[]; scenes?: Item[]; automations?: Item[] };
 		busy: boolean;
 		error?: string;
-		run: (action: () => Promise<unknown>, done: string) => void;
+		run: (action: () => Promise<unknown>, done?: string) => void;
 		groupHref: (id: number | 'new') => string;
 		onback: () => void;
 	} = $props();
@@ -83,12 +87,21 @@
 		);
 	}
 
-	function resetPassword() {
+	function createLink() {
+		const a = account;
+		if (!a) return;
+		run(async () => ({
+			name: a.name,
+			login: await api<LoginToken>('/api/v1/auth/links', { body: { account: a.id } })
+		}));
+	}
+
+	function logOut() {
 		const a = account;
 		if (!a) return;
 		run(
-			() => api(`/api/v1/auth/accounts/${a.id}`, { method: 'PUT', body: { resetPassword: true } }),
-			`New password for ${a.name}.`
+			() => api(`/api/v1/auth/accounts/${a.id}`, { method: 'PUT', body: { logout: true } }),
+			`${a.name} is logged out everywhere.`
 		);
 	}
 
@@ -113,7 +126,6 @@
 				{#each allGroups.filter((g) => groups.includes(g.id)) as g (g.id)}
 					<Badge tone="info"><UsersRound size={12} />{g.name}</Badge>
 				{/each}
-				{#if account?.mustChange}<Badge tone="warn">password not changed yet</Badge>{/if}
 			</div>
 		</div>
 	</header>
@@ -121,7 +133,7 @@
 	{#if isNew}
 		<SettingsSection
 			title="Login"
-			hint="The hub generates a password, shown once after saving. It must be changed at the first login."
+			hint="No password: after saving, the hub shows a link that logs the account in."
 		>
 			<label class="grid gap-1.5">
 				<span class="text-sm font-medium">Name</span>
@@ -190,19 +202,29 @@
 			<SharedWith {keys} ownerId={account.id} caps={effective} {dir} {...resources} />
 		</SettingsSection>
 
+		<SettingsSection
+			title="API tokens"
+			hint="For scripts and other systems: they may do what {account.name} may, until they are deleted."
+			flush
+		>
+			<ApiTokens account={account.id} />
+		</SettingsSection>
+
 		<section
 			class="divide-y divide-border rounded-card border border-border bg-surface shadow-card"
 		>
-			<div class="flex flex-wrap items-center gap-3 px-4 py-3.5 sm:px-5">
-				<KeyRound size={18} class="shrink-0 text-muted" />
-				<span class="grid min-w-0 flex-1">
-					<span class="text-sm font-medium">Reset password</span>
-					<span class="text-sm text-muted">
-						A new one is generated and shown once; {account.name} must change it at the next login.
-					</span>
-				</span>
-				<Button disabled={busy} class="max-sm:w-full" onclick={resetPassword}>Reset</Button>
-			</div>
+			<ActionRow icon={Link} title="Login link">
+				Logs {account.name} in on one more browser. Replaces an earlier link not used yet.
+				{#snippet action()}
+					<Button disabled={busy} class="max-sm:w-full" onclick={createLink}>Create link</Button>
+				{/snippet}
+			</ActionRow>
+			<ActionRow icon={LogOut} title="Log out everywhere">
+				E.g. after losing a phone. {account.name} needs a new login link then. API tokens stay.
+				{#snippet action()}
+					<Button disabled={busy} class="max-sm:w-full" onclick={logOut}>Log out</Button>
+				{/snippet}
+			</ActionRow>
 			<DeleteRow title="Delete account" question="Delete {account.name}?" {busy} onconfirm={remove}>
 				{account.name} can’t log in anymore. What it owns stays; its automations stop until someone who
 				manages them takes them over.
