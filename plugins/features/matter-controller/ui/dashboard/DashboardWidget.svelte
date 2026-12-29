@@ -152,7 +152,7 @@
 				{/if}
 				{@render sceneTiles(group.scenes)}
 				<ul
-					class="m-0 grid list-none grid-flow-row-dense auto-rows-[7rem] grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2 p-0"
+					class="m-0 grid list-none grid-flow-row-dense auto-rows-[minmax(4.5rem,auto)] grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2 p-0 sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]"
 				>
 					{#each group.nodes as node (node.id)}
 						{const t = $derived(tiles.get(node.id)!)}

@@ -47,7 +47,9 @@
 {/snippet}
 
 {#if scenes.length}
-	<div class="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2">
+	<div
+		class="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2 sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]"
+	>
 		{#each scenes as scene (scene.id)}
 			{const editable = $derived(allowed(scene.access, EDIT))}
 			{const look = $derived(

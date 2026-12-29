@@ -1,6 +1,6 @@
 <!--
-  A device on the dashboard: its icon, name and state, the state also told by the tile's look (see
-  tiles.ts). A tap opens its controls; held (or right-clicked, Shift+Enter) its settings, where the
+  A device on the dashboard: its icon, beside it name and state, the state also told by the tile's
+  look (see tiles.ts). A tap opens its controls; held (or right-clicked, Shift+Enter) its settings, where the
   account may edit it. A device with one switch is switched by a tap on its icon; on any other, a
   tap on the icon opens the controls too.
 -->
@@ -23,7 +23,7 @@
 	import ThermometerSun from '@lucide/svelte/icons/thermometer-sun';
 	import WifiOff from '@lucide/svelte/icons/wifi-off';
 	import type { Component } from 'svelte';
-	import { Badge, Spot } from '#sdk/device-ui';
+	import { Spot } from '#sdk/device-ui';
 	import type { DeviceKind } from '../clusters';
 	import { hold } from './hold';
 	import { batteryTone, type Node } from '../matter';
@@ -102,6 +102,15 @@
 	/** Colours that are the device's own, not a theme token: a light's, heating orange. */
 	const tint = $derived(t.color ?? (t.tone === 'heat' ? HEAT : undefined));
 	const battery = $derived(batteryTone(node));
+	const title = $derived(
+		[
+			battery !== 'neutral' && `Battery low${node.battery != null ? ` (${node.battery} %)` : ''}`,
+			'Show controls',
+			onsettings && 'hold for settings'
+		]
+			.filter(Boolean)
+			.join(' · ')
+	);
 </script>
 
 {#snippet icon()}
@@ -135,16 +144,16 @@
 	{/if}
 {/snippet}
 
-{#snippet badges()}
-	<span class="relative z-10 flex shrink-0 items-center gap-1">
-		<Spot name="device-icons" context={{ node: node.id, name: node.name }} />
-		{#if battery !== 'neutral'}
-			<span title="Battery low">
-				<Badge tone={battery} class="gap-0.5 px-1.5 font-semibold">
-					<BatteryLow size={14} />{#if node.battery != null}{node.battery} %{/if}
-				</Badge>
-			</span>
-		{/if}
+{#snippet batteryLow()}
+	<!-- On the icon's corner, so that name and state keep the tile's width. -->
+	<span
+		class={[
+			'pointer-events-none absolute -right-1 -bottom-1 z-20 grid size-5 place-items-center rounded-full border border-surface',
+			battery === 'err' ? 'bg-err text-surface' : 'bg-warn text-surface'
+		]}
+	>
+		<BatteryLow size={12} />
+		<span class="sr-only">Battery low</span>
 	</span>
 {/snippet}
 
@@ -152,18 +161,23 @@
 	<!-- The whole tile is this button: its ::after covers it, the icon sits above. -->
 	<button
 		type="button"
-		class="block min-w-0 flex-1 cursor-pointer touch-manipulation text-left select-none [-webkit-touch-callout:none] after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent"
-		title={onsettings ? 'Show controls · hold for settings' : 'Show controls'}
+		class="block w-full min-w-0 cursor-pointer touch-manipulation text-left select-none [-webkit-touch-callout:none] after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent"
+		{title}
 		aria-keyshortcuts={onsettings ? 'Shift+Enter' : undefined}
 		onclick={onopen}
 		{@attach onsettings ? hold(onsettings) : undefined}
 	>
-		<span class={['block truncate text-sm font-semibold', t.tone === 'offline' && 'text-muted']}>
+		<span
+			class={[
+				'line-clamp-2 text-sm leading-tight font-semibold wrap-anywhere',
+				t.tone === 'offline' && 'text-muted'
+			]}
+		>
 			{node.name}
 		</span>
 		<span
 			class={[
-				'flex min-w-0 items-center gap-1 text-xs',
+				'mt-0.5 flex min-w-0 items-center gap-1 text-xs',
 				t.tone === 'alarm'
 					? 'font-semibold text-err'
 					: t.tone === 'warn'
@@ -179,33 +193,33 @@
 
 <li
 	class={[
-		'relative flex min-w-0 flex-col justify-between gap-2 overflow-hidden rounded-2xl border p-3 transition-colors',
+		'relative flex min-w-0 gap-2.5 overflow-hidden rounded-2xl border px-3 transition-colors',
 		TILE[t.tone],
-		t.size === 'm' && 'col-span-2',
-		t.size === 'l' && 'col-span-2 row-span-2'
+		t.size === 'l' ? 'col-span-2 row-span-2 items-start py-3' : 'items-center py-2',
+		t.size === 'm' && 'col-span-2'
 	]}
 	style={tint
 		? `background-color: color-mix(in oklch, ${tint} 20%, var(--color-surface))`
 		: undefined}
 >
-	{#if t.size !== 's'}
-		<div class="flex min-w-0 items-center gap-3">
-			{@render icon()}
-			{@render label()}
-			{@render badges()}
-		</div>
+	<div class="relative shrink-0">
+		{@render icon()}
+		{#if battery !== 'neutral'}{@render batteryLow()}{/if}
+	</div>
+	<div class="grid min-w-0 flex-1 gap-1.5">
+		{@render label()}
 		{#if t.parts}
 			<!-- Status only: the switches are in the controls. -->
 			<ul
 				class={[
-					'm-0 grid list-none gap-1.5 p-0',
-					t.size === 'l' ? 'grid-cols-2' : 'auto-cols-fr grid-flow-col'
+					'm-0 grid list-none grid-cols-2 gap-1 p-0',
+					t.size === 'm' && 'sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none'
 				]}
 			>
 				{#each t.parts as p (p.ep.id)}
 					<li
 						class={[
-							'flex min-w-0 items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold',
+							'flex min-w-0 items-center gap-1.5 rounded-lg px-2 py-0.5 text-xs font-semibold',
 							p.on ? 'bg-accent-soft text-accent' : 'bg-surface-2 text-muted'
 						]}
 						title={`${p.label}: ${p.on ? 'on' : 'off'}`}
@@ -220,16 +234,12 @@
 					</li>
 				{/each}
 			</ul>
-		{:else if t.big}
-			<span class="text-2xl leading-none font-bold">{t.big}</span>
 		{/if}
-	{:else}
-		<div class="flex items-start justify-between gap-2">
-			{@render icon()}
-			{@render badges()}
-		</div>
-		{@render label()}
-	{/if}
+	</div>
+	{#if t.big}<span class="shrink-0 text-2xl leading-none font-bold">{t.big}</span>{/if}
+	<span class="relative z-10 flex shrink-0 items-center gap-1 empty:hidden">
+		<Spot name="device-icons" context={{ node: node.id, name: node.name }} />
+	</span>
 	{#if t.bar != null}
 		<span
 			class="pointer-events-none absolute bottom-0 left-0 h-1 transition-[width]"
