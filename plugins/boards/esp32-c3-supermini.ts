@@ -13,16 +13,6 @@ export default defineBoard({
 	buses: { i2c: { sda: 6, scl: 7 }, uart: { tx: 21, rx: 20 } },
 	headers: {
 		left: [
-			power('5V'),
-			gnd(),
-			power('3V3'),
-			gpio(4),
-			gpio(3),
-			gpio(2, ['strapping']),
-			gpio(1),
-			gpio(0)
-		],
-		right: [
 			gpio(5),
 			gpio(6),
 			gpio(7),
@@ -31,6 +21,16 @@ export default defineBoard({
 			gpio(10),
 			named('RX', 20, ['U0RXD']),
 			named('TX', 21, ['U0TXD'])
+		],
+		right: [
+			power('5V'),
+			gnd(),
+			power('3V3'),
+			gpio(4),
+			gpio(3),
+			gpio(2, ['strapping']),
+			gpio(1),
+			gpio(0)
 		]
 	}
 });

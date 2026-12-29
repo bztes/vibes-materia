@@ -1,4 +1,4 @@
-import { ctrl, defineBoard, gnd, gpio, named, power } from '#sdk';
+import { ctrl, defineBoard, gnd, gpio, named, nc, power } from '#sdk';
 
 export default defineBoard({
 	id: 'wt32-eth01',
@@ -15,31 +15,34 @@ export default defineBoard({
 	ethernet: { phy: 'LAN8720', mdc: 23, mdio: 18, power: 16, clock: 'GPIO0_IN' },
 	headers: {
 		left: [
-			ctrl('EN'),
 			gnd(),
-			power('3V3'),
-			gpio(1, ['TXD0'], 'console'),
-			gpio(3, ['RXD0'], 'console'),
-			gpio(14),
-			gpio(12, ['strapping']),
-			gpio(15, ['strapping']),
+			gpio(2, ['strapping']),
+			gpio(4),
 			gpio(35, ['input only']),
+			gpio(12, ['strapping']),
+			gpio(14),
+			gpio(15, ['strapping']),
 			named('IO36', 36, ['input only']),
 			named('IO39', 39, ['input only']),
-			gpio(2, ['strapping']),
-			gpio(4)
+			gnd(),
+			named('IO0', 0, ['EMAC clock in'], 'Ethernet clock'),
+			gpio(3, ['RXD0'], 'console'),
+			gpio(1, ['TXD0'], 'console')
 		],
 		right: [
-			named('CFG', 32),
-			named('485_EN', 33),
-			named('RXD', 5, ['strapping']),
-			named('TXD', 17),
+			nc('LINK'),
+			power('5V'),
 			gnd(),
 			power('3V3'),
 			gnd(),
-			power('5V'),
-			named('IO0', 0, ['EMAC clock in'], 'Ethernet clock'),
-			named('IO16', 16, [], 'Ethernet PHY power')
+			named('TXD', 17),
+			named('RXD', 5, ['strapping']),
+			named('485_EN', 33),
+			named('CFG', 32),
+			ctrl('EN'),
+			power('3V3'),
+			gnd(),
+			ctrl('EN')
 		]
 	}
 });

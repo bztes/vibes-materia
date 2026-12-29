@@ -108,7 +108,7 @@ export interface BoardDef {
 	button?: { gpio: number };
 	/** Recommended bus pins (used when pins are assigned automatically). */
 	buses?: { i2c?: { sda: number; scl: number }; uart?: { tx: number; rx: number } };
-	/** Header pins as printed on the board, top to bottom (USB connector on top). */
+	/** Header pins as printed on the board, top to bottom, seen from the front with the USB (or Ethernet) port on top. */
 	headers: { left: PinDef[]; right: PinDef[] };
 	/** Has an Ethernet PHY wired to the chip. */
 	ethernet?: {

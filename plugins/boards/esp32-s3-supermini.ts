@@ -22,9 +22,18 @@ export default defineBoard({
 			gpio(4),
 			gpio(5),
 			gpio(6),
-			gpio(7),
-			gpio(8)
+			gpio(7)
 		],
-		right: [power('5V'), gnd(), power('3V3'), gpio(13), gpio(12), gpio(11), gpio(10), gpio(9)]
+		right: [
+			power('5V'),
+			gnd(),
+			power('3V3'),
+			gpio(13),
+			gpio(12),
+			gpio(11),
+			gpio(10),
+			gpio(9),
+			gpio(8)
+		]
 	}
 });
