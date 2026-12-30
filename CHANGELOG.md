@@ -1,5 +1,19 @@
 # vibes-espmatter
 
+## 0.18.0
+
+### Minor Changes
+
+- [`da4229c`](https://github.com/bztes/vibes-materia/commit/da4229cd720cd77adb94d2c1eb9876858b6a76fc) Thanks [@bztes](https://github.com/bztes)! - Sockets of a power strip and channels of a relay have their own dashboard cards, names and tags
+
+### Patch Changes
+
+- [`72958ca`](https://github.com/bztes/vibes-materia/commit/72958ca9e3ac9a9156f7bda207c60e5a84887c1f) Thanks [@bztes](https://github.com/bztes)! - Editing an automation or scene only changes what you edit
+
+- [`1c067be`](https://github.com/bztes/vibes-materia/commit/1c067be80dcfe50fa1dc5d579d436caba6697945) Thanks [@bztes](https://github.com/bztes)! - Dashboard tiles show name and status next to the icon
+
+- [`045e097`](https://github.com/bztes/vibes-materia/commit/045e09738353ed191713345e3e66cdf22a2c4629) Thanks [@bztes](https://github.com/bztes)! - More consistent cards, titles and settings rows, and fixes for cut-off cards on phones
+
 ## 0.17.0
 
 ### Minor Changes
