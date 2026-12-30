@@ -23,7 +23,7 @@
 		class="size-48 justify-self-center rounded-lg bg-white p-2"
 	/>
 	<CopyField value={url} label="Login link" />
-	<p class="m-0 text-xs text-muted">
+	<p class="text-xs text-muted">
 		Works once, within {lasts} and until the hub restarts. Whoever opens it is logged in.
 	</p>
 </div>

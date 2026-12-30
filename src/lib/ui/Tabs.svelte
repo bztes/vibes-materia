@@ -27,7 +27,7 @@
 			data-sveltekit-reset="false"
 			aria-current={tab.id === current ? 'page' : undefined}
 			class={[
-				'flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium no-underline transition-colors',
+				'flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors',
 				tab.id === current ? 'border-accent text-fg' : 'border-transparent text-muted hover:text-fg'
 			]}
 		>

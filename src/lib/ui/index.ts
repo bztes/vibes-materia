@@ -1,4 +1,3 @@
-export { default as Card, card } from './Card.svelte';
 export { default as Field } from './Field.svelte';
 export { default as Dialog } from './Dialog.svelte';
 export { default as CopyButton } from './CopyButton.svelte';
@@ -10,9 +9,15 @@ export {
 	Checkbox,
 	Code,
 	CodeBlock,
+	IconTile,
 	Input,
 	Notice,
+	OptionCard,
+	Panel,
 	Radio,
+	Section,
+	SectionCard as Card,
+	SectionTitle,
 	Segmented,
 	Select,
 	Spinner,
@@ -21,6 +26,7 @@ export {
 	button,
 	codeBlock,
 	input,
+	optionCard,
 	select
 } from '#sdk/device-ui';
 export { relativeTime } from './time';

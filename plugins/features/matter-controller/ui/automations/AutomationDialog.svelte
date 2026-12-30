@@ -13,7 +13,17 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Users from '@lucide/svelte/icons/users';
 	import Zap from '@lucide/svelte/icons/zap';
-	import { api, Button, ConfirmDialog, Dialog, errorText, Input, Notice } from '#sdk/device-ui';
+	import {
+		api,
+		Button,
+		ConfirmDialog,
+		Dialog,
+		errorText,
+		Input,
+		Notice,
+		SectionTitle,
+		Section
+	} from '#sdk/device-ui';
 	import { untrack } from 'svelte';
 	import ActionEditor from './ActionEditor.svelte';
 	import AddRow from './AddRow.svelte';
@@ -29,7 +39,7 @@
 	import { MAX_RULE_TAGS, agoText, type Rule } from '../automations';
 	import { ButtonForm, SensorForm, TimedForm } from './triggers.svelte';
 	import { KINDS, actionText, kindOf, whenText, type Kind, type Lists } from './describe';
-	import { list, sectionTitle } from './styles';
+	import { list } from './styles';
 
 	let {
 		rule,
@@ -296,8 +306,7 @@
 				</Notice>
 			{/if}
 
-			<section class="grid gap-1.5">
-				<h3 class={sectionTitle}>When</h3>
+			<Section title="When">
 				<div class={list}>
 					<NavRow
 						icon={kindDef.icon}
@@ -307,10 +316,9 @@
 						onclick={() => show('when')}
 					/>
 				</div>
-			</section>
+			</Section>
 
-			<section class="grid gap-1.5">
-				<h3 class={sectionTitle}>Then</h3>
+			<Section title="Then">
 				<div class={list}>
 					{#each drafts as d, i (d.id)}
 						{const action = $derived(resolved[i].action)}
@@ -326,11 +334,11 @@
 						<AddRow onclick={addAction}>Add action</AddRow>
 					{/if}
 				</div>
-			</section>
+			</Section>
 
 			<section class="grid gap-3 sm:grid-cols-2">
 				<label class="grid content-start gap-1.5">
-					<span class={sectionTitle}>Name</span>
+					<SectionTitle as="span">Name</SectionTitle>
 					<Input
 						maxlength={31}
 						bind:value={name}
@@ -339,7 +347,7 @@
 					/>
 				</label>
 				<div class="grid content-start gap-1.5">
-					<span class={sectionTitle}>Tags</span>
+					<SectionTitle as="span">Tags</SectionTitle>
 					<TagsInput bind:tags known={knownTags} max={MAX_RULE_TAGS} id="espm-rule-tags" />
 				</div>
 			</section>

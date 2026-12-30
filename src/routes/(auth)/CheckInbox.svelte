@@ -9,8 +9,8 @@
 
 <div class="grid justify-items-center gap-3 text-center">
 	<MailCheck size={32} class="text-ok" />
-	<h1 class="m-0 text-lg font-semibold">Check your inbox</h1>
-	<p class="m-0 text-sm text-muted">
+	<h1 class="text-lg font-semibold">Check your inbox</h1>
+	<p class="text-sm text-muted">
 		{#if via === 'email'}
 			If the account exists, a sign-in link is on its way. It works once and expires in 15 minutes.
 		{:else}

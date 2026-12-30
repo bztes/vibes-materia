@@ -17,7 +17,7 @@
 </script>
 
 {#if sorted.length}
-	<ul class="m-0 grid list-none gap-1 p-0">
+	<ul class="grid gap-1">
 		{#each sorted as issue, i (i)}
 			{const Icon = $derived(icons[issue.severity])}
 			<li>

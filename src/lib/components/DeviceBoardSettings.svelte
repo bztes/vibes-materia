@@ -18,7 +18,17 @@
 	import type { DeviceSettings, FirmwareConfig } from '#lib/core/model.ts';
 	import { canPull, matterOta } from '#lib/core/platform.ts';
 	import type { getDevice } from '#lib/remote/devices.remote.ts';
-	import { Badge, Button, Card, CopyButton, Dialog, Field, Input, Toggle } from '#lib/ui/index.ts';
+	import {
+		Badge,
+		Button,
+		Card,
+		CopyButton,
+		Dialog,
+		Field,
+		Input,
+		Toggle,
+		Section
+	} from '#lib/ui/index.ts';
 	import IssueList from './IssueList.svelte';
 	import SettingsFields from './SettingsFields.svelte';
 
@@ -83,8 +93,7 @@
 </script>
 
 <div class="grid gap-8">
-	<section class="grid gap-3">
-		<h2 class="m-0 text-sm font-semibold text-muted">Device</h2>
+	<Section as="h2" title="Device">
 		<div class="grid gap-6 lg:grid-cols-2">
 			<Card title="Network and login">
 				<div class="grid gap-4">
@@ -186,11 +195,10 @@
 				</Card>
 			{/if}
 		</div>
-	</section>
+	</Section>
 
 	{#if scopes.length}
-		<section class="grid gap-3">
-			<h2 class="m-0 text-sm font-semibold text-muted">Features</h2>
+		<Section as="h2" title="Features">
 			<div class="grid gap-6 lg:grid-cols-2">
 				{#each scopes as s (s.scope)}
 					<Card title={s.name}>
@@ -211,11 +219,10 @@
 					</Card>
 				{/each}
 			</div>
-		</section>
+		</Section>
 	{/if}
 
-	<section class="grid gap-3">
-		<h2 class="m-0 text-sm font-semibold text-muted">App link</h2>
+	<Section as="h2" title="App link">
 		<div class="grid gap-6 lg:grid-cols-2">
 			{#if link.direct}
 				<Card title="App URL">
@@ -272,14 +279,14 @@
 				</Card>
 			{:else if overMatter}
 				<Card title="Updates" description="New firmware after the first USB flash.">
-					<p class="m-0 text-sm text-muted">
+					<p class="text-sm text-muted">
 						Over Matter, from the hub it is paired with: the hub fetches the builds you install from
 						the app. The device also checks once a day by itself.
 					</p>
 				</Card>
 			{/if}
 		</div>
-	</section>
+	</Section>
 </div>
 
 <Dialog bind:open={passwordOpen} title="Admin password">

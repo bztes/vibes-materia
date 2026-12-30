@@ -8,7 +8,7 @@
 	import { createDevice } from '#lib/remote/devices.remote.ts';
 	import { listFirmwares } from '#lib/remote/firmware.remote.ts';
 	import { listLocations } from '#lib/remote/locations.remote.ts';
-	import { Button, Dialog, Field, Input, Select } from '#lib/ui/index.ts';
+	import { Button, Dialog, Field, Input, Select, IconTile, OptionCard } from '#lib/ui/index.ts';
 
 	let {
 		kind = $bindable(),
@@ -70,27 +70,13 @@
 		{#if !fixedFirmware}
 			<div class="grid grid-cols-2 gap-3">
 				{#each Object.values(KINDS) as k (k.id)}
-					<button
-						type="button"
-						onclick={() => (kind = k.id)}
-						class={[
-							'grid gap-2 rounded-xl border p-4 text-left transition',
-							kind === k.id
-								? 'border-accent bg-accent-soft/60 ring-2 ring-accent/20'
-								: 'border-border hover:border-border-strong'
-						]}
-					>
-						<span
-							class={[
-								'grid size-9 place-items-center rounded-lg',
-								kind === k.id ? 'bg-accent text-accent-fg' : 'bg-surface-2 text-muted'
-							]}
-						>
+					<OptionCard selected={kind === k.id} class="flex-col gap-2" onclick={() => (kind = k.id)}>
+						<IconTile tone={kind === k.id ? 'solid' : 'neutral'}>
 							{#if k.id === 'hub'}<Router size={18} />{:else}<Cpu size={18} />{/if}
-						</span>
+						</IconTile>
 						<span class="text-sm font-semibold">{k.name}</span>
 						<span class="text-xs text-muted">{k.description}</span>
-					</button>
+					</OptionCard>
 				{/each}
 			</div>
 			<Field

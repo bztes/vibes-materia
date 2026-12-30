@@ -12,6 +12,7 @@
 	import Input from './Input.svelte';
 	import Notice from './Notice.svelte';
 	import { Poll } from './poll.svelte';
+	import SettingRow from './SettingRow.svelte';
 
 	interface ApiToken {
 		id: number;
@@ -70,19 +71,17 @@
 
 <div class="divide-y divide-border">
 	{#each tokens as t (t.id)}
-		<div class="flex items-center gap-3 px-4 py-3 sm:px-5">
-			<KeyRound size={18} class="shrink-0 text-muted" />
-			<span class="min-w-0 flex-1 truncate text-sm font-medium">{t.name}</span>
-			<Button
-				size="sm"
-				class="text-err"
-				aria-label="Delete {t.name}"
-				disabled={busy}
-				onclick={() => ((deleting = t), (asking = true))}
-			>
-				Delete…
-			</Button>
-		</div>
+		<SettingRow icon={KeyRound} title={t.name}>
+			{#snippet action()}<Button
+					size="sm"
+					class="text-err"
+					aria-label="Delete {t.name}"
+					disabled={busy}
+					onclick={() => ((deleting = t), (asking = true))}
+				>
+					Delete…
+				</Button>{/snippet}
+		</SettingRow>
 	{/each}
 	{#if created}
 		<div class="grid gap-2 px-4 py-4 sm:px-5">

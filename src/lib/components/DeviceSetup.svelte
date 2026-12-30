@@ -16,7 +16,17 @@
 	import { KINDS } from '#lib/core/kinds.ts';
 	import type { FirmwareConfig } from '#lib/core/model.ts';
 	import { capName, fittingBoards, noBoardFor, slotRequirements } from '#lib/core/validate.ts';
-	import { Badge, Button, Card, Field, Input, PluginIcon, Toggle } from '#lib/ui/index.ts';
+	import {
+		Badge,
+		Button,
+		Card,
+		Field,
+		Input,
+		PluginIcon,
+		Toggle,
+		IconTile,
+		OptionCard
+	} from '#lib/ui/index.ts';
 	import BoardPicker from './BoardPicker.svelte';
 	import IssueList from './IssueList.svelte';
 	import LinkSettings from './LinkSettings.svelte';
@@ -71,34 +81,21 @@
 			{#each transports as f (f.id)}
 				{const on = $derived(f.id in config.features)}
 				{const block = $derived(hardwareBlock(f))}
-				<button
-					type="button"
+				<OptionCard
+					selected={on}
+					title={block}
 					disabled={!!block && !on}
 					onclick={() =>
 						on
 							? config.kind === 'hub' && disableFeature(config, f.id)
 							: enableFeature(config, f.id)}
-					class={[
-						'flex items-start gap-3 rounded-xl border p-3.5 text-left transition disabled:cursor-not-allowed disabled:opacity-55',
-						on
-							? 'border-accent bg-accent-soft/50 ring-2 ring-accent/20'
-							: 'border-border hover:border-border-strong'
-					]}
-					title={block}
 				>
-					<span
-						class={[
-							'grid size-9 shrink-0 place-items-center rounded-lg',
-							on ? 'bg-accent text-accent-fg' : 'bg-surface-2 text-muted'
-						]}
-					>
-						<PluginIcon name={f.icon} />
-					</span>
+					<IconTile tone={on ? 'solid' : 'neutral'}><PluginIcon name={f.icon} /></IconTile>
 					<span class="grid gap-0.5">
 						<span class="text-sm font-semibold">{f.name}</span>
 						<span class="text-xs text-muted">{block ?? f.description}</span>
 					</span>
-				</button>
+				</OptionCard>
 			{/each}
 		</div>
 		{#each transports.filter((f) => f.id in config.features) as f (f.id)}
@@ -135,7 +132,7 @@
 			{/snippet}
 			{#if !resolved.peripherals.length}
 				<div class="grid place-items-center gap-2 py-6 text-center">
-					<p class="m-0 text-sm text-muted">
+					<p class="text-sm text-muted">
 						No peripherals yet. Add a sensor, a relay or an appliance.
 					</p>
 					<Button size="sm" onclick={() => (catalog = true)}>
@@ -154,11 +151,7 @@
 						]}
 					>
 						<div class="mb-4 flex items-start gap-3">
-							<span
-								class="grid size-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent"
-							>
-								<PluginIcon name={s.def.icon} />
-							</span>
+							<IconTile><PluginIcon name={s.def.icon} /></IconTile>
 							<div class="grid min-w-0 flex-1 gap-1">
 								<Input
 									class="h-8 max-w-xs font-semibold"
@@ -217,14 +210,7 @@
 				{const scope = $derived(`feature:${f.id}`)}
 				<div id={scope} class="py-4 first:pt-0 last:pb-0">
 					<div class="flex items-start gap-3">
-						<span
-							class={[
-								'grid size-9 shrink-0 place-items-center rounded-lg',
-								on ? 'bg-accent-soft text-accent' : 'bg-surface-2 text-muted'
-							]}
-						>
-							<PluginIcon name={f.icon} />
-						</span>
+						<IconTile tone={on ? 'accent' : 'neutral'}><PluginIcon name={f.icon} /></IconTile>
 						<div class="min-w-0 flex-1">
 							<div class="flex flex-wrap items-center gap-2">
 								<span class="text-sm font-semibold">{f.name}</span>
@@ -235,7 +221,7 @@
 										+ {slot.name}
 									</Badge>{/each}
 							</div>
-							<p class="mt-0.5 mb-0 text-xs text-muted">{block ?? f.description}</p>
+							<p class="mt-0.5 text-xs text-muted">{block ?? f.description}</p>
 						</div>
 						<Toggle
 							label={f.name}
@@ -282,7 +268,7 @@
 							fitting={fittingBoards(slotRequirements(resolved, slot.id), slot.framework)}
 							onchange={(id) => setBoard(config, slot.id, id)}
 						/>
-						{#if slot.def?.description}<p class="m-0 text-xs text-muted">
+						{#if slot.def?.description}<p class="text-xs text-muted">
 								{slot.def.description}
 							</p>{/if}
 					</div>
@@ -300,7 +286,7 @@
 									esp-matter
 								</Badge>{/if}
 						</div>
-						{#if slot.board.description}<p class="mt-2 mb-0 text-muted">
+						{#if slot.board.description}<p class="mt-2 text-muted">
 								{slot.board.description}
 							</p>{/if}
 						{#if slot.board.url}

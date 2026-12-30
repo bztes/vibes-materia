@@ -14,7 +14,17 @@
 	import { listLocations } from '#lib/remote/locations.remote.ts';
 	import LocationDialog from '#lib/components/LocationDialog.svelte';
 	import NewDeviceDialog from '#lib/components/NewDeviceDialog.svelte';
-	import { Badge, Button, Dialog, Field, Input, relativeTime } from '#lib/ui/index.ts';
+	import {
+		Badge,
+		Button,
+		Dialog,
+		Field,
+		Input,
+		relativeTime,
+		IconTile,
+		Panel,
+		SectionTitle
+	} from '#lib/ui/index.ts';
 
 	const firmwares = $derived(await listFirmwares());
 	const all = $derived(await listDevices());
@@ -110,8 +120,8 @@
 <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6">
 	<div class="mb-8 flex flex-wrap items-end justify-between gap-4">
 		<div>
-			<h1 class="m-0 text-2xl font-semibold tracking-tight">Overview</h1>
-			<p class="mt-1 mb-0 text-sm text-muted">
+			<h1 class="text-2xl font-semibold tracking-tight">Overview</h1>
+			<p class="mt-1 text-sm text-muted">
 				Build firmware once, install it on any number of devices – each with its own settings.
 			</p>
 		</div>
@@ -131,7 +141,7 @@
 					href={tabHref(tab.id)}
 					aria-current={tab.id === selected ? 'page' : undefined}
 					class={[
-						'-mb-px flex items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium no-underline',
+						'-mb-px flex items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium',
 						tab.id === selected
 							? 'border-accent text-fg'
 							: 'border-transparent text-muted hover:text-fg'
@@ -156,7 +166,7 @@
 			</div>
 		</div>
 		{#if !locations.length}
-			<p class="mt-2 mb-0 text-xs text-muted">
+			<p class="mt-2 text-xs text-muted">
 				Devices in several places (home, parents …)? Add a location for each to keep them apart and
 				give their new devices the right Wi-Fi.
 			</p>
@@ -167,10 +177,8 @@
 		<div
 			class="grid place-items-center rounded-card border border-dashed border-border-strong px-6 py-16 text-center"
 		>
-			<div class="mb-3 grid size-12 place-items-center rounded-xl bg-accent-soft text-accent">
-				<Cpu size={24} />
-			</div>
-			<h2 class="m-0 text-base font-semibold">No firmware yet</h2>
+			<IconTile size="2xl" class="mb-3"><Cpu size={24} /></IconTile>
+			<h2 class="text-base font-semibold">No firmware yet</h2>
 			<p class="mx-auto mt-1 mb-5 max-w-md text-sm text-muted">
 				Start with a <strong>hub</strong> – it pairs and controls your devices and runs the Thread
 				network – or a <strong>device</strong> with peripherals like sensors and switches.
@@ -184,26 +192,21 @@
 
 	{#each groups as group (group.title)}
 		{#if group.list.length}
-			<h2 class="mt-8 mb-3 text-xs font-semibold tracking-wider text-muted uppercase">
+			<SectionTitle as="h2" class="mt-8 mb-3">
 				{group.title} <span class="font-normal">· {group.list.length}</span>
-			</h2>
+			</SectionTitle>
 			<div class="grid gap-4">
 				{#each group.list as f (f.id)}
-					<section class="rounded-card border border-border bg-surface shadow-card">
+					<Panel>
 						<div class="grid gap-2 p-4">
 							<div class="flex items-center gap-3">
 								<a
 									href={resolve('/(app)/firmware/[id]', { id: f.id })}
-									class="group flex min-w-0 flex-1 items-center gap-3 text-fg no-underline"
+									class="group flex min-w-0 flex-1 items-center gap-3 text-fg"
 								>
-									<div
-										class={[
-											'grid size-10 shrink-0 place-items-center rounded-xl',
-											f.kind === 'hub' ? 'bg-accent text-accent-fg' : 'bg-accent-soft text-accent'
-										]}
-									>
+									<IconTile size="lg" tone={f.kind === 'hub' ? 'solid' : 'accent'}>
 										{#if f.kind === 'hub'}<Router size={20} />{:else}<Cpu size={20} />{/if}
-									</div>
+									</IconTile>
 									<div class="min-w-0">
 										<div class="truncate font-semibold group-hover:text-accent">{f.name}</div>
 										<div class="truncate text-xs text-muted">
@@ -246,7 +249,7 @@
 									{#each f.list as d (d.id)}
 										<a
 											href={resolve('/(app)/devices/[id]', { id: d.id })}
-											class="group flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 text-fg no-underline transition hover:border-accent/50 hover:shadow-md"
+											class="group flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 text-fg transition hover:border-accent/50 hover:shadow-md"
 										>
 											<div class="flex items-center justify-between gap-3">
 												<div class="truncate font-semibold group-hover:text-accent">{d.name}</div>
@@ -277,7 +280,7 @@
 									{/each}
 								</div>
 							{:else}
-								<p class="m-0 text-sm text-muted">
+								<p class="text-sm text-muted">
 									No devices {current
 										? `in ${current.name}`
 										: selected === 'none'
@@ -286,7 +289,7 @@
 								</p>
 							{/if}
 						</div>
-					</section>
+					</Panel>
 				{/each}
 			</div>
 		{/if}

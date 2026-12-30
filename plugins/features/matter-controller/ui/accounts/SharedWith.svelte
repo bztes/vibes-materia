@@ -8,7 +8,7 @@
 	import Cpu from '@lucide/svelte/icons/cpu';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import Workflow from '@lucide/svelte/icons/workflow';
-	import { Badge } from '#sdk/device-ui';
+	import { Badge, SectionTitle } from '#sdk/device-ui';
 	import type { Capability } from '#sdk/types.ts';
 	import type { Component } from 'svelte';
 	import {
@@ -107,18 +107,16 @@
 <div class="grid gap-4">
 	{#each sections as s (s.kind)}
 		<div class="grid gap-1.5">
-			<h4
-				class="m-0 flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted uppercase"
-			>
+			<SectionTitle as="h4" class="flex items-center gap-1.5">
 				<s.icon size={14} />
 				{s.title}
-			</h4>
+			</SectionTitle>
 			{#if s.all}
-				<p class="m-0 text-sm text-muted">
+				<p class="text-sm text-muted">
 					All of them, with full access – the {s.title} capability.
 				</p>
 			{:else if s.rows.length}
-				<ul class="m-0 grid list-none gap-0 divide-y divide-border/70 p-0">
+				<ul class="grid gap-0 divide-y divide-border/70">
 					{#each s.rows as row, i (i)}
 						<li class="flex items-center gap-3 py-2">
 							<span class="min-w-0 flex-1 truncate text-sm">{row.name}</span>
@@ -130,11 +128,11 @@
 					{/each}
 				</ul>
 			{:else}
-				<p class="m-0 text-sm text-muted">Nothing shared.</p>
+				<p class="text-sm text-muted">Nothing shared.</p>
 			{/if}
 		</div>
 	{/each}
-	<p class="m-0 text-xs text-muted">
+	<p class="text-xs text-muted">
 		Sharing is changed on each device, scene or automation (its settings, “Share”). Only what you
 		may share is listed.
 	</p>

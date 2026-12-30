@@ -186,12 +186,12 @@
 
 	{#each days as w (w.d)}
 		<section class="grid gap-1.5" aria-label="{w.label}: {w.events.length} runs">
-			<h3 class={['m-0 text-sm', w.d === 0 ? 'font-bold' : 'font-semibold']}>{w.label}</h3>
+			<h3 class={['text-sm', w.d === 0 ? 'font-bold' : 'font-semibold']}>{w.label}</h3>
 			{@render graph(w.events, w.d === 0)}
 			{@render axis()}
 		</section>
 	{/each}
-	<p class="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+	<p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
 		Tap a run to edit its automation:
 		{@render legend()}
 	</p>

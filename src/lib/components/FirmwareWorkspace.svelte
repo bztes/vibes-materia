@@ -1,12 +1,8 @@
 <!-- Editing a firmware: the configuration is edited locally (live checks) and saved automatically. -->
 <script lang="ts">
-	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Cable from '@lucide/svelte/icons/cable';
-	import Check from '@lucide/svelte/icons/check';
 	import Code from '@lucide/svelte/icons/code';
-	import Cpu from '@lucide/svelte/icons/cpu';
 	import Info from '@lucide/svelte/icons/info';
-	import Router from '@lucide/svelte/icons/router';
 	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
 	import Zap from '@lucide/svelte/icons/zap';
 	import { untrack } from 'svelte';
@@ -18,12 +14,14 @@
 	import type { FirmwareConfig } from '#lib/core/model.ts';
 	import { validate } from '#lib/core/validate.ts';
 	import { saveFirmware, type getFirmware } from '#lib/remote/firmware.remote.ts';
-	import { Badge, button, Card, Spinner, Tabs } from '#lib/ui/index.ts';
+	import { Badge, button, Card } from '#lib/ui/index.ts';
 	import ApiDocs from './ApiDocs.svelte';
 	import DeviceSetup from './DeviceSetup.svelte';
 	import BuildPanel from './firmware/BuildPanel.svelte';
 	import FirmwareSettings from './FirmwareSettings.svelte';
 	import IssueList from './IssueList.svelte';
+	import SaveState, { type Saving } from './SaveState.svelte';
+	import PageHeader from './PageHeader.svelte';
 	import WiringDiagram from './wiring/WiringDiagram.svelte';
 
 	type Firmware = Awaited<ReturnType<typeof getFirmware>>;
@@ -31,7 +29,7 @@
 
 	let config = $state<FirmwareConfig>(untrack(() => structuredClone(firmware.config)));
 	let lastSaved = untrack(() => JSON.stringify(firmware.config));
-	let saving = $state<'saved' | 'dirty' | 'saving' | 'error'>('saved');
+	let saving = $state<Saving>('saved');
 	let saveError = $state('');
 
 	const resolved = $derived(resolve(config));
@@ -116,51 +114,23 @@
 	}
 </script>
 
-<div class="border-b border-border bg-surface">
-	<div class="mx-auto max-w-7xl px-4 pt-5 sm:px-6">
-		<!-- eslint-disable svelte/no-navigation-without-resolve -- built with resolve() -->
-		<a
-			href={path('/(app)')}
-			class="mb-3 inline-flex items-center gap-1 text-xs text-muted no-underline hover:text-fg"
-		>
-			<ArrowLeft size={14} />Overview
+<PageHeader
+	back={{ href: path('/(app)'), label: 'Overview' }}
+	kind={config.kind}
+	title={config.name}
+	{tabs}
+	{tab}
+>
+	{KINDS[config.kind].name} firmware · {resolved.slots.map((s) => s.board.name).join(' + ')} ·
+	{firmware.devices} device{firmware.devices === 1 ? '' : 's'}
+	{#snippet actions()}
+		<SaveState {saving} error={saveError} />
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built with resolve() in href() -->
+		<a href={href('build')} class={button({ variant: 'primary', size: 'sm' })}>
+			<Zap size={15} />Build
 		</a>
-		<div class="flex flex-wrap items-center gap-4">
-			<div
-				class={[
-					'grid size-11 shrink-0 place-items-center rounded-xl',
-					config.kind === 'hub' ? 'bg-accent text-accent-fg' : 'bg-accent-soft text-accent'
-				]}
-			>
-				{#if config.kind === 'hub'}<Router size={22} />{:else}<Cpu size={22} />{/if}
-			</div>
-			<div class="min-w-0">
-				<h1 class="m-0 truncate text-xl font-semibold tracking-tight">{config.name}</h1>
-				<div class="text-xs text-muted">
-					{KINDS[config.kind].name} firmware · {resolved.slots.map((s) => s.board.name).join(' + ')} ·
-					{firmware.devices} device{firmware.devices === 1 ? '' : 's'}
-				</div>
-			</div>
-			<div class="ml-auto flex items-center gap-3 text-xs">
-				{#if saving === 'saved'}<span class="flex items-center gap-1 text-muted">
-						<Check size={14} />Saved
-					</span>
-				{:else if saving === 'error'}<span class="text-err" title={saveError}>
-						Not saved – {saveError}
-					</span>
-				{:else}<span class="flex items-center gap-1 text-muted"><Spinner />Saving…</span>{/if}
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built with resolve() in href() -->
-				<a
-					href={href('build')}
-					class={button({ variant: 'primary', size: 'sm', class: 'no-underline' })}
-				>
-					<Zap size={15} />Build
-				</a>
-			</div>
-		</div>
-		<div class="mt-4"><Tabs {tabs} current={tab} /></div>
-	</div>
-</div>
+	{/snippet}
+</PageHeader>
 
 <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6">
 	{#if tab === 'settings'}
@@ -181,7 +151,7 @@
 						</div>
 					{/snippet}
 					{#if issues.length}<IssueList {issues} onselect={focus} />{:else}<p
-							class="m-0 text-sm text-muted"
+							class="text-sm text-muted"
 						>
 							No problems found.
 						</p>{/if}
@@ -215,7 +185,7 @@
 		>
 			<WiringDiagram {assembly} />
 			{#if assembly.notes.length}
-				<ul class="mt-5 mb-0 grid gap-1 pl-5 text-sm text-muted">
+				<ul class="mt-5 grid gap-1 pl-5 text-sm text-muted">
 					{#each assembly.notes as n (n)}<li>{n}</li>{/each}
 				</ul>
 			{/if}

@@ -7,7 +7,7 @@
 <script lang="ts">
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import { Notice } from '#sdk/device-ui';
+	import { Notice, IconTile, Section } from '#sdk/device-ui';
 	import { inText, timeText, type Clock, type Rule } from '../automations';
 	import {
 		CLOCK_UNSET,
@@ -68,15 +68,14 @@
 </script>
 
 <div class="grid gap-6">
-	<section class="grid min-w-0 gap-3">
-		<h2 class="m-0 text-xs font-semibold tracking-wide text-muted uppercase">Upcoming</h2>
+	<Section as="h2" title="Upcoming">
 		{#if unsynced}<Notice tone="warn">{CLOCK_UNSET}</Notice>{/if}
-		<ul class="m-0 flex snap-x list-none gap-3 overflow-x-auto p-0 pb-1">
+		<ul class="flex snap-x gap-3 overflow-x-auto pb-1">
 			<li class="w-40 shrink-0 snap-start">
 				<!-- eslint-disable svelte/no-navigation-without-resolve -- a hash route of the device web interface -->
 				<a
 					href={weekHref}
-					class="group grid h-full w-full content-between gap-2 rounded-2xl border border-accent/30 bg-accent-soft p-4 text-accent no-underline transition-colors hover:border-accent/60"
+					class="group grid h-full w-full content-between gap-2 rounded-2xl border border-accent/30 bg-accent-soft p-4 text-accent transition-colors hover:border-accent/60"
 				>
 					<CalendarDays size={20} />
 					<span class="flex items-center gap-1 text-sm font-semibold">
@@ -119,23 +118,18 @@
 				{/each}
 			{/if}
 		</ul>
-	</section>
+	</Section>
 
-	<section class="grid gap-3">
-		<h2 class="m-0 text-xs font-semibold tracking-wide text-muted uppercase">By trigger</h2>
+	<Section as="h2" title="By trigger">
 		<div class="grid gap-2 sm:grid-cols-3 sm:gap-3">
 			{#each KINDS as k (k.id)}
 				{const c = $derived(counts[k.id])}
 				<!-- eslint-disable svelte/no-navigation-without-resolve -- a hash route of the device web interface -->
 				<a
 					href={kindHref(k.id)}
-					class="group flex items-center gap-3 rounded-2xl border border-border bg-surface p-3 text-fg no-underline shadow-card transition-colors hover:bg-surface-2"
+					class="group flex items-center gap-3 rounded-2xl border border-border bg-surface p-3 text-fg shadow-card transition-colors hover:bg-surface-2"
 				>
-					<span
-						class="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"
-					>
-						<k.icon size={18} />
-					</span>
+					<IconTile><k.icon size={18} /></IconTile>
 					<span class="grid min-w-0 flex-1">
 						<span class="font-semibold">{k.plural}</span>
 						{#if c.failing}
@@ -151,5 +145,5 @@
 				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			{/each}
 		</div>
-	</section>
+	</Section>
 </div>

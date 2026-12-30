@@ -3,7 +3,7 @@
 	import { boards } from '#lib/core/registry.ts';
 	import { setDeviceFirmware, type getDevice } from '#lib/remote/devices.remote.ts';
 	import { listFirmwares } from '#lib/remote/firmware.remote.ts';
-	import { Badge, Button, Dialog, Notice, Radio, relativeTime } from '#lib/ui/index.ts';
+	import { Badge, Button, Dialog, Notice, Radio, relativeTime, optionCard } from '#lib/ui/index.ts';
 
 	let {
 		open = $bindable(false),
@@ -50,17 +50,12 @@
 	{const firmwares = $derived((await listFirmwares()).filter((f) => f.kind === device.kind))}
 	<div class="grid gap-3">
 		{#if error}<Notice tone="err">{error}</Notice>{/if}
-		<p class="m-0 text-sm text-muted">
+		<p class="text-sm text-muted">
 			The device keeps its settings. Another firmware takes effect with its next install.
 		</p>
 		<div class="grid gap-2" role="radiogroup" aria-label="Firmware">
 			{#each firmwares as f (f.id)}
-				<label
-					class={[
-						'flex cursor-pointer items-start gap-3 rounded-xl border p-3',
-						picked === f.id ? 'border-accent bg-accent-soft/40' : 'border-border hover:bg-surface-2'
-					]}
-				>
+				<label class={optionCard({ selected: picked === f.id })}>
 					<Radio class="mt-1" name="firmware" value={f.id} bind:group={picked} />
 					<span class="grid min-w-0 gap-0.5 text-sm">
 						<span class="flex flex-wrap items-center gap-2 font-medium">

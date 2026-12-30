@@ -167,7 +167,7 @@
 		</DialogTab>
 		{#if draft.parts.length}
 			<DialogTab id="parts" class="grid gap-4">
-				<p class="m-0 text-sm text-muted">
+				<p class="text-sm text-muted">
 					Each part has its own card on the dashboard. Without a name or tags of its own it takes
 					the device’s.
 				</p>
@@ -175,7 +175,7 @@
 					{const fallback = $derived(defaultPartName(draft.name, part.index))}
 					<fieldset
 						id="espm-part-{part.id}"
-						class="m-0 grid min-w-0 gap-2 border-0 border-t border-border/70 p-0 pt-4 text-sm"
+						class="grid min-w-0 gap-2 border-0 border-t border-border/70 pt-4 text-sm"
 						aria-label={part.name || fallback}
 					>
 						<label class="grid gap-1">

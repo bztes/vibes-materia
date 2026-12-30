@@ -11,8 +11,17 @@
   page of the controller) goes into the page header, without one (a preview) above the cards.
 -->
 <script lang="ts">
-	import { api, Badge, Card, errorText, Notice, pageHeader, route, Toggle } from '#sdk/device-ui';
-	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import {
+		api,
+		Badge,
+		Card,
+		errorText,
+		Notice,
+		pageHeader,
+		route,
+		Toggle,
+		BackLink
+	} from '#sdk/device-ui';
 	import Users from '@lucide/svelte/icons/users';
 	import AddMenu from '../AddMenu.svelte';
 	import { allowed, EDIT, isShared } from '../access';
@@ -204,26 +213,19 @@
 
 {#snippet back()}
 	{#if !fixed}
-		<!-- eslint-disable svelte/no-navigation-without-resolve -- a hash route of the device web interface -->
-		<a
-			href={listHref}
-			class="-ml-1 flex w-fit items-center gap-1 rounded text-sm font-medium text-muted no-underline hover:text-fg"
-		>
-			<ChevronLeft size={16} /> Automations
-		</a>
-		<!-- eslint-enable svelte/no-navigation-without-resolve -->
+		<BackLink href={listHref}>Automations</BackLink>
 	{/if}
 {/snippet}
 
 {#if rules.current && nodes.current && week}
 	<div class="grid gap-4">
 		{@render back()}
-		<h2 class="m-0 text-lg font-semibold">Week view</h2>
+		<h2 class="text-lg font-semibold">Week view</h2>
 		{#if !rules.current.clock.synced}<Notice tone="warn">{CLOCK_UNSET}</Notice>{/if}
 		{#if status && !editing}<Notice tone={status.tone}>{status.text}</Notice>{/if}
 		{#if !ruleList.length}
 			<Card title="Coming week" wide>
-				<p class="m-0 text-sm text-muted">No timed automations yet.</p>
+				<p class="text-sm text-muted">No timed automations yet.</p>
 			</Card>
 		{:else if clock}
 			<Card title="Coming week" wide>
@@ -247,7 +249,7 @@
 {:else if rules.current && nodes.current}
 	<div class="grid gap-4">
 		{@render back()}
-		<h2 class="m-0 text-lg font-semibold">{kindDef.plural}</h2>
+		<h2 class="text-lg font-semibold">{kindDef.plural}</h2>
 		<!-- Above the cards: the hub's unset clock, adding. -->
 		{#if (timed && !rules.current.clock.synced) || !inHeader}
 			<div class="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
@@ -279,14 +281,14 @@
 							? actions
 							: undefined}
 					>
-						<ul class="m-0 grid list-none divide-y divide-border p-0">
+						<ul class="grid divide-y divide-border">
 							{#each group.rules as rule (rule.id)}{@render ruleRow(rule)}{/each}
 						</ul>
 					</Card>
 				{/each}
 			{:else}
 				<Card title={kindDef.title} wide>
-					<p class="m-0 text-sm text-muted">
+					<p class="text-sm text-muted">
 						{#if canControl}No {kindDef.title.toLowerCase()} automations yet.
 						{:else if targets}{missing}
 						{:else}There are no devices you may control yet.{/if}

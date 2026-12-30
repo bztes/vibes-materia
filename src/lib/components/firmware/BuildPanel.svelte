@@ -102,7 +102,7 @@
 			{#snippet actions()}
 				<div class="flex gap-2">
 					<a
-						class={button({ size: 'sm', class: 'no-underline' })}
+						class={button({ size: 'sm' })}
 						href={resolve('/firmware/[id]/source.zip', { id: firmwareId })}
 						data-sveltekit-reload
 						download
@@ -200,7 +200,7 @@
 							</div>
 							<div class="flex gap-2">
 								<a
-									class={button({ size: 'sm', variant: 'ghost', class: 'no-underline' })}
+									class={button({ size: 'sm', variant: 'ghost' })}
 									href="{resolve('/api/v1/firmware/[build]/[slot]/[file]', {
 										build: s.id,
 										slot: a.slot,
@@ -211,7 +211,7 @@
 									<Download size={15} />merged.bin
 								</a>
 								<a
-									class={button({ size: 'sm', variant: 'ghost', class: 'no-underline' })}
+									class={button({ size: 'sm', variant: 'ghost' })}
 									href="{resolve('/api/v1/firmware/[build]/[slot]/[file]', {
 										build: s.id,
 										slot: a.slot,
@@ -226,13 +226,13 @@
 					{/each}
 				</div>
 			{:else}
-				<p class="m-0 text-sm text-muted">No builds yet.</p>
+				<p class="text-sm text-muted">No builds yet.</p>
 			{/if}
 		</Card>
 	</div>
 
 	<Card title="History" flush>
-		<ul class="m-0 list-none divide-y divide-border p-0">
+		<ul class="divide-y divide-border">
 			{#each builds as b (b.id)}
 				<li>
 					<button

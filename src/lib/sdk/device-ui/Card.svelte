@@ -3,6 +3,8 @@
 	import type { Snippet } from 'svelte';
 	import { tv } from 'tailwind-variants';
 	import { provideCardHeader } from './card-header.svelte';
+	import { panel } from './Panel.svelte';
+	import { sectionTitle } from './SectionTitle.svelte';
 
 	let {
 		title,
@@ -19,15 +21,15 @@
 
 	const card = tv({
 		slots: {
-			root: 'min-w-0 rounded-card border border-border bg-surface p-4 shadow-card',
+			root: panel({ class: 'min-w-0 p-4' }),
 			header: 'mb-3 flex min-h-5 items-center gap-2',
-			heading: 'm-0 min-w-0 flex-1'
+			heading: 'min-w-0 flex-1'
 		},
 		variants: {
 			wide: { true: { root: 'sm:col-span-2' } },
 			custom: {
 				true: { heading: 'text-base font-normal' },
-				false: { heading: 'truncate text-xs font-semibold tracking-wide text-muted uppercase' }
+				false: { heading: sectionTitle({ class: 'truncate' }) }
 			}
 		}
 	});

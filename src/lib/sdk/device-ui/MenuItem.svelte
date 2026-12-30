@@ -16,7 +16,7 @@
 	} = $props();
 
 	const cls = $derived([
-		'flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm no-underline',
+		'flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm',
 		current ? 'bg-accent-soft text-accent' : 'text-fg hover:bg-surface-2'
 	]);
 </script>

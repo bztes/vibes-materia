@@ -4,7 +4,7 @@
   Without: a field to paste a link into, e.g. in a home screen app, which links don't open in.
 -->
 <script lang="ts">
-	import { Button, Input, Notice, errorText, loginToken } from '#sdk/device-ui';
+	import { Button, Input, Notice, errorText, loginToken, panel } from '#sdk/device-ui';
 
 	let {
 		name,
@@ -44,13 +44,10 @@
 </script>
 
 {#if token}
-	<form
-		class="mx-auto mt-12 grid max-w-xs gap-4 rounded-card border border-border bg-surface p-6 shadow-card"
-		onsubmit={submit}
-	>
+	<form class={panel({ class: 'mx-auto mt-12 grid max-w-xs gap-4 p-6' })} onsubmit={submit}>
 		<div class="grid gap-1">
-			<h1 class="m-0 text-lg font-semibold">Log in to {name}</h1>
-			<p class="m-0 text-sm text-muted">
+			<h1 class="text-lg font-semibold">Log in to {name}</h1>
+			<p class="text-sm text-muted">
 				This link works once and logs in this browser. Is it the one you normally use?
 			</p>
 		</div>
@@ -61,7 +58,7 @@
 		{/if}
 		{#if error}
 			<Notice tone="err">{error}</Notice>
-			<p class="m-0 text-sm text-muted">Ask an admin of the hub for a new link.</p>
+			<p class="text-sm text-muted">Ask an admin of the hub for a new link.</p>
 		{/if}
 		<div class="grid gap-2">
 			<Button variant="primary" type="submit" disabled={busy || !!error} class="h-11">
@@ -76,8 +73,8 @@
 	</form>
 {:else}
 	<form class="grid gap-3" onsubmit={submit}>
-		<h1 class="m-0 text-lg font-semibold">Log in</h1>
-		<p class="m-0 text-sm text-muted">
+		<h1 class="text-lg font-semibold">Log in</h1>
+		<p class="text-sm text-muted">
 			Open your login link in this browser or paste it here. You get one from an admin of the hub,
 			or under “Account” where you’re logged in.
 		</p>
@@ -91,7 +88,7 @@
 			class="h-10"
 			bind:value={pasted}
 		/>
-		{#if error}<p class="m-0 text-sm text-err" role="alert">{error}</p>{/if}
+		{#if error}<p class="text-sm text-err" role="alert">{error}</p>{/if}
 		<Button variant="primary" type="submit" disabled={busy} class="h-10">Log in</Button>
 	</form>
 {/if}

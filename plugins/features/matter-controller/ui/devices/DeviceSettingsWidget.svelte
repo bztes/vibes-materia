@@ -181,7 +181,7 @@
 						{/each}
 					</div>
 				{/if}
-				<dl class="m-0 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted">
+				<dl class="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted">
 					<div title={n.lastSeen ? new Date(n.lastSeen * 1000).toLocaleString() : undefined}>
 						{seen(n)}
 					</div>

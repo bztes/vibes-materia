@@ -20,7 +20,7 @@
 	}
 </script>
 
-<ul class="m-0 grid list-none divide-y divide-border p-0">
+<ul class="grid divide-y divide-border">
 	{#each CAPABILITIES as cap (cap)}
 		{const from = $derived(via(cap))}
 		{const fixed = $derived(from.length > 0 || (cap !== 'admin' && admin))}

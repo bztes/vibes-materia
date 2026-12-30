@@ -135,7 +135,7 @@
 	<div class="grid gap-6">
 		{#if looseScenes.length}
 			<section class="grid gap-2" aria-label="Scenes">
-				<h3 class="m-0 flex items-baseline gap-2 px-1 text-base font-semibold">
+				<h3 class="flex items-baseline gap-2 px-1 text-base font-semibold">
 					Scenes
 					{#if sceneList.some((s) => allowed(s.access, EDIT))}
 						<span class="truncate text-xs font-normal text-muted">Hold one to edit it</span>
@@ -149,17 +149,12 @@
 		{#each groups as group (group.title)}
 			<section class="grid gap-2" aria-label={group.title}>
 				{#if tags.length}
-					<h3 class="m-0 px-1 text-base font-semibold">
+					<h3 class="px-1 text-base font-semibold">
 						{group.title} <span class="font-normal text-muted">· {group.cards.length}</span>
 					</h3>
 				{/if}
 				{@render sceneTiles(group.scenes)}
-				<ul
-					class={[
-						tileGrid,
-						'm-0 list-none grid-flow-row-dense auto-rows-[minmax(4.5rem,auto)] p-0'
-					]}
-				>
+				<ul class={[tileGrid, 'grid-flow-row-dense auto-rows-[minmax(4.5rem,auto)]']}>
 					{#each group.cards as card (card.key)}
 						{const t = $derived(tiles.get(card.key)!)}
 						<DeviceTile

@@ -1,9 +1,8 @@
 <!-- A settings page's "Delete …" row: what happens (`children`), and a button that asks first. -->
 <script lang="ts">
 	import Trash2 from '@lucide/svelte/icons/trash-2';
-	import { Button, ConfirmDialog } from '#sdk/device-ui';
+	import { Button, ConfirmDialog, SettingRow } from '#sdk/device-ui';
 	import type { Snippet } from 'svelte';
-	import ActionRow from './ActionRow.svelte';
 
 	let {
 		title,
@@ -24,7 +23,7 @@
 	let open = $state(false);
 </script>
 
-<ActionRow icon={Trash2} {title} danger {children}>
+<SettingRow icon={Trash2} {title} tone="err" {children}>
 	{#snippet action()}
 		<Button class="text-err max-sm:w-full" disabled={busy} onclick={() => (open = true)}>
 			Delete…
@@ -33,4 +32,4 @@
 			{@render children()}
 		</ConfirmDialog>
 	{/snippet}
-</ActionRow>
+</SettingRow>

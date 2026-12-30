@@ -19,7 +19,7 @@
 		type="button"
 		title={target.title}
 		class={[
-			'cursor-pointer text-left text-inherit no-underline transition-colors hover:bg-border/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+			'cursor-pointer text-left text-inherit transition-colors hover:bg-border/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
 			className
 		]}
 		onclick={() => openPopup(target.popup)}

@@ -2,7 +2,7 @@
 <script lang="ts">
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import type { Snippet } from 'svelte';
-	import { Notice, Spinner, openPopup } from '#sdk/device-ui';
+	import { Loading, Notice, openPopup } from '#sdk/device-ui';
 	import RangePicker from './RangePicker.svelte';
 	import SeriesGrid from './SeriesGrid.svelte';
 	import { catalog, loadCatalog } from './catalog.svelte';
@@ -48,7 +48,7 @@
 {#if catalog.error && !catalog.current}
 	<Notice tone="err">{catalog.error}</Notice>
 {:else if catalog.current === undefined}
-	<div class="flex justify-center py-10"><Spinner /></div>
+	<Loading />
 {:else if !device || !source}
 	<Notice>No values to show yet.</Notice>
 {:else}

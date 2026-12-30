@@ -75,19 +75,19 @@
 				>
 					{device.firmware.name}
 				</a>
-				<dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+				<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
 					<dt class="text-muted">Boards</dt>
-					<dd class="m-0">{fw.slots.map((sl) => sl.board.name).join(' + ')}</dd>
+					<dd>{fw.slots.map((sl) => sl.board.name).join(' + ')}</dd>
 					<dt class="text-muted">Features</dt>
-					<dd class="m-0">{fw.features.map((f) => f.def.name).join(', ') || 'none'}</dd>
+					<dd>{fw.features.map((f) => f.def.name).join(', ') || 'none'}</dd>
 					<dt class="text-muted">Latest build</dt>
-					<dd class="m-0">
+					<dd>
 						{#if builds[0]}Version {builds[0].version} · {relativeTime(
 								builds[0].createdAt
 							)}{:else}none yet{/if}
 					</dd>
 					<dt class="text-muted">Running</dt>
-					<dd class="m-0">
+					<dd>
 						{#if running}Version {running}{#if builds[0] && running !== builds[0].version}
 								<Badge tone="warn">update available</Badge>{/if}{:else}unknown{/if}
 					</dd>
@@ -102,7 +102,7 @@
 		>
 			{const s = $derived(selected ? await buildState(selected) : null)}
 			{#if !s}
-				<p class="m-0 text-sm text-muted">No finished build of {device.firmware.name} yet.</p>
+				<p class="text-sm text-muted">No finished build of {device.firmware.name} yet.</p>
 			{:else}
 				<div class="grid gap-4">
 					<div class="flex flex-wrap items-center gap-3">
@@ -145,7 +145,7 @@
 								</div>
 								<div class="flex gap-2">
 									<a
-										class={button({ size: 'sm', variant: 'ghost', class: 'no-underline' })}
+										class={button({ size: 'sm', variant: 'ghost' })}
 										href="{resolve('/api/v1/firmware/[build]/[slot]/[file]', {
 											build: s.id,
 											slot: a.slot,
@@ -159,7 +159,7 @@
 										<Download size={15} />merged.bin
 									</a>
 									<a
-										class={button({ size: 'sm', variant: 'ghost', class: 'no-underline' })}
+										class={button({ size: 'sm', variant: 'ghost' })}
 										href="{resolve('/api/v1/firmware/[build]/[slot]/[file]', {
 											build: s.id,
 											slot: a.slot,
@@ -198,7 +198,7 @@
 									<Usb size={15} />over USB…
 								</Button>
 							</div>
-							{#if why}<p class="m-0 mt-2 text-xs text-muted">Over the air: {why}</p>{/if}
+							{#if why}<p class="mt-2 text-xs text-muted">Over the air: {why}</p>{/if}
 							{#if usbSlot === a.slot}<div class="mt-4 border-t border-border pt-4">
 									<UsbFlasher
 										buildId={s.id}
@@ -217,10 +217,10 @@
 
 	<Card title="Updates" flush>
 		{const list = $derived(await deployments(device.id))}
-		{#if !list.length}<p class="m-0 px-5 py-4 text-sm text-muted">
+		{#if !list.length}<p class="px-5 py-4 text-sm text-muted">
 				Nothing installed from here yet.
 			</p>{/if}
-		<ul class="m-0 list-none divide-y divide-border p-0">
+		<ul class="divide-y divide-border">
 			{#each list as d (d.id)}
 				<li class="grid gap-1 px-5 py-3 text-sm">
 					<div class="flex items-center justify-between gap-2">

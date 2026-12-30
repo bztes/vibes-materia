@@ -32,7 +32,7 @@
 </script>
 
 {#if !assembly.wires.length}
-	<p class="m-0 text-sm text-muted">
+	<p class="text-sm text-muted">
 		Nothing to wire: no peripheral or feature needs external hardware yet.
 	</p>
 {:else}
@@ -179,12 +179,12 @@
 		</div>
 		<div class="grid content-start gap-2 text-sm">
 			{#each l.missing as m, i (i)}
-				<p class="m-0 flex gap-2 rounded-lg bg-err-soft px-3 py-2 text-err">
+				<p class="flex gap-2 rounded-lg bg-err-soft px-3 py-2 text-err">
 					<TriangleAlert size={16} class="mt-0.5 shrink-0" />{m.wire.label}: {m.reason}.
 				</p>
 			{/each}
 			{#each notes as note (note)}
-				<p class="m-0 rounded-lg bg-warn-soft px-3 py-2 text-xs text-fg">{note}</p>
+				<p class="rounded-lg bg-warn-soft px-3 py-2 text-xs text-fg">{note}</p>
 			{/each}
 		</div>
 	</div>

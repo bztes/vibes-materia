@@ -6,6 +6,7 @@
 <script lang="ts">
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import type { Component, Snippet } from 'svelte';
+	import { IconTile } from '#sdk/device-ui';
 
 	let {
 		label,
@@ -44,9 +45,7 @@
 	{onclick}
 >
 	{#if Icon}
-		<span class="grid size-8 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
-			<Icon size={16} />
-		</span>
+		<IconTile size="sm" round><Icon size={16} /></IconTile>
 	{/if}
 	<span class="grid min-w-0 flex-1 gap-0.5">
 		{#if label}<span class="text-xs text-muted">{label}</span>{/if}

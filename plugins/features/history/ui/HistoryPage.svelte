@@ -1,7 +1,7 @@
 <!-- The history page, not listed: `?device=` (a device's dialog, a value's popup) shows its charts. -->
 <script lang="ts">
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
-	import { Notice, Spinner, route } from '#sdk/device-ui';
+	import { Loading, Notice, route } from '#sdk/device-ui';
 	import HistoryView from './HistoryView.svelte';
 	import { catalog, loadCatalog } from './catalog.svelte';
 
@@ -33,7 +33,7 @@
 {:else if catalog.error && !catalog.current}
 	<Notice tone="err">{catalog.error}</Notice>
 {:else if catalog.current === undefined}
-	<div class="flex justify-center py-10"><Spinner /></div>
+	<Loading />
 {:else if !devices.length}
 	<Notice>No values to show yet.</Notice>
 {:else}

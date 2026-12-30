@@ -59,13 +59,13 @@
 	bind:this={el}
 	role="alertdialog"
 	aria-labelledby="{id}-title"
-	class="m-auto w-[calc(100%-2rem)] max-w-sm overflow-hidden rounded-card border border-border bg-surface p-0 text-fg shadow-xl backdrop:bg-black/40 backdrop:backdrop-blur-sm"
+	class="m-auto w-[calc(100%-2rem)] max-w-sm overflow-hidden rounded-card border border-border bg-surface text-fg shadow-xl backdrop:bg-black/40 backdrop:backdrop-blur-sm"
 	onclose={() => (open = false)}
 	onclick={(e) => e.target === el && (open = false)}
 >
 	{#if open}
 		<div class="grid gap-2 p-4">
-			<h2 id="{id}-title" class="m-0 text-base font-semibold">{title}</h2>
+			<h2 id="{id}-title" class="text-base font-semibold">{title}</h2>
 			{#if children}<div class="text-sm text-muted">{@render children()}</div>{/if}
 		</div>
 		<footer class="flex justify-end gap-2 border-t border-border bg-surface-2/50 px-4 py-3">

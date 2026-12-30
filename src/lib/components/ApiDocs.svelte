@@ -65,7 +65,7 @@
 	<Notice tone="warn">This configuration has no IP network, so there is no REST API.</Notice>
 {:else}
 	<div class="mb-5 flex flex-wrap items-center justify-between gap-3">
-		<p class="m-0 max-w-2xl text-sm text-muted">
+		<p class="max-w-2xl text-sm text-muted">
 			Every device speaks JSON over HTTP – handy for scripts, Home Assistant’s RESTful integration
 			or devices without a UI. Authenticate with the device’s API token as Bearer token. <strong>
 				{assembly.api.length} routes
@@ -78,7 +78,7 @@
 					bind:checked={showToken}
 				/>{/if}
 			<a
-				class={button({ size: 'sm', class: 'no-underline' })}
+				class={button({ size: 'sm' })}
 				href={path('/firmware/[id]/openapi.json', { id: firmwareId })}
 				data-sveltekit-reload
 				download
@@ -91,7 +91,7 @@
 	<div class="grid gap-5">
 		{#each groups as [source, routes] (source)}
 			<Card title={source} flush>
-				<ul class="m-0 list-none divide-y divide-border p-0">
+				<ul class="divide-y divide-border">
 					{#each routes as r, i (i)}
 						<li>
 							<details class="group">
@@ -119,9 +119,9 @@
 									class="grid gap-4 border-t border-border bg-surface-2/40 px-5 py-4 md:grid-cols-2"
 								>
 									<div class="grid content-start gap-3 text-sm">
-										<p class="m-0 font-medium">{r.summary}</p>
-										{#if r.description}<p class="m-0 text-muted">{r.description}</p>{/if}
-										<p class="m-0 text-xs text-muted">
+										<p class="font-medium">{r.summary}</p>
+										{#if r.description}<p class="text-muted">{r.description}</p>{/if}
+										<p class="text-xs text-muted">
 											{r.auth === 'token'
 												? 'Needs `Authorization: Bearer <token>` (API token or web UI session).'
 												: 'No authentication.'}
@@ -147,7 +147,7 @@
 												</tbody>
 											</table>
 										{/if}
-										{#if r.rawBody}<p class="m-0 text-xs">
+										{#if r.rawBody}<p class="text-xs">
 												<Code>{r.rawBody.contentType}</Code> – {r.rawBody.description}
 											</p>{/if}
 									</div>

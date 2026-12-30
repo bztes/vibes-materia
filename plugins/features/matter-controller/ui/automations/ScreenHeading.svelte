@@ -4,6 +4,6 @@
 </script>
 
 <div class="grid gap-1 text-center">
-	<h3 class="m-0 text-lg font-semibold">{text}</h3>
-	{#if hint}<p class="m-0 text-sm text-muted">{hint}</p>{/if}
+	<h3 class="text-lg font-semibold">{text}</h3>
+	{#if hint}<p class="text-sm text-muted">{hint}</p>{/if}
 </div>

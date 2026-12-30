@@ -9,7 +9,16 @@
 	import PlugZap from '@lucide/svelte/icons/plug-zap';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import type { Component } from 'svelte';
-	import { api, Button, Dialog, errorText, can } from '#sdk/device-ui';
+	import {
+		api,
+		Button,
+		Dialog,
+		errorText,
+		can,
+		IconTile,
+		OptionCard,
+		Section
+	} from '#sdk/device-ui';
 	import AutomationDialog from './automations/AutomationDialog.svelte';
 	import PairDialog from './devices/PairDialog.svelte';
 	import SceneDialog from './automations/SceneDialog.svelte';
@@ -148,34 +157,24 @@
 	<Dialog bind:open title="Add">
 		<div class="flex flex-col gap-4">
 			{#each groups as group (group.title)}
-				<section class="flex flex-col gap-2">
-					{#if groups.length > 1}
-						<h3 class="m-0 text-xs font-semibold tracking-wide text-muted uppercase">
-							{group.title}
-						</h3>
-					{/if}
+				<Section title={groups.length > 1 ? group.title : undefined}>
 					<div class="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-2">
 						{#each group.items as item (item.label)}
-							<button
-								type="button"
+							<OptionCard
 								disabled={!!item.disabled}
-								class="flex min-h-28 cursor-pointer flex-col items-start gap-2 rounded-xl border border-border bg-surface p-3 text-left transition-colors hover:border-accent/40 hover:bg-accent-soft/50 disabled:cursor-default disabled:opacity-50 disabled:hover:border-border disabled:hover:bg-surface"
+								class="min-h-28 flex-col gap-2"
 								onclick={() => {
 									open = false;
 									item.onclick();
 								}}
 							>
-								<span
-									class="grid size-10 place-items-center rounded-full bg-accent-soft text-accent"
-								>
-									<item.icon size={20} />
-								</span>
+								<IconTile size="lg" round><item.icon size={20} /></IconTile>
 								<span class="text-base font-semibold">{item.label}</span>
 								<span class="text-xs text-muted">{item.disabled ?? item.description}</span>
-							</button>
+							</OptionCard>
 						{/each}
 					</div>
-				</section>
+				</Section>
 			{/each}
 		</div>
 	</Dialog>

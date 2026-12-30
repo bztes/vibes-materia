@@ -25,7 +25,7 @@
 <script lang="ts">
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import Info from '@lucide/svelte/icons/info';
-	import { Avatar, Badge, Button, can, Select } from '#sdk/device-ui';
+	import { Avatar, Badge, Button, can, Select, ItemText, Section } from '#sdk/device-ui';
 	import { untrack } from 'svelte';
 	import { allowed, FULL, KIND_CAP } from '../access';
 	import { directory } from './directory.svelte';
@@ -82,17 +82,12 @@
 	<SharingRow {item} {kind} />
 {:else}
 	<div class="grid gap-5">
-		<section class="grid gap-2">
-			<h3 class="m-0 text-xs font-semibold tracking-wide text-muted uppercase">Owner</h3>
+		<Section title="Owner">
 			<div class="flex items-center gap-3">
 				<Avatar name={ownerName} solid />
-				<span class="grid min-w-0 flex-1">
-					<span class="flex items-center gap-2">
-						<span class="truncate text-sm font-medium">{ownerName}</span>
-						<Badge tone="accent">Full access</Badge>
-					</span>
-					<span class="text-xs text-muted">Shares, edits and deletes it</span>
-				</span>
+				<ItemText name={ownerName} detail="Shares, edits and deletes it">
+					<Badge tone="accent">Full access</Badge>
+				</ItemText>
 				{#if mayGiveAway && !changingOwner}
 					<Button size="sm" variant="ghost" onclick={() => (changingOwner = true)}>Change</Button>
 				{/if}
@@ -107,12 +102,11 @@
 					/>
 				</label>
 			{/if}
-		</section>
+		</Section>
 
-		<section class="grid gap-2">
-			<h3 class="m-0 text-xs font-semibold tracking-wide text-muted uppercase">Shared with</h3>
+		<Section title="Shared with">
 			<ShareList bind:share {dir} {kind} {owner} />
-		</section>
+		</Section>
 
 		{#if endpoints.length > 1}
 			<section class="grid gap-2 rounded-lg border border-border">
@@ -130,7 +124,7 @@
 				</button>
 				{#if perEndpoint}
 					<div class="grid gap-4 border-t border-border px-3 pt-3 pb-3">
-						<p class="m-0 text-xs text-muted">
+						<p class="text-xs text-muted">
 							More or less for one part, e.g. one socket of a power strip. What isn’t set here comes
 							from the device’s sharing. “No access” takes away only that one share: an account
 							still gets what Everyone or its groups have.
@@ -147,7 +141,7 @@
 		{/if}
 
 		{#if note}
-			<p class="m-0 flex gap-2 text-xs text-muted">
+			<p class="flex gap-2 text-xs text-muted">
 				<Info size={14} class="mt-px shrink-0" />{note}
 			</p>
 		{/if}

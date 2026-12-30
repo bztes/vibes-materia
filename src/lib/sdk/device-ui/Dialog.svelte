@@ -98,7 +98,7 @@
 	}
 
 	const dialog = tv({
-		base: 'm-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-card border border-border bg-surface p-0 text-fg shadow-xl backdrop:bg-black/40 backdrop:backdrop-blur-sm max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0',
+		base: 'm-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-card border border-border bg-surface text-fg shadow-xl backdrop:bg-black/40 backdrop:backdrop-blur-sm max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0',
 		variants: { wide: { true: 'max-w-2xl' } }
 	});
 </script>
@@ -117,7 +117,7 @@
 			{/if}
 			{@render actions?.()}
 		</div>
-		<h2 class="m-0 min-w-0 truncate text-center text-base font-semibold">{title}</h2>
+		<h2 class="min-w-0 truncate text-center text-base font-semibold">{title}</h2>
 		{#if submit && onsubmit}
 			<Button variant="primary" type="submit" class="justify-self-end" disabled={submitDisabled}>
 				{submit}

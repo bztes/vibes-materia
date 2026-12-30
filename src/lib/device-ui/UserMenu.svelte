@@ -52,7 +52,7 @@
 	<header
 		class="flex h-9 items-center justify-between gap-3 border-b border-border bg-surface-2/50 px-3 max-sm:hidden"
 	>
-		<h2 class="m-0 truncate text-sm font-medium">{session.user}</h2>
+		<h2 class="truncate text-sm font-medium">{session.user}</h2>
 		<span class="shrink-0 text-xs text-muted">{role}</span>
 	</header>
 	<!-- Keys on an item click it too. -->

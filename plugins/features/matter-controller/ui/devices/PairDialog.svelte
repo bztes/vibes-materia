@@ -14,7 +14,7 @@
 	import Tags from '@lucide/svelte/icons/tags';
 	import Users from '@lucide/svelte/icons/users';
 	import X from '@lucide/svelte/icons/x';
-	import { api, Button, Dialog, errorText, Input, Notice } from '#sdk/device-ui';
+	import { api, Button, Dialog, errorText, Input, Notice, IconTile } from '#sdk/device-ui';
 	import { deviceTags, updateNode, type Node } from '../matter';
 	import { shareEndpoints } from '../parts';
 	import SharePanel from '../sharing/SharePanel.svelte';
@@ -162,11 +162,9 @@
 <!-- A step's heading: an icon in a circle, a title and a line about what to do. -->
 {#snippet hero(Icon: typeof ScanQrCode, title: string, text: string)}
 	<div class="grid justify-items-center gap-2 pt-2 text-center">
-		<span class="grid size-12 place-items-center rounded-full bg-accent-soft text-accent">
-			<Icon size={24} />
-		</span>
-		<h3 class="m-0 text-lg font-semibold">{title}</h3>
-		<p class="m-0 max-w-xs text-sm text-muted">{text}</p>
+		<IconTile size="2xl" round><Icon size={24} /></IconTile>
+		<h3 class="text-lg font-semibold">{title}</h3>
+		<p class="max-w-xs text-sm text-muted">{text}</p>
 	</div>
 {/snippet}
 
@@ -199,8 +197,8 @@
 					</span>
 				</span>
 				<div class="grid gap-2">
-					<h3 class="m-0 text-lg font-semibold">Connecting to the device…</h3>
-					<p class="m-0 max-w-xs text-sm text-muted">
+					<h3 class="text-lg font-semibold">Connecting to the device…</h3>
+					<p class="max-w-xs text-sm text-muted">
 						Keep it close and powered on – this takes up to a minute.
 					</p>
 				</div>
@@ -234,7 +232,7 @@
 					>
 						<X size={18} />
 					</Button>
-					<p class="absolute inset-x-0 bottom-0 m-0 p-3 text-center text-sm text-white">
+					<p class="absolute inset-x-0 bottom-0 p-3 text-center text-sm text-white">
 						Fit the QR code into the frame
 					</p>
 				</div>

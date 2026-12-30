@@ -63,7 +63,7 @@
 						</div>
 					</div>
 				</div>
-				<p class="m-0 text-xs text-muted">
+				<p class="text-xs text-muted">
 					Updates: the hub pulls its own from the app, at its app URL, and sends paired devices
 					theirs over Matter.
 				</p>
@@ -72,7 +72,7 @@
 			<div class="grid gap-4 sm:grid-cols-2">
 				<div class="grid content-start gap-1.5">
 					<span class="text-sm font-medium">Updates</span>
-					<p class="m-0 text-xs text-muted">
+					<p class="text-xs text-muted">
 						Over Matter, from the hub it is paired with – the hub fetches them from the app.
 					</p>
 				</div>
@@ -85,7 +85,7 @@
 						options={link.options.access.map((v) => ({ value: v, label: ACCESS_LABEL[v] }))}
 						onchange={(v) => (config.link.access = v as typeof config.link.access)}
 					/>
-					<p class="m-0 text-xs text-muted">
+					<p class="text-xs text-muted">
 						{link.access === 'tunnel'
 							? 'The device keeps a connection open to the app.'
 							: 'Through the tunnel of its hub – the hub needs its relay on.'}
@@ -94,7 +94,7 @@
 			</div>
 		{/if}
 
-		<p class="m-0 text-xs text-muted">
+		<p class="text-xs text-muted">
 			In the firmware: {compiled.length ? compiled.join(', ') : 'nothing beyond updates'}.
 		</p>
 		{#if scoped.length}<IssueList issues={scoped} compact />{/if}

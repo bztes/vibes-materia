@@ -4,7 +4,18 @@
   widget: one card per group, under the section headings of the studio's device settings.
 -->
 <script lang="ts">
-	import { Button, Checkbox, Input, Notice, Select, Spinner, api, errorText } from '#sdk/device-ui';
+	import {
+		Button,
+		Checkbox,
+		Input,
+		Loading,
+		Notice,
+		Select,
+		api,
+		errorText,
+		Section,
+		SectionCard
+	} from '#sdk/device-ui';
 
 	type Value = string | number | boolean;
 	interface Field {
@@ -221,44 +232,31 @@
 {#if loadError}
 	<Notice tone="err">Couldn't load the settings: {loadError}</Notice>
 {:else if !initial}
-	<div class="flex justify-center py-4"><Spinner /></div>
+	<Loading />
 {:else}
 	<form class="grid gap-6" onsubmit={(e) => (e.preventDefault(), save())}>
 		{#each sections as sec (sec.name)}
-			<section class="grid gap-3">
-				<h2 class="m-0 text-sm font-semibold text-muted">{sec.name}</h2>
+			<Section as="h2" title={sec.name}>
 				<div class="grid gap-4 sm:grid-cols-2">
 					{#each sec.groups as g (g.name)}
 						{const basic = $derived(g.fields.filter((f) => !f.advanced))}
 						{const advanced = $derived(g.fields.filter((f) => f.advanced))}
-						{const head = $derived(`settings-${g.ns}-${g.name}`)}
-						<div
-							role="group"
-							aria-labelledby={head}
-							class="grid min-w-0 content-start gap-3 rounded-card border border-border bg-surface p-4 shadow-card"
-						>
-							<div>
-								<h3
-									id={head}
-									class="m-0 truncate text-xs font-semibold tracking-wide text-muted uppercase"
-								>
-									{g.name}
-								</h3>
-								{#if g.description}<p class="m-0 mt-1 text-xs text-muted">{g.description}</p>{/if}
+						<SectionCard title={g.name} description={g.description}>
+							<div class="grid gap-3">
+								{#each basic as f (f.key)}{@render field(g.ns, f)}{/each}
+								{#if advanced.length}
+									<details class="grid gap-3">
+										<summary class="cursor-pointer text-sm text-muted">Advanced</summary>
+										<div class="mt-3 grid gap-3">
+											{#each advanced as f (f.key)}{@render field(g.ns, f)}{/each}
+										</div>
+									</details>
+								{/if}
 							</div>
-							{#each basic as f (f.key)}{@render field(g.ns, f)}{/each}
-							{#if advanced.length}
-								<details class="grid gap-3">
-									<summary class="cursor-pointer text-sm text-muted">Advanced</summary>
-									<div class="mt-3 grid gap-3">
-										{#each advanced as f (f.key)}{@render field(g.ns, f)}{/each}
-									</div>
-								</details>
-							{/if}
-						</div>
+						</SectionCard>
 					{/each}
 				</div>
-			</section>
+			</Section>
 		{/each}
 
 		{#if message}<Notice tone={message.tone}>{message.text}</Notice>{/if}

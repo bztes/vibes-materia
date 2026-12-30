@@ -29,7 +29,7 @@
 </script>
 
 <div class="grid gap-4">
-	<p class="m-0 text-sm text-muted">
+	<p class="text-sm text-muted">
 		For your safety, confirm it’s you first. You won’t be asked again for 10 minutes.
 	</p>
 

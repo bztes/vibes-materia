@@ -61,14 +61,14 @@
 						/>
 					</Field>
 				</div>
-				<p class="m-0 text-xs text-muted">
+				<p class="text-xs text-muted">
 					Part of the firmware. Pairing codes are per device – on each device’s page.
 				</p>
 			</div>
 		</Card>
 	{/if}
 
-	<Card title="Manage" tone="err">
+	<Card title="Manage" danger>
 		<div class="divide-y divide-border">
 			<ManageAction
 				title="Duplicate firmware"

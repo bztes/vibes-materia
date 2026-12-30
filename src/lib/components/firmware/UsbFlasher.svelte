@@ -172,7 +172,7 @@
 			</div>
 			<p
 				class={[
-					'm-0 text-sm',
+					'text-sm',
 					status === 'error' ? 'text-err' : status === 'done' ? 'text-ok' : 'text-muted'
 				]}
 			>

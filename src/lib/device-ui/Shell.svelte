@@ -19,6 +19,7 @@
 		Card,
 		MenuItem,
 		Notice,
+		Panel,
 		Popover,
 		PopupHost,
 		api,
@@ -197,7 +198,7 @@
 		aria-label={page.title}
 		title={page.title}
 		class={[
-			'grid h-11 w-14 place-items-center rounded-full font-semibold no-underline transition-colors',
+			'grid h-11 w-14 place-items-center rounded-full font-semibold transition-colors',
 			here ? 'bg-accent-soft text-accent' : 'text-muted active:bg-surface-2'
 		]}
 	>
@@ -214,16 +215,13 @@
 	<header class="shrink-0 border-b border-border bg-surface">
 		<div class="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4 md:px-6">
 			<div class="flex min-w-0 flex-1 items-center gap-2">
-				<a
-					href="#/"
-					class={['shrink-0 font-semibold text-fg no-underline', titled && 'max-md:hidden']}
-				>
+				<a href="#/" class={['shrink-0 font-semibold text-fg', titled && 'max-md:hidden']}>
 					{name}
 				</a>
 				{#if titled}
 					<h1
 						class={[
-							'm-0 flex min-w-0 items-center gap-2 text-base font-semibold',
+							'flex min-w-0 items-center gap-2 text-base font-semibold',
 							tabbed && 'md:hidden'
 						]}
 					>
@@ -244,7 +242,7 @@
 							href="#{page.path}"
 							aria-current={here ? 'page' : undefined}
 							class={[
-								'rounded-full px-4 py-1.5 text-sm font-medium whitespace-nowrap no-underline',
+								'rounded-full px-4 py-1.5 text-sm font-medium whitespace-nowrap',
 								here ? 'bg-surface text-fg shadow-card' : 'text-muted hover:text-fg'
 							]}
 						>
@@ -278,9 +276,7 @@
 						<Notice tone="warn">Can’t reach the device – trying again…</Notice>
 					</div>
 				{:else if authed === false}
-					<div
-						class="mx-auto mt-12 grid max-w-xs gap-5 rounded-card border border-border bg-surface p-6 shadow-card"
-					>
+					<Panel as="div" class="mx-auto mt-12 grid max-w-xs gap-5 p-6">
 						{#if accounts}
 							<LinkLogin {name} login={linkLogin} />
 							<div class="flex items-center gap-3 text-xs text-muted">
@@ -290,11 +286,11 @@
 						{/if}
 						<form class="grid gap-3" onsubmit={login}>
 							{#if accounts}
-								<h2 class="m-0 text-sm font-semibold">Log in as admin</h2>
+								<h2 class="text-sm font-semibold">Log in as admin</h2>
 							{:else}
-								<h1 class="m-0 text-lg font-semibold">Log in</h1>
+								<h1 class="text-lg font-semibold">Log in</h1>
 							{/if}
-							<p class="m-0 text-sm text-muted">
+							<p class="text-sm text-muted">
 								The password is set in the app under the {accounts ? 'hub' : 'device'}’s settings.
 							</p>
 							<input type="text" autocomplete="username" value="admin" hidden readonly />
@@ -307,12 +303,12 @@
 								class="h-10"
 								bind:value={password}
 							/>
-							{#if loginError}<p class="m-0 text-sm text-err" role="alert">{loginError}</p>{/if}
+							{#if loginError}<p class="text-sm text-err" role="alert">{loginError}</p>{/if}
 							<Button variant={accounts ? 'secondary' : 'primary'} type="submit" class="h-10">
 								Log in
 							</Button>
 						</form>
-					</div>
+					</Panel>
 				{:else if authed && onAccount}
 					<AccountPage {name} {accounts} onlogout={logout} />
 				{:else if authed}
@@ -326,7 +322,7 @@
 									href="#{current?.path}/{slug(t)}"
 									aria-current={t === tab ? 'page' : undefined}
 									class={[
-										'rounded-md px-3 py-1.5 text-sm whitespace-nowrap no-underline',
+										'rounded-md px-3 py-1.5 text-sm whitespace-nowrap',
 										t === tab
 											? 'bg-accent-soft font-medium text-accent'
 											: 'text-muted hover:bg-surface-2 hover:text-fg'

@@ -20,7 +20,10 @@
 		Input,
 		Notice,
 		Segmented,
-		Toggle
+		Toggle,
+		ItemText,
+		SectionTitle,
+		Section
 	} from '#sdk/device-ui';
 	import type { Snippet } from 'svelte';
 	import { kelvin, WARMTH_TRACK } from '../actions';
@@ -41,7 +44,7 @@
 		type Scene
 	} from '../automations';
 	import type { Choice } from '../parts';
-	import { list, optionRow, sectionTitle } from './styles';
+	import { list, optionRow } from './styles';
 
 	let {
 		targets,
@@ -220,7 +223,7 @@
 			{#if set}
 				{@render range()}
 			{:else}
-				<p class="m-0 text-sm text-muted">Stays as it is.</p>
+				<p class="text-sm text-muted">Stays as it is.</p>
 			{/if}
 		</div>
 	</div>
@@ -234,8 +237,7 @@
 				hint="Each starts as it is now – adjust it afterwards."
 			/>
 			{#each groups as g, i (i)}
-				<section class="grid gap-1.5">
-					{#if g.label}<h4 class={sectionTitle}>{g.label}</h4>{/if}
+				<Section as="h4" title={g.label}>
 					<div class={list}>
 						{#each g.options as o (o.value)}
 							{const on = $derived(picked.has(o.value))}
@@ -255,16 +257,11 @@
 								>
 									{#if on}<Check size={14} strokeWidth={3} />{/if}
 								</span>
-								<span class="grid min-w-0 flex-1 gap-0.5">
-									<span class="truncate text-sm font-medium">{o.label}</span>
-									{#if o.description}<span class="truncate text-xs text-muted">
-											{o.description}
-										</span>{/if}
-								</span>
+								<ItemText name={o.label} detail={o.description} />
 							</button>
 						{/each}
 					</div>
-				</section>
+				</Section>
 			{/each}
 		{:else if screen === 'device' && row}
 			{const ep = $derived(epOf(row.key))}
@@ -330,12 +327,11 @@
 
 		{#if screen === 'overview'}
 			<label class="grid gap-1.5">
-				<span class={sectionTitle}>Name</span>
+				<SectionTitle as="span">Name</SectionTitle>
 				<Input maxlength={31} bind:value={name} placeholder="e.g. Movie night" required />
 			</label>
 
-			<section class="grid gap-1.5">
-				<h3 class={sectionTitle}>Devices</h3>
+			<Section title="Devices">
 				<div class={list}>
 					{#each rows as r (r.key)}
 						<NavRow
@@ -349,7 +345,7 @@
 						{rows.length ? 'Add or remove devices' : 'Add devices'}
 					</AddRow>
 				</div>
-			</section>
+			</Section>
 
 			{#if editing}
 				<div class={list}>

@@ -3,7 +3,7 @@
 
 	/** Preformatted text; `terminal` for logs and shell commands. */
 	export const codeBlock = tv({
-		base: 'm-0 overflow-auto rounded-lg p-3 font-mono text-xs leading-relaxed',
+		base: 'overflow-auto rounded-lg p-3 font-mono text-xs leading-relaxed',
 		variants: {
 			tone: {
 				plain: 'bg-surface-2 text-fg',

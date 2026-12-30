@@ -24,7 +24,7 @@
 <div class="grid content-start gap-1.5">
 	<label for={id} class="text-sm font-medium">{label}{@render extra?.()}</label>
 	{@render children()}
-	{#if error}<p class="m-0 text-xs text-err">{error}</p>
-	{:else if warning}<p class="m-0 text-xs text-warn">{warning}</p>
-	{:else if help}<p class="m-0 text-xs text-muted">{help}</p>{/if}
+	{#if error}<p class="text-xs text-err">{error}</p>
+	{:else if warning}<p class="text-xs text-warn">{warning}</p>
+	{:else if help}<p class="text-xs text-muted">{help}</p>{/if}
 </div>

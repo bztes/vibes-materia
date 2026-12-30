@@ -32,7 +32,7 @@
 	onclose={() => (open = false)}
 	onclick={(e) => e.target === dialog && (open = false)}
 	class={[
-		'm-auto w-[calc(100%-2rem)] rounded-card border border-border bg-surface p-0 text-fg shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-sm max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:open:flex max-sm:open:flex-col',
+		'm-auto w-[calc(100%-2rem)] rounded-card border border-border bg-surface text-fg shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-sm max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:open:flex max-sm:open:flex-col',
 		wide ? 'max-w-3xl' : 'max-w-lg'
 	]}
 >
@@ -41,7 +41,7 @@
 			class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-border bg-surface-2/50 px-2 py-2"
 		>
 			<span></span>
-			<h2 class="m-0 min-w-0 truncate text-center text-base font-semibold">{title}</h2>
+			<h2 class="min-w-0 truncate text-center text-base font-semibold">{title}</h2>
 			<Button
 				variant="ghost"
 				size="icon"

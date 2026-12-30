@@ -6,7 +6,7 @@
 <script lang="ts">
 	import Globe from '@lucide/svelte/icons/globe';
 	import X from '@lucide/svelte/icons/x';
-	import { Avatar, Button, Select } from '#sdk/device-ui';
+	import { Avatar, Button, Select, IconTile, ItemText } from '#sdk/device-ui';
 	import {
 		groupNames,
 		LEVEL_INFO,
@@ -135,17 +135,14 @@
 			onchange={() => add(picking)}
 		/>
 	{:else if !dir}
-		<p class="m-0 text-sm text-muted">Loading accounts…</p>
+		<p class="text-sm text-muted">Loading accounts…</p>
 	{/if}
 
-	<ul class="m-0 grid list-none gap-0 divide-y divide-border/70 p-0">
+	<ul class="grid gap-0 divide-y divide-border/70">
 		{#each rows as p (p.key)}
 			<li class="flex items-center gap-3 py-2">
 				<Avatar name={p.name} size={compact ? 'sm' : 'md'} group={p.kind === 'group'} />
-				<span class="grid min-w-0 flex-1">
-					<span class="truncate text-sm font-medium">{p.name}</span>
-					{#if !compact}<span class="truncate text-xs text-muted">{subtitle(p)}</span>{/if}
-				</span>
+				<ItemText name={p.name} detail={compact ? undefined : subtitle(p)} />
 				<div class={compact ? 'w-32' : 'w-36 sm:w-40'}>
 					<Select
 						size="sm"
@@ -167,21 +164,10 @@
 			</li>
 		{/each}
 		<li class="flex items-center gap-3 py-2">
-			<span
-				class={[
-					'grid shrink-0 place-items-center rounded-full bg-surface-2 text-muted',
-					compact ? 'size-7' : 'size-9'
-				]}
-				aria-hidden="true"
-			>
+			<IconTile tone="neutral" size={compact ? 'xs' : 'md'} round>
 				<Globe size={compact ? 14 : 16} />
-			</span>
-			<span class="grid min-w-0 flex-1">
-				<span class="truncate text-sm font-medium">Everyone</span>
-				{#if !compact}<span class="truncate text-xs text-muted">
-						Every account of this hub
-					</span>{/if}
-			</span>
+			</IconTile>
+			<ItemText name="Everyone" detail={compact ? undefined : 'Every account of this hub'} />
 			<div class={compact ? 'w-32' : 'w-36 sm:w-40'}>
 				<Select
 					size="sm"

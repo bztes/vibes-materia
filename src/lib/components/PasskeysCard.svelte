@@ -82,7 +82,7 @@
 			</Notice>
 		</div>
 	{/if}
-	<ul class="m-0 list-none divide-y divide-border p-0">
+	<ul class="divide-y divide-border">
 		{#each passkeys as passkey (passkey.id)}
 			<li class="flex items-center gap-3 px-5 py-3">
 				<Fingerprint size={16} class="shrink-0 text-muted" />
@@ -136,20 +136,18 @@
 			}}
 		>
 			{#if manager.confirm === 'done'}
-				<p class="m-0 flex items-center gap-2 text-sm text-ok">
+				<p class="flex items-center gap-2 text-sm text-ok">
 					<CircleCheck size={16} /> Confirmed. Now {current.kind === 'add' ? 'add' : 'remove'} the passkey.
 				</p>
 			{/if}
 			{#if current.kind === 'remove'}
-				<p class="m-0 text-sm text-muted">
+				<p class="text-sm text-muted">
 					You can no longer sign in with <strong class="text-fg">{current.passkey.name}</strong>.
 					Sign-in links still work.
 				</p>
 			{:else}
 				{#if current.kind === 'add'}
-					<p class="m-0 text-sm text-muted">
-						Your browser or password manager asks where to save it.
-					</p>
+					<p class="text-sm text-muted">Your browser or password manager asks where to save it.</p>
 				{/if}
 				<Field label="Name" id="passkey-name" help="To tell your passkeys apart.">
 					<Input id="passkey-name" bind:value={name} maxlength={60} required />

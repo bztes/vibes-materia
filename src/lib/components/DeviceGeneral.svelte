@@ -88,173 +88,163 @@
 	}
 </script>
 
-<div class="grid gap-8">
+<div class="grid gap-6">
 	{#if error}<Notice tone="err">{error}</Notice>{/if}
 
-	<section class="grid gap-3">
-		<h2 class="m-0 text-sm font-semibold text-muted">Device</h2>
-		<div class="grid gap-6 lg:grid-cols-2">
-			<Card title="Identity">
-				<div class="grid gap-4">
-					<Field label="Name" id="name" help="Shown in this app and as node label in Matter apps.">
-						<Input id="name" maxlength={48} bind:value={name} />
-					</Field>
-					{#if locations.length}<Field
-							label="Location"
-							id="location"
-							help={device.kind === 'hub'
-								? 'Devices of other locations stop using it for updates.'
-								: 'Moving it drops a hub of another location. Its Wi-Fi comes from the location unless set here.'}
-						>
-							<Select
-								id="location"
-								value={device.location?.id ?? ''}
-								onchange={(e) =>
-									run(() =>
-										moveDevice({ id: device.id, locationId: e.currentTarget.value || null })
-									)}
-							>
-								{#each locations as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
-								<option value="">No location</option>
-							</Select>
-						</Field>{/if}
-				</div>
-			</Card>
-
-			<Card
-				title="REST API"
-				description="The token for its REST API; the device also uses it for update pulls and reports to the app."
-			>
-				<div class="grid gap-4">
-					<Field
-						label="API token"
-						id="token"
-						help={device.tokenPending
-							? 'Rotated: the device keeps the old token until it gets its new settings (sent from Device settings or with a USB flash).'
-							: 'Send it as bearer token.'}
-					>
-						<div class="flex items-center gap-2">
-							<Code
-								class="min-w-0 flex-1 truncate rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs"
-							>
-								{showToken ? device.apiToken : '•'.repeat(32)}
-							</Code>
-							<Button
-								size="icon"
-								variant="ghost"
-								aria-label="Show token"
-								onclick={() => (showToken = !showToken)}
-							>
-								{#if showToken}<EyeOff size={16} />{:else}<Eye size={16} />{/if}
-							</Button>
-							<CopyButton text={device.apiToken} label="Copy token" />
-						</div>
-					</Field>
-					<div>
-						<Button size="sm" variant="ghost" onclick={rotate}>
-							<RefreshCw size={14} />Rotate token
-						</Button>
-					</div>
-					{#if rotated}<p class="m-0 text-xs text-muted">{rotated}</p>{/if}
-				</div>
-			</Card>
-		</div>
-	</section>
-
-	<section class="grid gap-3">
-		<h2 class="m-0 text-sm font-semibold text-muted">App link</h2>
-		<Card
-			title="App link"
-			description="How this {device.kind === 'hub'
-				? 'hub'
-				: 'device'} talks to the app – chosen in its firmware, the addresses here."
-		>
-			<div class="grid gap-5">
-				<LinkDiagram
-					kind={device.kind}
-					{link}
-					{thread}
-					name={name || device.name}
-					hub={device.hub?.name ?? null}
-					app={appHost}
-				/>
-
-				{#if device.kind !== 'hub'}
-					<Field
-						label="Hub"
-						id="hub"
-						help="Its updates come from this hub over Matter – pair it with this hub.{link.viaHub
-							? ' The app reaches it through the hub’s relay (it must be on).'
-							: ''}"
+	<div class="grid gap-6 lg:grid-cols-2">
+		<Card title="Identity">
+			<div class="grid gap-4">
+				<Field label="Name" id="name" help="Shown in this app and as node label in Matter apps.">
+					<Input id="name" maxlength={48} bind:value={name} />
+				</Field>
+				{#if locations.length}<Field
+						label="Location"
+						id="location"
+						help={device.kind === 'hub'
+							? 'Devices of other locations stop using it for updates.'
+							: 'Moving it drops a hub of another location. Its Wi-Fi comes from the location unless set here.'}
 					>
 						<Select
-							id="hub"
-							value={device.hub?.id ?? ''}
+							id="location"
+							value={device.location?.id ?? ''}
 							onchange={(e) =>
-								run(() =>
-									updateDeviceSettings({ id: device.id, hubId: e.currentTarget.value || null })
-								)}
+								run(() => moveDevice({ id: device.id, locationId: e.currentTarget.value || null }))}
 						>
-							<option value="">— none —</option>
-							{#each hubs as h (h.id)}<option value={h.id}>{h.name}</option>{/each}
+							{#each locations as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
+							<option value="">No location</option>
 						</Select>
-					</Field>
-					{#if !hubs.length}<Notice tone="warn">
-							Create a hub{device.location ? ` in ${device.location.name}` : ''} with its relay on.
-						</Notice>{:else if !device.hub}<Notice tone="warn">Pick its hub.</Notice>{/if}
-				{/if}
+					</Field>{/if}
+			</div>
+		</Card>
 
-				{#if reachable}
-					<div class="flex flex-wrap items-center gap-2 text-sm">
-						<Badge tone={device.connectedSince ? 'ok' : 'warn'}>
-							{device.connectedSince
-								? device.connectedVia === 'hub'
-									? 'through its hub'
-									: 'connected'
-								: 'offline'}
-						</Badge>
-						{#if probe}<Badge tone={probe.online ? 'ok' : 'err'}>
-								{probe.online ? 'answers' : 'no answer'}
-							</Badge>{/if}
-						{#if device.connectedSince}<span class="text-xs text-muted">
-								{device.connectedVia === 'hub' ? 'Its hub connected' : 'Connected'}
-								{relativeTime(device.connectedSince)}
-							</span>{/if}
-						<Button
-							variant="ghost"
-							class="ml-auto"
-							disabled={!device.connectedSince}
-							onclick={() => run(async () => (probe = await probeDevice(device.id)))}
+		<Card
+			title="REST API"
+			description="The token for its REST API; the device also uses it for update pulls and reports to the app."
+		>
+			<div class="grid gap-4">
+				<Field
+					label="API token"
+					id="token"
+					help={device.tokenPending
+						? 'Rotated: the device keeps the old token until it gets its new settings (sent from Device settings or with a USB flash).'
+						: 'Send it as bearer token.'}
+				>
+					<div class="flex items-center gap-2">
+						<Code
+							class="min-w-0 flex-1 truncate rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs"
 						>
-							Test
+							{showToken ? device.apiToken : '•'.repeat(32)}
+						</Code>
+						<Button
+							size="icon"
+							variant="ghost"
+							aria-label="Show token"
+							onclick={() => (showToken = !showToken)}
+						>
+							{#if showToken}<EyeOff size={16} />{:else}<Eye size={16} />{/if}
 						</Button>
+						<CopyButton text={device.apiToken} label="Copy token" />
 					</div>
-				{:else}
-					<p class="m-0 text-sm text-muted">
-						The app can’t reach this hub: its tunnel is off in the firmware.
-					</p>
-				{/if}
-				<p class="m-0 text-xs text-muted">Last report {relativeTime(device.lastSeenAt)}</p>
+				</Field>
+				<div>
+					<Button size="sm" variant="ghost" onclick={rotate}>
+						<RefreshCw size={14} />Rotate token
+					</Button>
+				</div>
+				{#if rotated}<p class="text-xs text-muted">{rotated}</p>{/if}
 			</div>
 		</Card>
-	</section>
+	</div>
 
-	<section>
-		<Card title="Manage" tone="err">
-			<div class="divide-y divide-border">
-				<ManageAction
-					title="Delete device"
-					description="Removes it from this app, with its own values and API token. Its firmware stays."
-					label="Delete device…"
-					variant="danger"
-					confirm="Delete “{device.name}”? This can’t be undone."
-					onaction={() =>
-						run(async () => {
-							await deleteDevice(device.id);
-							await goto(path('/(app)'));
-						})}
-				/>
-			</div>
-		</Card>
-	</section>
+	<Card
+		title="App link"
+		description="How this {device.kind === 'hub'
+			? 'hub'
+			: 'device'} talks to the app – chosen in its firmware, the addresses here."
+	>
+		<div class="grid gap-5">
+			<LinkDiagram
+				kind={device.kind}
+				{link}
+				{thread}
+				name={name || device.name}
+				hub={device.hub?.name ?? null}
+				app={appHost}
+			/>
+
+			{#if device.kind !== 'hub'}
+				<Field
+					label="Hub"
+					id="hub"
+					help="Its updates come from this hub over Matter – pair it with this hub.{link.viaHub
+						? ' The app reaches it through the hub’s relay (it must be on).'
+						: ''}"
+				>
+					<Select
+						id="hub"
+						value={device.hub?.id ?? ''}
+						onchange={(e) =>
+							run(() =>
+								updateDeviceSettings({ id: device.id, hubId: e.currentTarget.value || null })
+							)}
+					>
+						<option value="">— none —</option>
+						{#each hubs as h (h.id)}<option value={h.id}>{h.name}</option>{/each}
+					</Select>
+				</Field>
+				{#if !hubs.length}<Notice tone="warn">
+						Create a hub{device.location ? ` in ${device.location.name}` : ''} with its relay on.
+					</Notice>{:else if !device.hub}<Notice tone="warn">Pick its hub.</Notice>{/if}
+			{/if}
+
+			{#if reachable}
+				<div class="flex flex-wrap items-center gap-2 text-sm">
+					<Badge tone={device.connectedSince ? 'ok' : 'warn'}>
+						{device.connectedSince
+							? device.connectedVia === 'hub'
+								? 'through its hub'
+								: 'connected'
+							: 'offline'}
+					</Badge>
+					{#if probe}<Badge tone={probe.online ? 'ok' : 'err'}>
+							{probe.online ? 'answers' : 'no answer'}
+						</Badge>{/if}
+					{#if device.connectedSince}<span class="text-xs text-muted">
+							{device.connectedVia === 'hub' ? 'Its hub connected' : 'Connected'}
+							{relativeTime(device.connectedSince)}
+						</span>{/if}
+					<Button
+						variant="ghost"
+						class="ml-auto"
+						disabled={!device.connectedSince}
+						onclick={() => run(async () => (probe = await probeDevice(device.id)))}
+					>
+						Test
+					</Button>
+				</div>
+			{:else}
+				<p class="text-sm text-muted">
+					The app can’t reach this hub: its tunnel is off in the firmware.
+				</p>
+			{/if}
+			<p class="text-xs text-muted">Last report {relativeTime(device.lastSeenAt)}</p>
+		</div>
+	</Card>
+
+	<Card title="Manage" danger>
+		<div class="divide-y divide-border">
+			<ManageAction
+				title="Delete device"
+				description="Removes it from this app, with its own values and API token. Its firmware stays."
+				label="Delete device…"
+				variant="danger"
+				confirm="Delete “{device.name}”? This can’t be undone."
+				onaction={() =>
+					run(async () => {
+						await deleteDevice(device.id);
+						await goto(path('/(app)'));
+					})}
+			/>
+		</div>
+	</Card>
 </div>

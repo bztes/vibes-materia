@@ -5,10 +5,10 @@
 -->
 <script lang="ts">
 	import Check from '@lucide/svelte/icons/check';
-	import type { SelectGroup } from '#sdk/device-ui';
+	import { ItemText, Section, type SelectGroup } from '#sdk/device-ui';
 	import { untrack } from 'svelte';
 	import NavRow from './NavRow.svelte';
-	import { list, optionRow, sectionTitle } from './styles';
+	import { list, optionRow } from './styles';
 
 	let {
 		groups,
@@ -35,19 +35,14 @@
 
 {#snippet option(o: Option, on: boolean)}
 	{const d = $derived(detail(o))}
-	<span class="grid min-w-0 flex-1 gap-0.5">
-		<span class="truncate text-sm font-medium">{o.label}</span>
-		{#if o.warning}<span class="truncate text-xs text-warn">{o.warning}</span>
-		{:else if d}<span class="truncate text-xs text-muted">{d}</span>{/if}
-	</span>
+	<ItemText name={o.label} detail={o.warning ?? d} warn={!!o.warning} />
 	{#if on}<Check size={18} class="shrink-0 text-accent" />{/if}
 {/snippet}
 
 {#if open}
 	<div class="grid gap-4" role="radiogroup" aria-label={label}>
 		{#each groups as g, i (i)}
-			<section class="grid gap-1.5">
-				{#if g.label}<h4 class={sectionTitle}>{g.label}</h4>{/if}
+			<Section as="h4" title={g.label}>
 				<div class={list}>
 					{#each g.options as o (o.value)}
 						{const on = $derived(o.value === value)}
@@ -62,7 +57,7 @@
 						</button>
 					{/each}
 				</div>
-			</section>
+			</Section>
 		{/each}
 	</div>
 {:else if picked}

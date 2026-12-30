@@ -6,6 +6,7 @@
 	import PasskeysCard from '#lib/components/PasskeysCard.svelte';
 	import { getMe, updateAccount } from '#lib/remote/auth.remote.ts';
 	import { exportMySetup, importMySetup } from '#lib/remote/setup.remote.ts';
+	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { Button, Card, Dialog, Field, Input, Notice } from '#lib/ui/index.ts';
 	import { downloadSetup, importedText, pickSetupFile } from '#lib/ui/setup-file.ts';
 
@@ -44,11 +45,7 @@
 
 <svelte:head><title>Settings – Materia</title></svelte:head>
 
-<div class="border-b border-border bg-surface">
-	<div class="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-		<h1 class="m-0 text-xl font-semibold tracking-tight">Settings</h1>
-	</div>
-</div>
+<PageHeader title="Settings" />
 
 <div class="mx-auto grid max-w-7xl gap-6 px-4 py-6 sm:px-6">
 	{#if me}
@@ -102,7 +99,7 @@
 			<Button disabled={busy} onclick={exportSetup}><Download size={15} />Export</Button>
 			<Button disabled={busy} onclick={importSetup}><Upload size={15} />Import</Button>
 		</div>
-		<p class="mt-3 mb-0 text-xs text-muted">
+		<p class="mt-3 text-xs text-muted">
 			The file holds the devices’ tokens – keep it private. Import adds to your account; the devices
 			keep their tokens. To have them talk to this server, build and install their firmwares from
 			here.

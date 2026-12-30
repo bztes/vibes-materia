@@ -1,7 +1,7 @@
 <!-- One value large, for a popup (the chart fills its height on mobile): the time range and current value, the chart with every bucket, its stats and a link to the device's history below. -->
 <script lang="ts">
 	import ChartLine from '@lucide/svelte/icons/chart-line';
-	import { Notice, Spinner, Stat } from '#sdk/device-ui';
+	import { Loading, Notice, Spinner, Stat } from '#sdk/device-ui';
 	import Chart from './Chart.svelte';
 	import RangePicker from './RangePicker.svelte';
 	import { catalog, loadCatalog } from './catalog.svelte';
@@ -52,7 +52,7 @@
 {#if catalog.error && !catalog.current}
 	<Notice tone="err">{catalog.error}</Notice>
 {:else if catalog.current === undefined}
-	<div class="flex justify-center py-10"><Spinner /></div>
+	<Loading />
 {:else if !series}
 	<Notice>This value has no history.</Notice>
 {:else}
@@ -99,7 +99,7 @@
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a hash route of the device web interface -->
 		<a
 			href="#/history?{new URLSearchParams({ device: id })}"
-			class="mx-auto mt-4 flex w-fit items-center gap-1.5 text-sm text-accent no-underline hover:underline"
+			class="mx-auto mt-4 flex w-fit items-center gap-1.5 text-sm text-accent hover:underline"
 		>
 			<ChartLine size={15} class="shrink-0" />All values of this device
 		</a>

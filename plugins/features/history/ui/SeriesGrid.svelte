@@ -1,6 +1,6 @@
 <!-- Small charts of several values of a device, loaded in one request; hovering one shows the time in all. -->
 <script lang="ts">
-	import { Notice, Spinner } from '#sdk/device-ui';
+	import { Notice, Panel, Spinner } from '#sdk/device-ui';
 	import Chart from './Chart.svelte';
 	import { stats, valueText } from './kinds';
 	import { Loaded } from './load.svelte';
@@ -53,7 +53,7 @@
 			{const key = $derived(seriesKey(s))}
 			{const points = $derived(load.data?.get(key) ?? [])}
 			{const stat = $derived(stats(s, points, load.shown.from, load.shown.to).find((x) => x.main))}
-			<section class="min-w-0 rounded-card border border-border bg-surface p-3 shadow-card">
+			<Panel class="min-w-0 p-3">
 				<button
 					type="button"
 					class="mb-2 flex w-full min-w-0 cursor-pointer items-baseline gap-2 rounded text-left hover:text-accent"
@@ -77,7 +77,7 @@
 				<div class="mt-2 min-h-6 truncate border-t border-border pt-2 text-xs text-muted">
 					{#if stat?.value}{stat.label} {stat.value}{/if}
 				</div>
-			</section>
+			</Panel>
 		{/each}
 	</div>
 {/if}

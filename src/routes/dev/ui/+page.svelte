@@ -94,16 +94,16 @@
 		id="dev-ui-menu"
 		popover="auto"
 		bind:this={menu}
-		class="fixed inset-auto bottom-18 left-4 m-0 max-h-[calc(100dvh-6rem)] w-64 overflow-y-auto rounded-card border border-border bg-surface p-4 text-sm text-fg shadow-popover"
+		class="fixed inset-auto bottom-18 left-4 max-h-[calc(100dvh-6rem)] w-64 overflow-y-auto rounded-card border border-border bg-surface p-4 text-sm text-fg shadow-popover"
 	>
 		<div class="mb-1 font-semibold">Device UI components</div>
-		<p class="mt-0 mb-3 text-xs text-muted">
+		<p class="mb-3 text-xs text-muted">
 			Hidden developer view. API calls are mocked from each <Code>stories.ts</Code>.
 		</p>
 		<a
 			href="{resolve('/dev/ui')}?story=shell"
 			class={[
-				'mb-3 block rounded-md px-2 py-1.5 font-medium no-underline',
+				'mb-3 block rounded-md px-2 py-1.5 font-medium',
 				shell ? 'bg-accent-soft text-accent' : 'text-fg hover:bg-surface-2'
 			]}
 		>
@@ -116,7 +116,7 @@
 				<a
 					href={link(dir, s.name)}
 					class={[
-						'block rounded-md px-2 py-1 no-underline',
+						'block rounded-md px-2 py-1',
 						s === story ? 'bg-accent-soft font-medium text-accent' : 'text-fg hover:bg-surface-2'
 					]}
 				>

@@ -17,11 +17,11 @@
 {#if link.sent}
 	<CheckInbox via={link.sent} onback={link.reset} />
 {:else}
-	<h1 class="mt-0 mb-1 text-lg font-semibold">
+	<h1 class="mb-1 text-lg font-semibold">
 		{status.first ? 'Create the admin account' : 'Create an account'}
 	</h1>
 	{#if !status.first}
-		<p class="mt-0 mb-4 text-sm text-muted">
+		<p class="mb-4 text-sm text-muted">
 			We email you a sign-in link. Add a passkey next to sign in without one.
 		</p>
 	{/if}
@@ -42,12 +42,12 @@
 			{#each signUp.fields
 				.allIssues()
 				?.filter((i) => !i.path?.length) ?? [] as issue (issue.message)}
-				<p class="m-0 text-sm text-err">{issue.message}</p>
+				<p class="text-sm text-err">{issue.message}</p>
 			{/each}
 			<Button type="submit" variant="primary" disabled={!!signUp.pending}>Create account</Button>
 		</form>
 	{/if}
-	<p class="mt-4 mb-0 text-center text-sm text-muted">
+	<p class="mt-4 text-center text-sm text-muted">
 		Have an account? <a href={resolve('/(auth)/login')}>Sign in</a>
 	</p>
 {/if}

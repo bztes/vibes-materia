@@ -36,8 +36,8 @@
 
 {#if status.first}
 	{const { name, email: newEmail } = $derived(signUp.fields)}
-	<h1 class="mt-0 mb-1 text-lg font-semibold">Create the admin account</h1>
-	<p class="mt-0 mb-4 text-sm text-muted">
+	<h1 class="mb-1 text-lg font-semibold">Create the admin account</h1>
+	<p class="mb-4 text-sm text-muted">
 		There’s no account yet. This one manages users and build runners; sign-up closes after it.
 	</p>
 	<form {...signUp} class="grid gap-4">
@@ -58,7 +58,7 @@
 			/>
 		</Field>
 		{#each signUp.fields.allIssues()?.filter((i) => !i.path?.length) ?? [] as issue (issue.message)}
-			<p class="m-0 text-sm text-err">{issue.message}</p>
+			<p class="text-sm text-err">{issue.message}</p>
 		{/each}
 		<Button type="submit" variant="primary" disabled={!!signUp.pending}>
 			Create admin account
@@ -67,7 +67,7 @@
 {:else if link.sent}
 	<CheckInbox via={link.sent} onback={link.reset} />
 {:else}
-	<h1 class="mt-0 mb-5 text-lg font-semibold">Sign in</h1>
+	<h1 class="mb-5 text-lg font-semibold">Sign in</h1>
 	<form {...requestLoginLink} class="grid gap-4">
 		<input {...requestLoginLink.fields.to.as('hidden', to)} />
 		<Field label="Email" id="email" error={username.issues()?.[0]?.message}>
@@ -82,7 +82,7 @@
 		{#each requestLoginLink.fields
 			.allIssues()
 			?.filter((i) => !i.path?.length) ?? [] as issue (issue.message)}
-			<p class="m-0 text-sm text-err">{issue.message}</p>
+			<p class="text-sm text-err">{issue.message}</p>
 		{/each}
 		<Button type="submit" variant="primary" disabled={!!requestLoginLink.pending}>
 			<Mail size={15} />Email me a sign-in link
@@ -97,7 +97,7 @@
 		</div>
 	{/if}
 	{#if status.open}
-		<p class="mt-4 mb-0 text-center text-sm text-muted">
+		<p class="mt-4 text-center text-sm text-muted">
 			No account? <a href={resolve('/(auth)/signup')}>Create one</a>
 		</p>
 	{/if}

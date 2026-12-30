@@ -36,12 +36,11 @@ export const durationDial = {
 		return [`${Math.floor(v / 60)} h`, m ? `${m} min` : ''];
 	}
 };
-export const hint = 'm-0 text-xs text-muted';
+export const hint = 'text-xs text-muted';
 
-/** The overview of a dialog with screens: lines (NavRow) in a list, under a section title. */
+/** The overview of a dialog with screens: lines (NavRow) in a list, under a `SectionTitle`. */
 export const list =
 	'grid divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface';
-export const sectionTitle = 'm-0 px-1 text-xs font-semibold tracking-wide text-muted uppercase';
 /** An option in a list, tapped to pick it (`on`: picked). */
 export const optionRow = (on: boolean) => [
 	'flex min-h-12 w-full cursor-pointer items-center gap-3 px-3 py-2 text-left transition-colors disabled:cursor-default disabled:opacity-50',

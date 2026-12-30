@@ -5,6 +5,7 @@
 	import Users from '@lucide/svelte/icons/users';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
+	import PageHeader from '#lib/components/PageHeader.svelte';
 	import SmtpCard from '#lib/components/SmtpCard.svelte';
 	import { getMe } from '#lib/remote/auth.remote.ts';
 	import {
@@ -36,7 +37,6 @@
 		Notice,
 		relativeTime,
 		Select,
-		Tabs,
 		Toggle
 	} from '#lib/ui/index.ts';
 	import { downloadSetup, importedText, pickSetupFile } from '#lib/ui/setup-file.ts';
@@ -146,12 +146,7 @@
 
 <svelte:head><title>Admin – Materia</title></svelte:head>
 
-<div class="border-b border-border bg-surface">
-	<div class="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
-		<h1 class="m-0 text-xl font-semibold tracking-tight">Administration</h1>
-		<div class="mt-4"><Tabs {tabs} current={tab} /></div>
-	</div>
-</div>
+<PageHeader title="Administration" {tabs} {tab} />
 
 <div class="mx-auto grid max-w-7xl gap-6 px-4 py-6 sm:px-6">
 	{#if error}<Notice tone="err">{error}</Notice>{/if}
@@ -293,10 +288,10 @@
 					oninput={(e) => (publicUrl = e.currentTarget.value)}
 				/>
 			</div>
-			{#if publicUrlError}<p class="mt-2 mb-0 text-xs text-err">
+			{#if publicUrlError}<p class="mt-2 text-xs text-err">
 					{publicUrlError}
 				</p>{/if}
-			<p class="mt-2 mb-0 text-xs text-muted">
+			<p class="mt-2 text-xs text-muted">
 				Use an address the devices can resolve – usually the LAN IP, not <Code>localhost</Code>. If
 				the app is on the internet, use <Code>https://</Code>: devices verify the certificate, and
 				the token isn’t sent in clear text. If this server can reach the devices too, it asks them
@@ -409,7 +404,7 @@
 				<option value="user">User</option><option value="admin">Admin</option>
 			</Select>
 		</Field>
-		<p class="m-0 text-xs text-muted">
+		<p class="text-xs text-muted">
 			There are no passwords: they sign in with a link sent to this address, then can add a passkey.
 		</p>
 	</form>
@@ -425,7 +420,7 @@
 			<Field label="Email of {editing.name}" id="edit-email-input">
 				<Input id="edit-email-input" type="email" required bind:value={editing.email} />
 			</Field>
-			<p class="m-0 text-xs text-muted">
+			<p class="text-xs text-muted">
 				Sign-in links go to the new address. They are signed out everywhere, and the old address is
 				told.
 			</p>
@@ -442,7 +437,7 @@
 		<Field label="Name" id="runner-name">
 			<Input id="runner-name" required maxlength={80} bind:value={runnerName} />
 		</Field>
-		<p class="m-0 text-xs text-muted">
+		<p class="text-xs text-muted">
 			A token for the runner is generated and shown once. Deleting the runner revokes it.
 		</p>
 	</form>

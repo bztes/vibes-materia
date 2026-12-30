@@ -1,11 +1,7 @@
 <!-- A device: what the app keeps for it, its board's settings (read from it, sent back on save; live checks), wiring, its firmware and installing it, its REST API. -->
 <script lang="ts">
-	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Cable from '@lucide/svelte/icons/cable';
-	import Check from '@lucide/svelte/icons/check';
 	import Code from '@lucide/svelte/icons/code';
-	import Cpu from '@lucide/svelte/icons/cpu';
-	import Router from '@lucide/svelte/icons/router';
 	import Info from '@lucide/svelte/icons/info';
 	import MemoryStick from '@lucide/svelte/icons/memory-stick';
 	import Zap from '@lucide/svelte/icons/zap';
@@ -25,12 +21,14 @@
 		writeDeviceSettings,
 		type getDevice
 	} from '#lib/remote/devices.remote.ts';
-	import { Badge, button, Card, Spinner, Tabs } from '#lib/ui/index.ts';
+	import { Badge, button, Card } from '#lib/ui/index.ts';
 	import ApiDocs from './ApiDocs.svelte';
 	import DeviceBoardSettings from './DeviceBoardSettings.svelte';
 	import DeviceConfigState, { type BoardState, type Via } from './DeviceConfigState.svelte';
 	import DeviceGeneral from './DeviceGeneral.svelte';
 	import InstallPanel from './firmware/InstallPanel.svelte';
+	import SaveState, { type Saving } from './SaveState.svelte';
+	import PageHeader from './PageHeader.svelte';
 	import {
 		connectBoard,
 		findPartition,
@@ -47,7 +45,7 @@
 	// The name is the app's (autosaved); the settings are the board's: read from it, sent back on save.
 	let name = $state(untrack(() => device.name));
 	let lastSaved = untrack(() => name);
-	let saving = $state<'saved' | 'dirty' | 'saving' | 'error'>('saved');
+	let saving = $state<Saving>('saved');
 	let saveError = $state('');
 
 	// Not read on open: asking costs battery-powered devices a wake-up.
@@ -244,59 +242,34 @@
 	]);
 </script>
 
-<div class="border-b border-border bg-surface">
-	<div class="mx-auto max-w-7xl px-4 pt-5 sm:px-6">
-		<!-- eslint-disable svelte/no-navigation-without-resolve -- built with resolve() -->
-		<a
-			href={device.location ? `${path('/(app)')}?location=${device.location.id}` : path('/(app)')}
-			class="mb-3 inline-flex items-center gap-1 text-xs text-muted no-underline hover:text-fg"
-		>
-			<ArrowLeft size={14} />{device.location?.name ?? 'Overview'}
+<!-- eslint-disable svelte/no-navigation-without-resolve -- built with resolve() -->
+<PageHeader
+	back={{
+		href: device.location ? `${path('/(app)')}?location=${device.location.id}` : path('/(app)'),
+		label: device.location?.name ?? 'Overview'
+	}}
+	kind={device.kind}
+	title={name || device.name}
+	{tabs}
+	{tab}
+>
+	{KINDS[device.kind].name}{#if device.location}
+		· {device.location.name}{/if} · runs
+	<a href={path('/(app)/firmware/[id]', { id: device.firmware.id })}>
+		{device.firmware.name}
+	</a>{#if device.reported.main?.running}
+		v{device.reported.main.running}{/if}
+	{#snippet actions()}
+		{#if errors.length}<Badge tone="err">
+				{errors.length} error{errors.length > 1 ? 's' : ''}
+			</Badge>{/if}
+		{#if dirty}<a href={href('device')}><Badge tone="warn">not sent to the device</Badge></a>
+		{:else}<SaveState {saving} error={saveError} />{/if}
+		<a href={href('firmware')} class={button({ variant: 'primary', size: 'sm' })}>
+			<Zap size={15} />Install
 		</a>
-		<div class="flex flex-wrap items-center gap-4">
-			<div
-				class={[
-					'grid size-11 place-items-center rounded-xl',
-					device.kind === 'hub' ? 'bg-accent text-accent-fg' : 'bg-accent-soft text-accent'
-				]}
-			>
-				{#if device.kind === 'hub'}<Router size={22} />{:else}<Cpu size={22} />{/if}
-			</div>
-			<div class="min-w-0">
-				<h1 class="m-0 truncate text-xl font-semibold tracking-tight">{name || device.name}</h1>
-				<div class="text-xs text-muted">
-					{KINDS[device.kind].name}{#if device.location}
-						· {device.location.name}{/if} · runs
-					<a href={path('/(app)/firmware/[id]', { id: device.firmware.id })}>
-						{device.firmware.name}
-					</a>{#if device.reported.main?.running}
-						v{device.reported.main.running}{/if}
-				</div>
-			</div>
-			<div class="ml-auto flex items-center gap-3 text-xs">
-				{#if errors.length}<Badge tone="err">
-						{errors.length} error{errors.length > 1 ? 's' : ''}
-					</Badge>{/if}
-				{#if dirty}<a href={href('device')} class="no-underline">
-						<Badge tone="warn">not sent to the device</Badge>
-					</a>{:else if saving === 'saved'}<span class="flex items-center gap-1 text-muted">
-						<Check size={14} />Saved
-					</span>
-				{:else if saving === 'error'}<span class="text-err" title={saveError}>
-						Not saved – {saveError}
-					</span>
-				{:else}<span class="flex items-center gap-1 text-muted"><Spinner />Saving…</span>{/if}
-				<a
-					href={href('firmware')}
-					class={button({ variant: 'primary', size: 'sm', class: 'no-underline' })}
-				>
-					<Zap size={15} />Install
-				</a>
-			</div>
-		</div>
-		<div class="mt-4"><Tabs {tabs} current={tab} /></div>
-	</div>
-</div>
+	{/snippet}
+</PageHeader>
 
 <!-- For the whole tab: under the tabs, not in a card. -->
 {#if tab === 'device'}
@@ -337,7 +310,7 @@
 		>
 			<WiringDiagram {assembly} />
 			{#if assembly.notes.length}
-				<ul class="mt-5 mb-0 grid gap-1 pl-5 text-sm text-muted">
+				<ul class="mt-5 grid gap-1 pl-5 text-sm text-muted">
 					{#each assembly.notes as n (n)}<li>{n}</li>{/each}
 				</ul>
 			{/if}

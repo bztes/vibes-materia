@@ -64,7 +64,7 @@
 					class={['grid min-w-0 gap-4', i > 0 && 'border-t border-border/70 pt-4']}
 					aria-label={names[i]}
 				>
-					{#if ctrl.length > 1}<h3 class="m-0 truncate text-sm font-semibold">{names[i]}</h3>{/if}
+					{#if ctrl.length > 1}<h3 class="truncate text-sm font-semibold">{names[i]}</h3>{/if}
 					{#each controlsOf(ep) as { cluster, component: Control } (cluster)}
 						<Control node={node.id} {ep} disabled={!online} readonly={!canRun(ep)} {run} />
 					{/each}

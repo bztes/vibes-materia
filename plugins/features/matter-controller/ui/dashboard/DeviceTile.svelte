@@ -199,9 +199,7 @@
 		</button>
 		{#if t.parts}
 			<!-- Status only: the switches are in the controls. -->
-			<ul
-				class="m-0 grid list-none grid-cols-2 gap-1 p-0 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none"
-			>
+			<ul class="grid grid-cols-2 gap-1 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none">
 				{#each t.parts as p (p.ep.id)}
 					<li
 						class={[

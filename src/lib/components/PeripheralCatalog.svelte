@@ -4,7 +4,15 @@
 	import type { FirmwareConfig } from '#lib/core/model.ts';
 	import { peripherals } from '#lib/core/registry.ts';
 	import { noBoardFor } from '#lib/core/validate.ts';
-	import { Badge, Code, Dialog, PluginIcon } from '#lib/ui/index.ts';
+	import {
+		Badge,
+		Code,
+		Dialog,
+		PluginIcon,
+		IconTile,
+		SectionTitle,
+		OptionCard
+	} from '#lib/ui/index.ts';
 	import { deviceTypeNames } from '#sdk/matter';
 
 	let {
@@ -48,21 +56,12 @@
 
 <Dialog bind:open title="Add a peripheral" wide>
 	{#each groups as g (g.id)}
-		<h3 class="mt-0 mb-2 text-xs font-semibold tracking-wider text-muted uppercase">{g.title}</h3>
+		<SectionTitle class="mb-2">{g.title}</SectionTitle>
 		<div class="mb-6 grid gap-3 sm:grid-cols-2">
 			{#each g.list as s (s.id)}
 				{const reason = $derived(taken(s.id) ? 'Already added (one per device).' : blocked(s.id))}
-				<button
-					type="button"
-					disabled={!!reason}
-					onclick={() => add(s.id)}
-					class="flex items-start gap-3 rounded-xl border border-border p-3.5 text-left transition hover:border-accent/60 hover:bg-accent-soft/30 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border disabled:hover:bg-transparent"
-				>
-					<span
-						class="grid size-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent"
-					>
-						<PluginIcon name={s.icon} />
-					</span>
+				<OptionCard disabled={!!reason} onclick={() => add(s.id)}>
+					<IconTile><PluginIcon name={s.icon} /></IconTile>
 					<span class="grid min-w-0 gap-1">
 						<span class="flex flex-wrap items-center gap-1.5 text-sm font-semibold">
 							{s.name}
@@ -74,11 +73,11 @@
 							{deviceTypeNames(s.matter.endpoints)}{s.version ? ` · v${s.version}` : ''}
 						</span>
 					</span>
-				</button>
+				</OptionCard>
 			{/each}
 		</div>
 	{/each}
-	<p class="m-0 text-xs text-muted">
+	<p class="text-xs text-muted">
 		Peripherals are plugins in <Code>plugins/peripherals/&lt;id&gt;</Code> or
 		<Code>plugins/external/&lt;repo&gt;/&lt;id&gt;</Code> – see the README to write your own.
 	</p>

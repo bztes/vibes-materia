@@ -64,7 +64,7 @@
 					required
 				/>
 			</div>
-			{#if !form.value}<p class="m-0 text-xs text-warn">That time has passed.</p>{/if}
+			{#if !form.value}<p class="text-xs text-warn">That time has passed.</p>{/if}
 		{:else}
 			<div class="grid grid-cols-4 gap-1" role="group" aria-label="Days">
 				{#each DAY_PRESETS as p (p.days)}
@@ -107,7 +107,7 @@
 					{/each}
 				</div>
 			{/if}
-			{#if !form.days}<p class="m-0 text-xs text-warn">Pick at least one day.</p>{/if}
+			{#if !form.days}<p class="text-xs text-warn">Pick at least one day.</p>{/if}
 		{/if}
 	</div>
 </div>

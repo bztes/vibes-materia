@@ -8,7 +8,6 @@
   A plain widget: the lists, or one account's or group's page (`?account=<id>|new`, `?group=<id>|new`).
 -->
 <script lang="ts">
-	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Plus from '@lucide/svelte/icons/plus';
 	import {
@@ -21,8 +20,12 @@
 		Poll,
 		roleName,
 		route,
-		Spinner,
-		type LoginToken
+		type LoginToken,
+		BackLink,
+		ItemText,
+		Loading,
+		button,
+		SectionCard
 	} from '#sdk/device-ui';
 	import type { Capability } from '#sdk/types.ts';
 	import { untrack } from 'svelte';
@@ -32,7 +35,6 @@
 	import { directory, refresh as refreshDirectory } from '../sharing/directory.svelte';
 	import GroupEditor from './GroupEditor.svelte';
 	import type { Node } from '../matter';
-	import SettingsSection from './SettingsSection.svelte';
 
 	let {
 		automations: withAutomations = false
@@ -130,10 +132,7 @@
 
 {#snippet newLink(href: string, label: string)}
 	<!-- eslint-disable svelte/no-navigation-without-resolve -- a hash route of the device web interface -->
-	<a
-		{href}
-		class="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-2.5 text-xs font-medium text-accent-fg no-underline hover:bg-accent/90"
-	>
+	<a {href} class={button({ variant: 'primary', size: 'sm' })}>
 		<Plus size={14} />
 		{label}
 	</a>
@@ -142,21 +141,10 @@
 
 {#if page}
 	<div class="mx-auto grid w-full max-w-3xl scroll-mt-6 gap-4" {@attach toTop}>
-		<!-- eslint-disable svelte/no-navigation-without-resolve -- a hash route of the device web interface -->
-		<a
-			href={listHref}
-			class="-ml-1 flex w-fit items-center gap-1 rounded text-sm font-medium text-muted no-underline hover:text-fg"
-		>
-			<ChevronLeft size={16} /> Accounts
-		</a>
-		<!-- eslint-enable svelte/no-navigation-without-resolve -->
+		<BackLink href={listHref}>Accounts</BackLink>
 
 		{#if !dir.current}
-			{#if dir.error}<p class="text-sm text-err">{dir.error}</p>{:else}<div
-					class="flex justify-center py-10"
-				>
-					<Spinner />
-				</div>{/if}
+			{#if dir.error}<p class="text-sm text-err">{dir.error}</p>{:else}<Loading />{/if}
 		{:else if accountParam !== undefined && (accountParam === 'new' || account)}
 			{#key page}
 				<AccountEditor
@@ -181,9 +169,9 @@
 {:else}
 	<div class="mx-auto grid w-full max-w-3xl gap-4">
 		{#if login}
-			<SettingsSection
+			<SectionCard
 				title="Login link for {login.name}"
-				hint="Let {login.name} scan it or open it in the browser they use."
+				description="Let {login.name} scan it or open it in the browser they use."
 			>
 				<div class="grid gap-3">
 					<LoginLink link={login.link} />
@@ -191,67 +179,64 @@
 						Done
 					</Button>
 				</div>
-			</SettingsSection>
+			</SectionCard>
 		{:else if status}
 			<Notice tone={status.tone}>{status.text}</Notice>
 		{/if}
 
 		{#snippet groupActions()}{@render newLink(groupHref('new'), 'New group')}{/snippet}
-		<SettingsSection
+		<SectionCard
 			title="Groups"
-			hint="Share with a group once and every member gets it."
+			description="Share with a group once and every member gets it."
 			actions={groupActions}
 			flush
 		>
 			{#if dir.current}
 				{#if groups.length}
-					<ul class="m-0 list-none divide-y divide-border p-0">
+					<ul class="divide-y divide-border">
 						{#each groups as g (g.id)}
 							{const count = $derived(g.members?.length ?? 0)}
 							<li>
 								<!-- eslint-disable svelte/no-navigation-without-resolve -- a hash route of the device web interface -->
 								<a
 									href={groupHref(g.id)}
-									class="flex items-center gap-3 px-4 py-3 text-fg no-underline hover:bg-surface-2 sm:px-5"
+									class="flex items-center gap-3 px-4 py-3 text-fg hover:bg-surface-2 sm:px-5"
 								>
 									<!-- eslint-enable svelte/no-navigation-without-resolve -->
 									<Avatar name={g.name} group />
-									<span class="grid min-w-0 flex-1 gap-0.5">
-										<span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-											<span class="truncate text-sm font-medium">{g.name}</span>
-											{#if g.caps?.length}<Badge tone="accent">{roleName(g.caps)}</Badge>{/if}
-										</span>
-										<span class="truncate text-xs text-muted">
-											{count
-												? accounts
-														.filter((a) => g.members?.includes(a.id))
-														.map((a) => a.name)
-														.join(', ')
-												: 'No members'}
-										</span>
-									</span>
+									<ItemText
+										name={g.name}
+										detail={count
+											? accounts
+													.filter((a) => g.members?.includes(a.id))
+													.map((a) => a.name)
+													.join(', ')
+											: 'No members'}
+									>
+										{#if g.caps?.length}<Badge tone="accent">{roleName(g.caps)}</Badge>{/if}
+									</ItemText>
 									<ChevronRight size={18} class="shrink-0 text-muted" />
 								</a>
 							</li>
 						{/each}
 					</ul>
 				{:else}
-					<p class="m-0 px-4 py-4 text-sm text-muted sm:px-5">
+					<p class="px-4 py-4 text-sm text-muted sm:px-5">
 						No groups yet – e.g. “Parents” who may add devices and “Kids” who use what is shared
 						with them.
 					</p>
 				{/if}
 			{:else if dir.error}
-				<p class="m-0 p-4 text-sm text-err">{dir.error}</p>
+				<p class="p-4 text-sm text-err">{dir.error}</p>
 			{:else}
-				<div class="flex justify-center py-8"><Spinner /></div>
+				<Loading />
 			{/if}
-		</SettingsSection>
+		</SectionCard>
 
 		{#snippet accountActions()}{@render newLink(accountHref('new'), 'New account')}{/snippet}
-		<SettingsSection title="Accounts" actions={accountActions} flush>
+		<SectionCard title="Accounts" actions={accountActions} flush>
 			{#if dir.current}
-				<ul class="m-0 list-none divide-y divide-border p-0">
+				<ul class="divide-y divide-border">
 					{#each accounts as a (a.id)}
 						{const open = $derived(editable(a))}
 						{const caps = $derived(capsOf(a))}
@@ -261,32 +246,29 @@
 								this={open ? 'a' : 'div'}
 								href={open ? accountHref(a.id) : undefined}
 								class={[
-									'flex items-center gap-3 px-4 py-3 text-fg no-underline sm:px-5',
+									'flex items-center gap-3 px-4 py-3 text-fg sm:px-5',
 									open && 'hover:bg-surface-2'
 								]}
 							>
 								<Avatar name={a.name} />
-								<span class="grid min-w-0 flex-1 gap-0.5">
-									<span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-										<span class="truncate text-sm font-medium">{a.name}</span>
-										{#if caps.length}<Badge tone="accent">{roleName(caps)}</Badge>{/if}
-									</span>
-									<span class="truncate text-xs text-muted">
-										{a.builtin
-											? 'Password set in the app · full access to everything'
-											: groupNames(a, dir.current).join(', ') || 'No group'}
-									</span>
-								</span>
+								<ItemText
+									name={a.name}
+									detail={a.builtin
+										? 'Password set in the app · full access to everything'
+										: groupNames(a, dir.current).join(', ') || 'No group'}
+								>
+									{#if caps.length}<Badge tone="accent">{roleName(caps)}</Badge>{/if}
+								</ItemText>
 								{#if open}<ChevronRight size={18} class="shrink-0 text-muted" />{/if}
 							</svelte:element>
 						</li>
 					{/each}
 				</ul>
 			{:else if dir.error}
-				<p class="m-0 p-4 text-sm text-err">{dir.error}</p>
+				<p class="p-4 text-sm text-err">{dir.error}</p>
 			{:else}
-				<div class="flex justify-center py-8"><Spinner /></div>
+				<Loading />
 			{/if}
-		</SettingsSection>
+		</SectionCard>
 	</div>
 {/if}

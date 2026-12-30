@@ -28,7 +28,7 @@
 	})}
 	class="grid gap-4"
 >
-	<p class="m-0 text-sm text-muted">
+	<p class="text-sm text-muted">
 		To make sure {sentTo} is yours, enter the code we sent there. Until then your email stays the same.
 	</p>
 	<Field

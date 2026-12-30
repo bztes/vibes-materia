@@ -40,7 +40,7 @@
 <div class="flex min-h-screen flex-col bg-bg">
 	<header class="sticky top-0 z-30 border-b border-border bg-surface/85 backdrop-blur">
 		<div class="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4 sm:px-6">
-			<a href={resolve('/(app)')} class="no-underline"><Logo /></a>
+			<a href={resolve('/(app)')}><Logo /></a>
 			{#if me}
 				<div class="relative ml-auto" bind:this={menuEl}>
 					<button
@@ -78,7 +78,7 @@
 									role="menuitem"
 									href={resolve('/(app)/admin')}
 									class={[
-										'flex items-center gap-2 px-3 py-2 text-sm no-underline hover:bg-surface-2',
+										'flex items-center gap-2 px-3 py-2 text-sm hover:bg-surface-2',
 										page.url.pathname.startsWith('/admin') ? 'text-fg' : 'text-muted hover:text-fg'
 									]}
 								>
@@ -89,7 +89,7 @@
 								role="menuitem"
 								href={resolve('/(app)/settings')}
 								class={[
-									'flex items-center gap-2 px-3 py-2 text-sm no-underline hover:bg-surface-2',
+									'flex items-center gap-2 px-3 py-2 text-sm hover:bg-surface-2',
 									page.url.pathname.startsWith('/settings') ? 'text-fg' : 'text-muted hover:text-fg'
 								]}
 							>
