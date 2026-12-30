@@ -12,11 +12,11 @@ import {
 	presetOf,
 	timeText,
 	type Action,
-	type Choice,
 	type Gesture,
 	type Scene,
 	type Trigger
 } from '../automations';
+import type { Choice } from '../parts';
 import { watchesFor } from './watches';
 
 /** What starts automations, a list each (`?kind=<slug>`, its tile on the automations page names it

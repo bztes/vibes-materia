@@ -2,6 +2,7 @@
 import { api } from '#sdk/device-ui';
 import { clusterName } from '#sdk/matter';
 import { CLUSTER, hasCluster, type Endpoint, type Node } from '../matter';
+import { choices } from '../parts';
 
 export interface Link {
 	cluster: number;
@@ -56,6 +57,7 @@ const VERBS: Partial<Record<number, string>> = {
 };
 
 export interface Target {
+	/** Its `endpointKey`. */
 	key: string;
 	node: number;
 	endpoint: number;
@@ -72,23 +74,14 @@ export interface LinkGroup {
 	targets: Target[];
 }
 
-export const targetKey = (node: number, endpoint: number) => `${node}:${endpoint}`;
-
 /** The clusters an endpoint can be linked for, with what it can be linked to. */
 export function linkGroups(node: Node, ep: Endpoint, nodes: Node[], several: boolean): LinkGroup[] {
 	return (ep.clientClusters ?? []).flatMap((cluster) => {
 		if (!(cluster in VERBS) && !SINGLE.includes(cluster)) return [];
-		const targets = nodes
-			.filter((n) => n.id !== node.id)
-			.flatMap((n) => {
-				const eps = n.endpoints.filter((e) => hasCluster(e, cluster));
-				return eps.map((e) => ({
-					key: targetKey(n.id, e.id),
-					node: n.id,
-					endpoint: e.id,
-					label: eps.length > 1 ? `${n.name} · endpoint ${e.id}` : n.name
-				}));
-			});
+		const targets = choices(
+			nodes.filter((n) => n.id !== node.id),
+			(e) => hasCluster(e, cluster)
+		).map((c) => ({ key: c.key, node: c.node.id, endpoint: c.ep.id, label: c.label }));
 		if (!targets.length) return [];
 		const verb = VERBS[cluster] ?? clusterName(cluster);
 		return [

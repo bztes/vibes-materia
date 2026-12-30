@@ -3,6 +3,7 @@ import { allowed, type Owned, RUN } from './access';
 import { ACTIONS, actionsFor, type ActionDef, type ActionId, type Op } from './actions';
 import type { SelectGroup } from '#sdk/device-ui';
 import { CLUSTER, ago, hasCluster, typeName, type Endpoint, type Node } from './matter';
+import { choices, endpointKey, partTags, type Choice } from './parts';
 
 export type Gesture = 'press' | 'double' | 'hold';
 
@@ -124,33 +125,11 @@ export interface Scene extends Owned {
 	members: Member[];
 }
 
-/** An endpoint to pick: "<device>" or "<device> · <word> <n>" when it has several. */
-export interface Choice {
-	key: string;
-	node: Node;
-	ep: Endpoint;
-	label: string;
-}
-
 /** The account may control the endpoint. */
 export const canRun = (ep: Endpoint) => allowed(ep.access, RUN);
 
-export function endpointsWith(
-	nodes: Node[],
-	cluster: number,
-	word: string,
-	writable = false
-): Choice[] {
-	return nodes.flatMap((node) => {
-		const eps = node.endpoints.filter((ep) => hasCluster(ep, cluster) && (!writable || canRun(ep)));
-		return eps.map((ep) => ({
-			key: `${node.id}:${ep.id}`,
-			node,
-			ep,
-			label: eps.length > 1 ? `${node.name} · ${word} ${ep.id}` : node.name
-		}));
-	});
-}
+export const endpointsWith = (nodes: Node[], cluster: number, word: string, writable = false) =>
+	choices(nodes, (ep) => hasCluster(ep, cluster) && (!writable || canRun(ep)), word);
 
 export const splitKey = (key: string) => key.split(':').map(Number) as [number, number];
 
@@ -158,24 +137,15 @@ export const splitKey = (key: string) => key.split(':').map(Number) as [number, 
 export const switchables = (nodes: Node[]) => endpointsWith(nodes, CLUSTER.onOff, 'endpoint', true);
 
 /** Endpoints an automation can control. */
-export function controllables(nodes: Node[]): Choice[] {
-	return nodes.flatMap((node) => {
-		const eps = node.endpoints.filter((ep) => canRun(ep) && actionsFor(ep).length);
-		return eps.map((ep) => ({
-			key: `${node.id}:${ep.id}`,
-			node,
-			ep,
-			label: eps.length > 1 ? `${node.name} · endpoint ${ep.id}` : node.name
-		}));
-	});
-}
+export const controllables = (nodes: Node[]) =>
+	choices(nodes, (ep) => canRun(ep) && actionsFor(ep).length > 0);
 
-/** For a combobox: by the device's first tag (its room, usually), untagged ones last. */
+/** For a combobox: by its first tag (its room, usually), untagged ones last. */
 export function deviceGroups(list: Choice[]): SelectGroup[] {
-	const tagged = list.some((c) => c.node.tags?.length);
+	const tagged = list.some((c) => partTags(c.node, c.ep).length);
 	const groups: SelectGroup[] = [];
 	for (const c of list) {
-		const label = tagged ? (c.node.tags?.[0] ?? 'Other') : '';
+		const label = tagged ? (partTags(c.node, c.ep)[0] ?? 'Other') : '';
 		let g = groups.find((x) => x.label === label);
 		if (!g) groups.push((g = { label, options: [] }));
 		g.options.push({
@@ -189,7 +159,9 @@ export function deviceGroups(list: Choice[]): SelectGroup[] {
 }
 
 export function endpointName(list: Choice[], node: number, endpoint: number) {
-	return list.find((c) => c.key === `${node}:${endpoint}`)?.label ?? `Device ${node} · ${endpoint}`;
+	return (
+		list.find((c) => c.key === endpointKey(node, endpoint))?.label ?? `Device ${node} · ${endpoint}`
+	);
 }
 
 /** Sunday first, as the hub counts (bit 0). */

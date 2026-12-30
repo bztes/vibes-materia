@@ -10,6 +10,9 @@ export { CLUSTER };
 
 export interface Endpoint {
 	id: number;
+	/** Its own name and tags, e.g. of one socket of a power strip; missing: the device's apply. */
+	name?: string;
+	tags?: string[];
 	/** What the account may do with it; missing: everything. */
 	access?: Level;
 	/** Its own shares, with full access to its device. */
@@ -57,6 +60,8 @@ export interface Endpoint {
 	energy?: number | null;
 	/** … CumulativeEnergyExported, kWh: only meters that tell what is fed in. */
 	energyExported?: number | null;
+	/** Of a meter: the endpoints it measures (Power Topology); missing: the whole device. */
+	measures?: number[];
 	/** Generic Switch FeatureMap: 0x10 multi-press (double press), 0x20 action switch. */
 	switchFeatures?: number | null;
 }
@@ -132,7 +137,11 @@ export const MAX_TAG_LEN = 24;
 export const allTags = (items: { tags?: string[] }[]) =>
 	[...new Set(items.flatMap((n) => n.tags ?? []))].sort((a, b) => a.localeCompare(b));
 
-/** Rename a device and/or replace its tags (edit access), share it (full access). */
+/** All tags in use on devices and their parts, to suggest. */
+export const deviceTags = (nodes: Node[]) =>
+	allTags([...nodes, ...nodes.flatMap((n) => n.endpoints)]);
+
+/** Rename a device or its parts and/or replace their tags (edit access), share it (full access). */
 export function updateNode(
 	id: number,
 	changes: {
@@ -140,6 +149,8 @@ export function updateNode(
 		tags?: string[];
 		owner?: number;
 		share?: Share;
+		/** Per endpoint: its own name and tags, empty for the device's. */
+		parts?: Record<number, { name: string; tags: string[] }>;
 		/** Per endpoint: its own shares. */
 		endpoints?: Record<number, Share>;
 	}

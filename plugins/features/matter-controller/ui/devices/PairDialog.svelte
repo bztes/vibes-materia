@@ -15,8 +15,8 @@
 	import Users from '@lucide/svelte/icons/users';
 	import X from '@lucide/svelte/icons/x';
 	import { api, Button, Dialog, errorText, Input, Notice } from '#sdk/device-ui';
-	import { shareEndpoints } from '../clusters';
-	import { allTags, updateNode, type Node } from '../matter';
+	import { deviceTags, updateNode, type Node } from '../matter';
+	import { shareEndpoints } from '../parts';
 	import SharePanel from '../sharing/SharePanel.svelte';
 	import TagsInput from '../TagsInput.svelte';
 	import { liveCamera, qrCamera, readQr } from './qr-scan';
@@ -118,7 +118,7 @@
 		const { nodes } = await api<{ nodes: Node[] }>('/api/v1/controller/nodes');
 		const node = nodes.find((n) => n.id === id);
 		if (!node) throw new Error('Paired, but the hub does not list the device yet.');
-		paired = { node, name: node.name, tags: [...(node.tags ?? [])], known: allTags(nodes) };
+		paired = { node, name: node.name, tags: [...(node.tags ?? [])], known: deviceTags(nodes) };
 		code = '';
 		step = 'name';
 	}

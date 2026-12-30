@@ -1,7 +1,7 @@
 <!--
-  All controls of a device, opened by a tap on its dashboard tile: per endpoint the control of
+  All controls of a device or one part of it (a card, see parts.ts), opened by a tap on its tile: per endpoint the control of
   every cluster it serves (see clusters/index.ts) and its readings, then those of its sensors; in
-  the header what other plugins offer for it (spot `device-actions`, e.g. its history). Opened with `show(node)`;
+  the header what other plugins offer for it (spot `device-actions`, e.g. its history). Opened with `show(card)`;
   follows the device's state as the list is polled.
 -->
 <script lang="ts">
@@ -10,29 +10,31 @@
 	import { canRun } from '../automations';
 	import { controlsOf, readingsOf, splitEndpoints } from '../clusters';
 	import { ago, type Endpoint, type Node } from '../matter';
+	import type { Card } from '../parts';
 	import ReadingTile from './ReadingTile.svelte';
 	import { partLabels } from './tiles';
 
 	let {
-		nodes,
+		cards,
 		runner,
 		errors
 	}: {
-		/** All devices, as last polled. */
-		nodes: Node[];
-		/** Sends an action for the device, then refreshes the list. */
-		runner: (node: Node) => (action: () => Promise<unknown>) => void;
-		/** Per device: what its last action failed with. */
-		errors: Record<number, string>;
+		/** All cards, as last polled. */
+		cards: Card[];
+		/** Sends an action for the card, then refreshes the list. */
+		runner: (card: Card) => (action: () => Promise<unknown>) => void;
+		/** Per card: what its last action failed with. */
+		errors: Record<string, string>;
 	} = $props();
 
-	let id = $state<number>();
+	let key = $state<string>();
 	let open = $state(false);
 
-	const node = $derived(nodes.find((n) => n.id === id));
+	const card = $derived(cards.find((c) => c.key === key));
+	const node = $derived(card?.node);
 
-	export function show(n: Node) {
-		id = n.id;
+	export function show(c: Card) {
+		key = c.key;
 		open = true;
 	}
 </script>
@@ -41,10 +43,10 @@
 	{#snippet actions()}
 		{#if node}<Spot name="device-actions" context={{ node: node.id, name: node.name }} />{/if}
 	{/snippet}
-	{#if node}
+	{#if card && node}
 		{const { ctrl, sensors } = $derived(splitEndpoints(node))}
 		{const online = $derived(node.state === 'online')}
-		{const run = $derived(runner(node))}
+		{const run = $derived(runner(card))}
 		{const names = $derived(partLabels(ctrl))}
 		<div class="grid gap-5">
 			{#if node.state === 'offline'}
@@ -71,7 +73,7 @@
 			{/each}
 			<!-- Readings of all sensor endpoints together: a climate sensor is one thing to people. -->
 			{@render readings(node, sensors)}
-			{#if errors[node.id]}<Notice tone="err">{errors[node.id]}</Notice>{/if}
+			{#if errors[card.key]}<Notice tone="err">{errors[card.key]}</Notice>{/if}
 		</div>
 	{/if}
 </Dialog>

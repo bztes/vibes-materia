@@ -44,7 +44,10 @@
 		const q = filter.trim().toLowerCase();
 		if (!q) return list;
 		return list.filter((n) =>
-			[n.name, n.vendor, n.product, ...(n.tags ?? [])].some((s) => s?.toLowerCase().includes(q))
+			[n, ...n.endpoints]
+				.flatMap((x) => [x.name, ...(x.tags ?? [])])
+				.concat(n.vendor, n.product)
+				.some((s) => s?.toLowerCase().includes(q))
 		);
 	});
 

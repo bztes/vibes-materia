@@ -1,14 +1,8 @@
 <!-- Links of a device to others (Matter Bindings); each change applies on its own. -->
 <script lang="ts">
 	import { Button, Checkbox, Notice, Select, errorText } from '#sdk/device-ui';
-	import {
-		getLinks,
-		linkGroups,
-		setLinks,
-		targetKey,
-		type LinkGroup,
-		type LinkState
-	} from './links';
+	import { getLinks, linkGroups, setLinks, type LinkGroup, type LinkState } from './links';
+	import { endpointKey } from '../parts';
 	import type { Node } from '../matter';
 
 	let { node, nodes }: { node: Node; nodes: Node[] } = $props();
@@ -21,7 +15,7 @@
 
 	/** Per endpoint: what the device has (missing: still reading). */
 	let read = $state<Record<number, LinkState>>({});
-	/** Per group: the targets ticked, as `targetKey`s. */
+	/** Per group: the targets ticked, as `endpointKey`s. */
 	let picked = $state<Record<string, string[]>>({});
 	let saving = $state<string>();
 	let errors = $state<Record<string, string>>({});
@@ -54,7 +48,7 @@
 	const current = (g: LinkGroup) =>
 		(read[g.endpoint]?.links ?? [])
 			.filter((l) => l.cluster === g.cluster)
-			.map((l) => targetKey(l.node, l.endpoint));
+			.map((l) => endpointKey(l.node, l.endpoint));
 
 	const changed = (g: LinkGroup) => {
 		const a = [...(picked[g.key] ?? [])].sort();

@@ -36,20 +36,35 @@ describe('tile', () => {
 		expect(tile(node(light({ on: true })), () => false)!.toggle).toBeUndefined();
 	});
 
-	it('makes a device with several outlets wide, one part each, no icon switch', () => {
-		const t = tile(node(outlet(1, true), outlet(2, false), outlet(3, true)), yes)!;
-		expect(t).toMatchObject({ size: 'm', tone: 'active', status: '2 of 3 on' });
-		expect(t.parts?.map((p) => [p.label, p.on])).toEqual([
-			['Plug-in Unit', true],
-			['Plug-in Unit 2', false],
-			['Plug-in Unit 3', true]
-		]);
+	it('shows a fan with a light wide, one part each, no icon switch, its power once', () => {
+		const fan = ep(1, [DEVICE_TYPE.fan], [CLUSTER.onOff, CLUSTER.fanControl], {
+			on: false,
+			power: 0
+		});
+		const lamp = ep(2, [DEVICE_TYPE.onOffLight], [CLUSTER.onOff], { on: true, power: 8 });
+		const meter = ep(3, [DEVICE_TYPE.electricalSensor], [CLUSTER.electricalPowerMeasurement], {
+			power: 9
+		});
+		const t = tile(node(fan, lamp, meter), yes)!;
+		expect(t).toMatchObject({ size: 'm', tone: 'active', status: '1 of 2 on · 9 W' });
+		expect(t.parts?.map((p) => p.on)).toEqual([false, true]);
 		expect(t.toggle).toBeUndefined();
+		expect(tile(node(fan, lamp), yes)).toMatchObject({ status: '1 of 2 on · 8 W' });
 	});
 
-	it('makes a device with more than four outlets large', () => {
-		const eps = [1, 2, 3, 4, 5].map((id) => outlet(id, false));
-		expect(tile(node(...eps), yes)).toMatchObject({ size: 'l', tone: 'off', status: 'All off' });
+	it('shows the power of a socket with a meter on its own endpoint like one in it', () => {
+		const meter = ep(
+			7,
+			[DEVICE_TYPE.electricalSensor],
+			[CLUSTER.electricalPowerMeasurement, CLUSTER.electricalEnergyMeasurement],
+			{ power: 45.2, energy: 12.3 }
+		);
+		expect(tile(node(outlet(1, true), meter), yes)).toMatchObject({
+			size: 's',
+			status: 'On · 45 W',
+			toggle: { id: 1 }
+		});
+		expect(tile(node(outlet(1, false), meter), yes)).toMatchObject({ status: 'Off' });
 	});
 
 	it('keeps a climate sensor small, with its readings as the status', () => {

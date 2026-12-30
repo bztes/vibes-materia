@@ -87,6 +87,7 @@ static constexpr int MAX_ENDPOINTS = 16;
 static constexpr int MAX_CONNECTING = 3;
 static constexpr int MAX_CLUSTERS = 16;
 static constexpr int MAX_CLIENTS = 8;
+static constexpr int MAX_REFS = 8;
 
 /** Diagnostics of a node (root endpoint), read every DIAG_INTERVAL_S rather than subscribed. */
 struct Diag {
@@ -112,6 +113,11 @@ struct Ep {
     uint32_t clusters[MAX_CLUSTERS]; // server clusters (Descriptor ServerList)
     uint8_t nclients;
     uint32_t clients[MAX_CLIENTS]; // client clusters (ClientList): what links can point elsewhere
+    // Which endpoints a meter measures (Power Topology).
+    uint8_t topology; // its FeatureMap
+    uint8_t nchildren, nfed;
+    uint16_t children[MAX_REFS]; // Descriptor PartsList
+    uint16_t fed[MAX_REFS];      // Power Topology AvailableEndpoints
     uint32_t has;   // ATTRS whose cluster the endpoint serves
     uint32_t valid; // ATTRS with a reported value
     uint32_t null;  // … that is null
@@ -123,6 +129,13 @@ struct Stored {
     uint64_t id;
     char name[32];
     bool on;
+};
+
+/** An endpoint's own name and tags, e.g. of one socket of a power strip; empty: the node's. NVS layout. */
+struct Part {
+    uint16_t ep;
+    char name[32];
+    char tags[64]; // comma-separated
 };
 
 enum State : uint8_t { OFFLINE, CONNECTING, ONLINE };
@@ -147,6 +160,7 @@ struct Node {
     int64_t ev_ignore_until; // s: history of a switch we never heard from before
     // For the device list (admin page).
     char tags[64];             // comma-separated, persisted under "t<id>"
+    std::vector<Part> parts;   // persisted under "p<id>"
     char vendor[32], product[32], sw[24]; // Basic Information, read at discovery
     char uid[33];                         // its UniqueID (a device of the app: its id there)
     bool power;                // has a Power Source cluster: battery is subscribed
@@ -213,9 +227,10 @@ static Node make_node(uint64_t id, const char *name)
     return n;
 }
 
-static void tags_key(uint64_t id, char *key, size_t len)
+/** NVS key of what is stored per node: "t<id>" its tags, "p<id>" its parts. */
+static void node_key(char prefix, uint64_t id, char *key, size_t len)
 {
-    snprintf(key, len, "t%llx", (unsigned long long)id); // NVS keys are max. 15 chars
+    snprintf(key, len, "%c%llx", prefix, (unsigned long long)id); // NVS keys are max. 15 chars
 }
 
 /** Store a node's tags (comma-separated; "" deletes them). */
@@ -224,11 +239,30 @@ static void tags_save(const Node &n)
     nvs_handle_t h;
     if (nvs_open("espm_ctrl", NVS_READWRITE, &h) != ESP_OK) return;
     char key[16];
-    tags_key(n.id, key, sizeof(key));
+    node_key('t', n.id, key, sizeof(key));
     if (n.tags[0]) nvs_set_str(h, key, n.tags);
     else nvs_erase_key(h, key);
     nvs_commit(h);
     nvs_close(h);
+}
+
+/** Store the names and tags of a node's endpoints (none: deletes them). */
+static esp_err_t parts_save(uint64_t id, const std::vector<Part> &parts)
+{
+    char key[16];
+    node_key('p', id, key, sizeof(key));
+    return espm_nvs_save("espm_ctrl", key, parts.data(), parts.size() * sizeof(Part));
+}
+
+static void parts_load(nvs_handle_t h, Node &n)
+{
+    char key[16];
+    node_key('p', n.id, key, sizeof(key));
+    size_t len = 0;
+    if (nvs_get_blob(h, key, nullptr, &len) != ESP_OK || len % sizeof(Part)) return;
+    n.parts.resize(len / sizeof(Part));
+    if (nvs_get_blob(h, key, n.parts.data(), &len) != ESP_OK) n.parts.clear();
+    for (auto &p : n.parts) p.name[sizeof(p.name) - 1] = p.tags[sizeof(p.tags) - 1] = 0;
 }
 
 static void save()
@@ -260,10 +294,11 @@ static void load()
             s.name[sizeof(s.name) - 1] = 0;
             Node n = make_node(s.id, s.name);
             char key[16];
-            tags_key(n.id, key, sizeof(key));
+            node_key('t', n.id, key, sizeof(key));
             size_t tlen = sizeof(n.tags);
             if (nvs_get_str(h, key, n.tags, &tlen) != ESP_OK) n.tags[0] = 0;
-            s_nodes.push_back(n);
+            parts_load(h, n);
+            s_nodes.push_back(std::move(n));
         }
     }
     nvs_get_u64(h, "next", &s_next_id);
@@ -403,6 +438,18 @@ static bool store_node(Node &n, const ConcreteDataAttributePath &path, chip::TLV
     return false;
 }
 
+/** A list of ids (endpoints, clusters), as many as fit. */
+template <typename T, size_t N>
+static void read_ids(chip::TLV::TLVReader &data, T (&out)[N], uint8_t &count)
+{
+    chip::app::DataModel::DecodableList<T> list;
+    if (chip::app::DataModel::Decode(data, list) != CHIP_NO_ERROR) return;
+    count = 0;
+    auto it = list.begin();
+    while (it.Next())
+        if (count < N) out[count++] = it.GetValue();
+}
+
 static void store(Node &n, const ConcreteDataAttributePath &path, chip::TLV::TLVReader *data)
 {
     if (!data) return;
@@ -432,13 +479,19 @@ static void store(Node &n, const ConcreteDataAttributePath &path, chip::TLV::TLV
                     if (ATTRS[i].cluster == it.GetValue()) e->has |= 1u << i;
             }
         } else if (path.mAttributeId == Descriptor::Attributes::ClientList::Id) {
-            Descriptor::Attributes::ClientList::TypeInfo::DecodableType list;
-            if (chip::app::DataModel::Decode(*data, list) != CHIP_NO_ERROR) return;
-            e->nclients = 0;
-            auto it = list.begin();
-            while (it.Next())
-                if (e->nclients < MAX_CLIENTS) e->clients[e->nclients++] = it.GetValue();
+            read_ids(*data, e->clients, e->nclients);
+        } else if (path.mAttributeId == Descriptor::Attributes::PartsList::Id) {
+            read_ids(*data, e->children, e->nchildren);
         }
+        return;
+    }
+    if (path.mClusterId == PowerTopology::Id) {
+        double v;
+        bool null;
+        if (path.mAttributeId == PowerTopology::Attributes::AvailableEndpoints::Id)
+            read_ids(*data, e->fed, e->nfed);
+        else if (path.mAttributeId == PowerTopology::Attributes::FeatureMap::Id && read_number(*data, v, null) && !null)
+            e->topology = (uint8_t)v;
         return;
     }
 
@@ -721,19 +774,20 @@ static void discover(Node &n)
     n.hub_provider = false;
     ScopedMemoryBufferWithSize<AttributePathParams> paths;
     ScopedMemoryBufferWithSize<EventPathParams> events;
-    paths.Alloc(8);
+    // At most 9 paths: a device needn't take more in one read.
+    paths.Alloc(7);
     if (!paths.Get()) return set_offline(n);
     paths[0] = AttributePathParams(chip::kInvalidEndpointId, Descriptor::Id, Descriptor::Attributes::DeviceTypeList::Id);
     paths[1] = AttributePathParams(chip::kInvalidEndpointId, Descriptor::Id, Descriptor::Attributes::ServerList::Id);
-    paths[5] = AttributePathParams(chip::kInvalidEndpointId, Descriptor::Id, Descriptor::Attributes::ClientList::Id);
-    // What the device is, for the device list.
-    paths[2] = AttributePathParams(0, BasicInformation::Id, BasicInformation::Attributes::VendorName::Id);
-    paths[3] = AttributePathParams(0, BasicInformation::Id, BasicInformation::Attributes::ProductName::Id);
-    paths[4] = AttributePathParams(0, BasicInformation::Id, BasicInformation::Attributes::SoftwareVersionString::Id);
-    // Which device of the app it is, if it's one (its updates come from the app).
-    paths[6] = AttributePathParams(0, BasicInformation::Id, BasicInformation::Attributes::UniqueID::Id);
+    paths[2] = AttributePathParams(chip::kInvalidEndpointId, Descriptor::Id, Descriptor::Attributes::ClientList::Id);
+    // Which endpoints its meters measure: all of Power Topology, one path for its two attributes.
+    paths[3] = AttributePathParams(chip::kInvalidEndpointId, Descriptor::Id, Descriptor::Attributes::PartsList::Id);
+    paths[4] = AttributePathParams(chip::kInvalidEndpointId, PowerTopology::Id);
+    // All of Basic Information: what the device is, for the device list, and which device of the app
+    // it is, if it's one (its updates come from the app).
+    paths[5] = AttributePathParams(chip::EndpointId(0), BasicInformation::Id);
     // Whether the hub is its default OTA provider yet (a device without updates answers with a status).
-    paths[7] = AttributePathParams(0, OtaSoftwareUpdateRequestor::Id,
+    paths[6] = AttributePathParams(0, OtaSoftwareUpdateRequestor::Id,
                                    OtaSoftwareUpdateRequestor::Attributes::DefaultOTAProviders::Id);
     auto *cmd = chip::Platform::New<controller::read_command>(n.id, std::move(paths), std::move(events), on_read_attr,
                                                               on_read_done, nullptr);
@@ -972,17 +1026,47 @@ static espm_perm_t perm_of(uint64_t node, int endpoint = -1)
     return espm_permission(res);
 }
 
-/** Tags, what the device is, battery and when it was last heard from. */
-static void add_info(cJSON *o, const Node &n)
+static void add_tags(cJSON *o, const char *joined)
 {
     cJSON *tags = cJSON_AddArrayToObject(o, "tags");
-    for (const char *p = n.tags; *p;) {
+    for (const char *p = joined; *p;) {
         const char *end = strchr(p, ',');
         size_t len = end ? (size_t)(end - p) : strlen(p);
         std::string tag(p, len);
         if (!tag.empty()) cJSON_AddItemToArray(tags, cJSON_CreateString(tag.c_str()));
         p += len + (end ? 1 : 0);
     }
+}
+
+/** An endpoint's own name and tags, if it has them. */
+static void add_part(cJSON *o, const Node &n, uint16_t ep)
+{
+    for (auto &p : n.parts) {
+        if (p.ep != ep) continue;
+        if (p.name[0]) cJSON_AddStringToObject(o, "name", p.name);
+        if (p.tags[0]) add_tags(o, p.tags);
+    }
+}
+
+/** The endpoints a meter measures (`measures`); nothing for one of the whole node. */
+static void add_measures(cJSON *o, const Ep &e)
+{
+    static constexpr uint8_t TREE = 0x2, SET = 0x4;
+    if (!(e.topology & (TREE | SET))) return;
+    cJSON *list = cJSON_AddArrayToObject(o, "measures");
+    if (e.topology & SET) {
+        for (int i = 0; i < e.nfed; i++) cJSON_AddItemToArray(list, cJSON_CreateNumber(e.fed[i]));
+        return;
+    }
+    // Tree: itself and the endpoints below it.
+    cJSON_AddItemToArray(list, cJSON_CreateNumber(e.id));
+    for (int i = 0; i < e.nchildren; i++) cJSON_AddItemToArray(list, cJSON_CreateNumber(e.children[i]));
+}
+
+/** Tags, what the device is, battery and when it was last heard from. */
+static void add_info(cJSON *o, const Node &n)
+{
+    add_tags(o, n.tags);
     if (n.vendor[0]) cJSON_AddStringToObject(o, "vendor", n.vendor);
     if (n.product[0]) cJSON_AddStringToObject(o, "product", n.product);
     if (n.sw[0]) cJSON_AddStringToObject(o, "softwareVersion", n.sw);
@@ -1039,6 +1123,8 @@ static esp_err_t list(httpd_req_t *req)
             cJSON *eo = cJSON_CreateObject();
             cJSON_AddNumberToObject(eo, "id", e.id);
             cJSON_AddNumberToObject(eo, "access", ep_perm);
+            add_part(eo, n, e.id);
+            add_measures(eo, e);
             if (espm_perm_has(node_perm, ESPM_PERM_OWN)) {
                 char ep_res[24];
                 snprintf(ep_res, sizeof(ep_res), "%s.%u", res, (unsigned)e.id);
@@ -1221,6 +1307,7 @@ static esp_err_t remove(httpd_req_t *req)
         if (Node *n = find(id)) {
             n->tags[0] = 0;
             tags_save(*n);
+            parts_save(id, {});
         }
         s_nodes.erase(std::remove_if(s_nodes.begin(), s_nodes.end(), [&](const Node &n) { return n.id == id; }),
                       s_nodes.end());
@@ -1238,6 +1325,16 @@ static esp_err_t remove(httpd_req_t *req)
     return espm_send_ok(req);
 }
 
+/** The endpoint id a member of a request's object is for. */
+static bool endpoint_key(const cJSON *item, uint16_t &ep)
+{
+    char *end;
+    unsigned long v = strtoul(item->string, &end, 10);
+    if (end == item->string || *end || v > 0xFFFE) return false;
+    ep = (uint16_t)v;
+    return true;
+}
+
 /** Per endpoint (`{"<ep>": share}`): replace its own shares. Null or the problem. */
 static const char *apply_endpoint_shares(const char *res, cJSON *endpoints, int &status)
 {
@@ -1245,19 +1342,96 @@ static const char *apply_endpoint_shares(const char *res, cJSON *endpoints, int 
     cJSON *item;
     cJSON_ArrayForEach(item, endpoints)
     {
-        char *end;
-        unsigned long ep = strtoul(item->string, &end, 10);
-        if (*end || ep > 0xFFFE) return "endpoints: endpoint ids and shares";
+        uint16_t ep;
+        if (!endpoint_key(item, ep)) return "endpoints: endpoint ids and shares";
         char ep_res[24];
-        snprintf(ep_res, sizeof(ep_res), "%s.%lu", res, ep);
+        snprintf(ep_res, sizeof(ep_res), "%s.%u", res, (unsigned)ep);
         if (const char *err = espm_shares_apply(ep_res, res, item, status)) return err;
     }
     return nullptr;
 }
 
+/** Tags from a request body, comma-separated. Null or the problem. */
+static const char *join_tags(const cJSON *tags, std::string &joined)
+{
+    if (!cJSON_IsArray(tags)) return "tags must be a list";
+    const cJSON *t;
+    cJSON_ArrayForEach(t, tags)
+    {
+        static_assert(ESPM_MAX_TAG_LEN == 24, "update the error text");
+        if (!cJSON_IsString(t) || !t->valuestring[0] || strlen(t->valuestring) > ESPM_MAX_TAG_LEN ||
+            strchr(t->valuestring, ','))
+            return "tags need 1–24 characters, no commas";
+        if (!joined.empty()) joined += ',';
+        joined += t->valuestring;
+    }
+    return joined.size() < sizeof(Node::tags) ? nullptr : "too many tags";
+}
+
+/** A change of an endpoint's own name and/or tags; what is missing stays. */
+struct PartChange {
+    uint16_t ep;
+    std::optional<std::string> name, tags;
+};
+
+/** `{"<ep>": {"name": …, "tags": […]}}`, each with edit access to the endpoint. Null or the problem. */
+static const char *read_parts(uint64_t node, const cJSON *parts, std::vector<PartChange> &out, int &status)
+{
+    static constexpr const char *SHAPE = "parts: an object of endpoint ids, each with name and tags";
+    if (!cJSON_IsObject(parts)) return SHAPE;
+    const cJSON *item;
+    cJSON_ArrayForEach(item, parts)
+    {
+        uint16_t ep;
+        if (!endpoint_key(item, ep) || !ep || !cJSON_IsObject(item)) return SHAPE;
+        if (!espm_perm_has(perm_of(node, ep), ESPM_PERM_EDIT)) {
+            status = 403;
+            return "you may not change this part of the device";
+        }
+        PartChange c = {ep, std::nullopt, std::nullopt};
+        if (const cJSON *name = cJSON_GetObjectItem(item, "name")) {
+            if (!cJSON_IsString(name) || strlen(name->valuestring) >= sizeof(Part::name))
+                return "the name of a part needs up to 31 characters";
+            c.name = name->valuestring;
+        }
+        if (const cJSON *tags = cJSON_GetObjectItem(item, "tags")) {
+            std::string joined;
+            if (const char *err = join_tags(tags, joined)) return err;
+            c.tags = joined;
+        }
+        out.push_back(std::move(c));
+    }
+    return nullptr;
+}
+
+/** Stack lock held. Null or the problem: the parts stay as they were then. */
+static const char *apply_parts(Node &n, const std::vector<PartChange> &changes, int &status)
+{
+    std::vector<Part> parts = n.parts;
+    for (auto &c : changes) {
+        auto it = std::find_if(parts.begin(), parts.end(), [&](const Part &p) { return p.ep == c.ep; });
+        if (it == parts.end()) {
+            Part p = {};
+            p.ep = c.ep;
+            it = parts.insert(parts.end(), p);
+        }
+        if (c.name) strlcpy(it->name, c.name->c_str(), sizeof(it->name));
+        if (c.tags) strlcpy(it->tags, c.tags->c_str(), sizeof(it->tags));
+    }
+    parts.erase(std::remove_if(parts.begin(), parts.end(), [](const Part &p) { return !p.name[0] && !p.tags[0]; }),
+                parts.end());
+    if (parts.size() > MAX_ENDPOINTS) {
+        status = 409;
+        return "too many named parts";
+    }
+    if (esp_err_t err = parts_save(n.id, parts); err != ESP_OK) return espm_save_problem(err, status);
+    n.parts = std::move(parts);
+    return nullptr;
+}
+
 /**
- * Rename a node and/or set its tags (edit access); its `owner`, `share` and per endpoint shares
- * (`endpoints`) (full access).
+ * Rename a node and/or set its tags (edit access), and those of its endpoints (`parts`, edit access
+ * to each); its `owner`, `share` and per endpoint shares (`endpoints`) (full access).
  */
 static esp_err_t update(httpd_req_t *req)
 {
@@ -1267,7 +1441,9 @@ static esp_err_t update(httpd_req_t *req)
     cJSON *name = cJSON_GetObjectItem(body, "name");
     cJSON *tags = cJSON_GetObjectItem(body, "tags");
     cJSON *endpoints = cJSON_GetObjectItem(body, "endpoints");
+    cJSON *parts = cJSON_GetObjectItem(body, "parts");
     std::string joined;
+    std::vector<PartChange> part_changes;
     const char *error = nullptr;
     char res[24];
     snprintf(res, sizeof(res), "n%llu", (unsigned long long)id);
@@ -1282,24 +1458,9 @@ static esp_err_t update(httpd_req_t *req)
     }
     if (name && (!cJSON_IsString(name) || !name->valuestring[0] || strlen(name->valuestring) > 31))
         error = "name needs 1–31 characters";
-    if (cJSON_IsArray(tags)) {
-        cJSON *t;
-        cJSON_ArrayForEach(t, tags)
-        {
-            if (!cJSON_IsString(t) || !t->valuestring[0] || strlen(t->valuestring) > ESPM_MAX_TAG_LEN ||
-                strchr(t->valuestring, ',')) {
-                static_assert(ESPM_MAX_TAG_LEN == 24, "update the error text");
-                error = "tags need 1–24 characters, no commas";
-                break;
-            }
-            if (!joined.empty()) joined += ',';
-            joined += t->valuestring;
-        }
-        if (!error && joined.size() >= sizeof(Node::tags)) error = "too many tags";
-    } else if (tags) {
-        error = "tags must be a list";
-    }
+    if (!error && tags) error = join_tags(tags, joined);
     int status = 400;
+    if (!error && parts) error = read_parts(id, parts, part_changes, status);
     if (!error) error = espm_resource_apply(res, body, status);
     if (!error && endpoints) error = apply_endpoint_shares(res, endpoints, status);
     std::string new_name = cJSON_IsString(name) ? name->valuestring : "";
@@ -1308,6 +1469,7 @@ static esp_err_t update(httpd_req_t *req)
     bool found = espm_locked([&] {
         Node *n = find(id);
         if (!n) return false;
+        if (!part_changes.empty()) error = apply_parts(*n, part_changes, status);
         if (!new_name.empty()) {
             strlcpy(n->name, new_name.c_str(), sizeof(n->name));
             save();
@@ -1318,6 +1480,7 @@ static esp_err_t update(httpd_req_t *req)
         }
         return true;
     });
+    if (error) return espm_send_error(req, status, error);
     return found ? espm_send_ok(req) : espm_send_error(req, 404, "no such device");
 }
 

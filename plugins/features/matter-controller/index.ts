@@ -221,7 +221,7 @@ export default defineFeature({
 				path: '/api/v1/controller/nodes',
 				summary: 'Paired devices',
 				description:
-					'Any account: the devices it may see – with the `devices` capability all – each with its `owner` (`ownerId`, `mine`) and `access` (Unix permission bits: `4` r-- view, `5` r-x also control it, `7` rwx also rename and tag it, `15` full – also share and remove it), with full access also `share` (`{"u3": 5, "g1": 4, "*": 4}`: accounts, groups, everyone); only the endpoints it may see, each with its `access` (and with full access its own `share`). After pairing (and at boot) the hub reads every device’s endpoints – their `deviceTypes` (what they are) and server `clusters` (what they can do) – and subscribes to the attributes it knows: `on`, `level`, `colorTemperature` (mireds, with the light’s range `colorTempMin`/`colorTempMax`), `closedPercent`, `lockState`, thermostat (`localTemperature`, `outdoorTemperature`, `systemMode`, `heatingSetpoint`, `coolingSetpoint`, `controlSequence`), `fanMode`, and the sensors `temperature`, `humidity`, `stateValue`, `occupied`, `illuminance` (lx), `pressure` (hPa), `power` (W) and `energy` (kWh, imported in total), and of switches `switchFeatures` (the Switch FeatureMap). An endpoint lists only the attributes the device reported; `null` means the device reports no value. `state` is `connecting`, `online` or `offline`. Per device: its `tags`, `vendor`, `product` and `softwareVersion` (read when it connects), `update` for devices that take Matter updates (`state`: `idle`, `querying`, `downloading`, `applying` …, `progress` %, and `available`: the version waiting for approval), `battery` (%) and/or `batteryLevel` (`ok`, `warning`, `critical`) for battery-powered ones, `lastSeenAgo` (s since its last report) and `lastSeen` (Unix time, once the hub’s clock is set). While online, the hub reads the device’s `diagnostics` every minute (`uptime` s, `rebootCount`, `heapFree` and `heapHighWatermark` bytes), if it has them.',
+					'Any account: the devices it may see – with the `devices` capability all – each with its `owner` (`ownerId`, `mine`) and `access` (Unix permission bits: `4` r-- view, `5` r-x also control it, `7` rwx also rename and tag it, `15` full – also share and remove it), with full access also `share` (`{"u3": 5, "g1": 4, "*": 4}`: accounts, groups, everyone); only the endpoints it may see, each with its `access` (and with full access its own `share`), and its own `name` and `tags` if it has them (else the device’s apply). A meter’s `measures` lists the endpoints it measures (Power Topology), missing for one of the whole device. After pairing (and at boot) the hub reads every device’s endpoints – their `deviceTypes` (what they are) and server `clusters` (what they can do) – and subscribes to the attributes it knows: `on`, `level`, `colorTemperature` (mireds, with the light’s range `colorTempMin`/`colorTempMax`), `closedPercent`, `lockState`, thermostat (`localTemperature`, `outdoorTemperature`, `systemMode`, `heatingSetpoint`, `coolingSetpoint`, `controlSequence`), `fanMode`, and the sensors `temperature`, `humidity`, `stateValue`, `occupied`, `illuminance` (lx), `pressure` (hPa), `power` (W) and `energy` (kWh, imported in total), and of switches `switchFeatures` (the Switch FeatureMap). An endpoint lists only the attributes the device reported; `null` means the device reports no value. `state` is `connecting`, `online` or `offline`. Per device: its `tags`, `vendor`, `product` and `softwareVersion` (read when it connects), `update` for devices that take Matter updates (`state`: `idle`, `querying`, `downloading`, `applying` …, `progress` %, and `available`: the version waiting for approval), `battery` (%) and/or `batteryLevel` (`ok`, `warning`, `critical`) for battery-powered ones, `lastSeenAgo` (s since its last report) and `lastSeen` (Unix time, once the hub’s clock is set). While online, the hub reads the device’s `diagnostics` every minute (`uptime` s, `rebootCount`, `heapFree` and `heapHighWatermark` bytes), if it has them.',
 				auth: 'token',
 				response: {
 					nodes: [
@@ -370,7 +370,7 @@ export default defineFeature({
 				path: '/api/v1/controller/nodes/*',
 				summary: 'Rename, tag or share a device (`/api/v1/controller/nodes/<id>`)',
 				description:
-					'Any of them. `name` and `tags` with edit access: tags group devices on the dashboard, up to 24 characters each, no commas, about 60 characters together. With full access `share` (replaces its shares) and `endpoints` (`{"2": {"u3": 0}}`: an endpoint’s own shares, `0` takes away what the device’s share gives); `owner` (an account id) with the `devices` capability.',
+					'Any of them. `name` and `tags` with edit access: tags group devices on the dashboard, up to 24 characters each, no commas, about 60 characters together. `parts` names and tags single endpoints, e.g. the sockets of a power strip, with edit access to each. With full access `share` (replaces its shares) and `endpoints` (`{"2": {"u3": 0}}`: an endpoint’s own shares, `0` takes away what the device’s share gives); `owner` (an account id) with the `devices` capability.',
 				auth: 'token',
 				params: [
 					{
@@ -383,6 +383,13 @@ export default defineFeature({
 						name: 'tags',
 						type: 'object',
 						description: 'List of tags, e.g. `["Living room", "Lights"]` (replaces the old ones)',
+						in: 'body'
+					},
+					{
+						name: 'parts',
+						type: 'object',
+						description:
+							'Per endpoint its own name and/or tags, e.g. `{"2": {"name": "Coffee machine", "tags": ["Kitchen"]}}`; empty: the device’s apply again',
 						in: 'body'
 					},
 					{

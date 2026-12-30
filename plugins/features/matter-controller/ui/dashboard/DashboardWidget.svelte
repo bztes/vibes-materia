@@ -1,5 +1,6 @@
 <!--
-  The dashboard: devices as status tiles (DeviceTile), grouped by their tags (a device with several
+  The dashboard: devices as status tiles (DeviceTile), one per socket of a power strip and the like
+  (cards, see parts.ts), grouped by their tags (a device with several
   shows in each group), with the scenes whose devices all share a group's tag at its top and the
   others in a row above. A tap on a tile opens its controls (ControlsDialog), on its icon switches
   it; held (or right-clicked, Shift+Enter), a scene or (device managers) a tile opens its settings.
@@ -18,6 +19,8 @@
 	import { sceneTags } from './scenes';
 	import { allowed, EDIT } from '../access';
 	import { CLUSTER, allTags, invoke, type Node } from '../matter';
+	import { cardsOf, type Card } from '../parts';
+	import { tileGrid } from './styles';
 	import { tile } from './tiles';
 
 	let {
@@ -32,24 +35,24 @@
 	const scenes = untrack(() => withScenes)
 		? new Poll<{ scenes: Scene[]; max: number }>('/api/v1/controller/scenes', 15000)
 		: undefined;
-	let errors = $state<Record<number, string>>({});
+	let errors = $state<Record<string, string>>({});
 
 	const all = $derived(nodes.current?.nodes ?? []);
+	const cards = $derived(all.flatMap(cardsOf));
 	/** Hold a tile to open its settings: rename and tag it with edit access, share it with full. */
 	const editable = (n: Node) => allowed(n.access, EDIT);
-	/** Per device its tile, a switch on its way already applied; none without anything to show. */
+	/** Per card its tile, a switch on its way already applied; none without anything to show. */
 	const tiles = $derived(
 		new Map(
-			all.flatMap((n) => {
-				const t = tile(shown(n), canRun);
-				return t ? [[n.id, t] as const] : [];
+			cards.flatMap((c) => {
+				const t = tile(shown(c), canRun);
+				return t ? [[c.key, t] as const] : [];
 			})
 		)
 	);
 	/** Only devices with something to switch, set or read; the rest live in the admin page. */
-	const list = $derived(all.filter((n) => tiles.has(n.id)));
-	const hidden = $derived(all.length - list.length);
-	const tags = $derived(allTags(list));
+	const list = $derived(cards.filter((c) => tiles.has(c.key)));
+	const tags = $derived(allTags(list.map((c) => c.node)));
 
 	const targets = $derived(switchables(all));
 	const sceneList = $derived((scenes?.current?.scenes ?? []).filter((s) => s.members.length));
@@ -59,19 +62,19 @@
 
 	interface Group {
 		title: string;
-		nodes: Node[];
+		cards: Card[];
 		scenes: Scene[];
 	}
 	const groups: Group[] = $derived.by(() => {
-		if (!tags.length) return [{ title: 'Devices', nodes: list, scenes: [] }];
-		const untagged = list.filter((n) => !n.tags?.length);
+		if (!tags.length) return [{ title: 'Devices', cards: list, scenes: [] }];
+		const untagged = list.filter((c) => !c.node.tags?.length);
 		return [
 			...tags.map((tag) => ({
 				title: tag,
-				nodes: list.filter((n) => n.tags?.includes(tag)),
+				cards: list.filter((c) => c.node.tags?.includes(tag)),
 				scenes: sceneList.filter((s) => sceneTagsOf.get(s.id)?.includes(tag))
 			})),
-			...(untagged.length ? [{ title: 'Other', nodes: untagged, scenes: [] }] : [])
+			...(untagged.length ? [{ title: 'Other', cards: untagged, scenes: [] }] : [])
 		];
 	});
 
@@ -85,11 +88,11 @@
 	const refreshAll = () => Promise.all([scenes?.refresh(), nodes.refresh()]);
 
 	/** Switched from a tile's icon, shown so until the list reports it. */
-	let switching = $state<Record<number, { ep: number; on: boolean }>>({});
+	let switching = $state<Record<string, { ep: number; on: boolean }>>({});
 
-	/** The device as its tile shows it: a switch on its way already applied. */
-	function shown(n: Node): Node {
-		const s = switching[n.id];
+	/** The card's device as its tile shows it: a switch on its way already applied. */
+	function shown({ key, node: n }: Card): Node {
+		const s = switching[key];
 		if (!s) return n;
 		return {
 			...n,
@@ -97,21 +100,21 @@
 		};
 	}
 
-	async function toggle(n: Node, ep: number, on: boolean) {
-		switching[n.id] = { ep, on };
-		await runner(n)(() => invoke(n.id, ep, CLUSTER.onOff, on ? 1 : 0));
-		delete switching[n.id];
+	async function toggle(c: Card, ep: number, on: boolean) {
+		switching[c.key] = { ep, on };
+		await runner(c)(() => invoke(c.node.id, ep, CLUSTER.onOff, on ? 1 : 0));
+		delete switching[c.key];
 	}
 
 	/** Send an action, then refresh once the subscription had time to report the change. */
-	function runner(node: Node) {
+	function runner(card: Card) {
 		return async (action: () => Promise<unknown>) => {
-			delete errors[node.id];
+			delete errors[card.key];
 			try {
 				await action();
 				await new Promise((r) => setTimeout(r, 1200));
 			} catch (e) {
-				errors[node.id] = errorText(e);
+				errors[card.key] = errorText(e);
 			}
 			await nodes.refresh();
 		};
@@ -147,22 +150,27 @@
 			<section class="grid gap-2" aria-label={group.title}>
 				{#if tags.length}
 					<h3 class="m-0 px-1 text-base font-semibold">
-						{group.title} <span class="font-normal text-muted">· {group.nodes.length}</span>
+						{group.title} <span class="font-normal text-muted">· {group.cards.length}</span>
 					</h3>
 				{/if}
 				{@render sceneTiles(group.scenes)}
 				<ul
-					class="m-0 grid list-none grid-flow-row-dense auto-rows-[minmax(4.5rem,auto)] grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2 p-0 sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]"
+					class={[
+						tileGrid,
+						'm-0 list-none grid-flow-row-dense auto-rows-[minmax(4.5rem,auto)] p-0'
+					]}
 				>
-					{#each group.nodes as node (node.id)}
-						{const t = $derived(tiles.get(node.id)!)}
+					{#each group.cards as card (card.key)}
+						{const t = $derived(tiles.get(card.key)!)}
 						<DeviceTile
-							{node}
+							node={card.node}
 							tile={t}
-							busy={!!switching[node.id]}
-							onopen={() => controls?.show(node)}
-							onsettings={editable(node) ? () => deviceDialog?.edit(node) : undefined}
-							ontoggle={(on) => t.toggle && toggle(node, t.toggle.id, on)}
+							busy={!!switching[card.key]}
+							onopen={() => controls?.show(card)}
+							onsettings={editable(card.device)
+								? () => deviceDialog?.edit(card.device, card.part)
+								: undefined}
+							ontoggle={(on) => t.toggle && toggle(card, t.toggle.id, on)}
 						/>
 					{/each}
 				</ul>
@@ -171,7 +179,7 @@
 	</div>
 {:else if nodes.current}
 	<p class="text-sm text-muted">
-		{hidden
+		{all.length
 			? 'None of the devices has anything to control here.'
 			: can('devices')
 				? 'No devices yet – pair one with +.'
@@ -181,7 +189,7 @@
 	<p class="text-sm text-err">{nodes.error}</p>
 {/if}
 
-<ControlsDialog bind:this={controls} nodes={all} {runner} {errors} />
+<ControlsDialog bind:this={controls} {cards} {runner} {errors} />
 {#if all.some(editable)}
 	<DeviceDialog bind:this={deviceDialog} nodes={all} onchanged={() => nodes.refresh()} />
 {/if}

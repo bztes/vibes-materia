@@ -10,8 +10,7 @@
 import type { Component } from 'svelte';
 import type { ValueRef } from '#sdk/device-ui';
 import { DEVICE_TYPE, isUtility } from '#sdk/matter';
-import { CLUSTER, clustersOf, is, typeName, type Endpoint, type Node } from '../matter';
-import type { ShareEndpoint } from '../sharing/SharePanel.svelte';
+import { CLUSTER, clustersOf, is, type Endpoint, type Node } from '../matter';
 import ColorControl from './ColorControl.svelte';
 import DoorLock from './DoorLock.svelte';
 import FanControl from './FanControl.svelte';
@@ -160,18 +159,6 @@ export const hasControls = (ep: Endpoint) => clustersOf(ep).some((c) => SUPPORTE
 export const visibleEndpoints = (node: Node) =>
 	node.endpoints.filter((ep) => hasControls(ep) || ep.deviceTypes.some((t) => !isUtility(t)));
 
-/** A device's endpoints for its Sharing tab, each shared on its own; none when it has just one. */
-export function shareEndpoints(node: Node): ShareEndpoint[] | undefined {
-	const eps = visibleEndpoints(node);
-	return eps.length > 1
-		? eps.map((ep) => ({
-				id: ep.id,
-				label: `${typeName(ep) || 'Part'} · ${ep.id}`,
-				share: ep.share ?? {}
-			}))
-		: undefined;
-}
-
 /** Endpoints the dashboard has a control or a reading for; the rest stays off the dashboard. */
 export const controllableEndpoints = (node: Node) => node.endpoints.filter(hasControls);
 
@@ -228,8 +215,11 @@ export function deviceKind(ep: Endpoint): DeviceKind {
 const LOCK_STATES = ['Not fully locked', 'Locked', 'Unlocked', 'Unlatched'];
 const FAN = ['Off', 'Low', 'Medium', 'High', 'On', 'Auto', 'Smart'];
 
-/** One short line about the endpoint's state, e.g. "On · 70 %", "Closed". */
-export function summary(ep: Endpoint): string | undefined {
+/**
+ * One short line about the endpoint's state, e.g. "On · 70 %", "Closed". `power`: W, if a meter
+ * elsewhere measures it.
+ */
+export function summary(ep: Endpoint, power = ep.power): string | undefined {
 	const clusters = clustersOf(ep);
 	const has = (c: number) => clusters.includes(c);
 	if (has(CLUSTER.doorLock) && ep.lockState != null) return LOCK_STATES[ep.lockState];
@@ -242,7 +232,7 @@ export function summary(ep: Endpoint): string | undefined {
 		if (!ep.on) return 'Off';
 		if (has(CLUSTER.levelControl) && ep.level != null)
 			return `On · ${Math.round((ep.level / 254) * 100)} %`;
-		if (ep.power != null) return `On · ${Math.round(ep.power)} W`;
+		if (power != null) return `On · ${Math.round(power)} W`;
 		return 'On';
 	}
 	return undefined;

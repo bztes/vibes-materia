@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Scene } from '../automations';
-import type { Node } from '../matter';
+import type { Endpoint, Node } from '../matter';
 import { sceneTags } from './scenes';
 
-const node = (id: number, tags?: string[]) => ({ id, tags }) as Node;
+const node = (id: number, tags?: string[]) => ({ id, tags, endpoints: [] as Endpoint[] }) as Node;
 const scene = (...nodes: number[]) =>
 	({ members: nodes.map((n) => ({ node: n, endpoint: 1, on: true })) }) as Scene;
 
@@ -19,6 +19,14 @@ describe('sceneTags', () => {
 		expect(sceneTags(scene(1), nodes)).toEqual(['Bedroom', 'Lights']);
 		expect(sceneTags(scene(1, 2), nodes)).toEqual(['Bedroom']);
 		expect(sceneTags(scene(1, 1), nodes)).toEqual(['Bedroom', 'Lights']);
+	});
+
+	it('takes a part with tags of its own by those, others by the device', () => {
+		const strip = node(5, ['Office']);
+		strip.endpoints = [{ id: 1, deviceTypes: [], tags: ['Kitchen'] }];
+		expect(sceneTags(scene(5), [strip])).toEqual(['Kitchen']);
+		strip.endpoints[0].tags = [];
+		expect(sceneTags(scene(5), [strip])).toEqual(['Office']);
 	});
 
 	it('gives none across rooms, with untagged or unknown devices, or without devices', () => {

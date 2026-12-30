@@ -14,8 +14,8 @@ import { kelvin } from '../actions';
 import { levelToPercent } from '../automations';
 import { CLUSTER, hasCluster, typeName, type Endpoint, type Node } from '../matter';
 
-/** S 1×1, M 2×1, L 2×2 grid cells. */
-export type TileSize = 's' | 'm' | 'l';
+/** S 1×1, M 2×1 grid cells. */
+export type TileSize = 's' | 'm';
 
 /** How the tile looks: the device's state at a glance. */
 export type TileTone =
@@ -48,7 +48,7 @@ export interface Tile {
 	bar?: number;
 	/** CSS colour of a light that is on. */
 	color?: string;
-	/** M and L tiles: one entry per endpoint (M: up to 4). */
+	/** A device of several things, like a fan with a light: one entry each. */
 	parts?: { ep: Endpoint; label: string; on: boolean }[];
 	/** Thermostat M tile: the room temperature, large. */
 	big?: string;
@@ -56,7 +56,7 @@ export interface Tile {
 
 const TOGGLE_KINDS = new Set(['light', 'plug', 'fan']);
 
-/** Names of a device's endpoints: "Outlet", "Outlet 2" … */
+/** Names of the endpoints of one card: "Fan", "Dimmable Light" … */
 export function partLabels(endpoints: Endpoint[]) {
 	const seen: Record<string, number> = {};
 	return endpoints.map((ep) => {
@@ -122,7 +122,13 @@ function bar(ep: Endpoint): number | undefined {
 	return undefined;
 }
 
-/** What a device's tile shows; `undefined` for one with nothing for the dashboard. */
+/** W of a device: its meter's, else what its endpoints measure themselves. */
+function totalPower(ctrl: Endpoint[], sensors: Endpoint[]) {
+	const meters = sensors.filter((ep) => ep.power != null);
+	return (meters.length ? meters : ctrl).reduce((sum, ep) => sum + (ep.power ?? 0), 0);
+}
+
+/** What the tile of a card (`cardsOf`) shows; `undefined` for one with nothing for the dashboard. */
 export function tile(node: Node, mayRun: (ep: Endpoint) => boolean): Tile | undefined {
 	const { ctrl, sensors } = splitEndpoints(node);
 	const eps = [...ctrl, ...sensors];
@@ -131,9 +137,9 @@ export function tile(node: Node, mayRun: (ep: Endpoint) => boolean): Tile | unde
 	const kind = deviceKind(main);
 	const online = node.state === 'online';
 
-	const size: TileSize = ctrl.length > 4 ? 'l' : ctrl.length > 1 ? 'm' : 's';
 	const thermostat = ctrl.length === 1 && hasCluster(main, CLUSTER.thermostat);
-	const t: Tile = { size: thermostat ? 'm' : size, tone: tone(eps, main, kind), kind, status: '' };
+	const size: TileSize = ctrl.length > 1 || thermostat ? 'm' : 's';
+	const t: Tile = { size, tone: tone(eps, main, kind), kind, status: '' };
 
 	if (!online) {
 		t.tone = 'offline';
@@ -146,7 +152,7 @@ export function tile(node: Node, mayRun: (ep: Endpoint) => boolean): Tile | unde
 		t.parts = ctrl.map((ep, i) => ({ ep, label: labels[i], on: !!ep.on }));
 		const switches = ctrl.filter((ep) => ep.on != null);
 		const on = switches.filter((ep) => ep.on).length;
-		const power = eps.reduce((sum, ep) => sum + (ep.power ?? 0), 0);
+		const power = totalPower(ctrl, sensors);
 		t.status = [
 			switches.length ? (on ? `${on} of ${switches.length} on` : 'All off') : '',
 			power ? `${Math.round(power)} W` : ''
@@ -164,9 +170,14 @@ export function tile(node: Node, mayRun: (ep: Endpoint) => boolean): Tile | unde
 				: 'On';
 	} else if (ctrl.length) {
 		t.bar = bar(main);
+		// A plug's meter on an endpoint of its own reads like one in the plug: "On · 45 W".
+		const meter = kind === 'plug' ? sensors.find((ep) => ep.power != null) : undefined;
 		// A light's tile is tinted and filled: the brightness alone says enough.
-		const s = t.tone === 'light' && t.bar != null ? `${t.bar} %` : summary(main);
-		t.status = [s, readings(sensors)].filter(Boolean).join(' · ');
+		const s =
+			t.tone === 'light' && t.bar != null
+				? `${t.bar} %`
+				: summary(main, main.power ?? meter?.power);
+		t.status = [s, readings(sensors.filter((ep) => ep !== meter))].filter(Boolean).join(' · ');
 	} else {
 		t.status = readings(eps);
 	}

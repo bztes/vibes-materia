@@ -37,10 +37,10 @@
 		levelToPercent,
 		percentToLevel,
 		splitKey,
-		type Choice,
 		type Member,
 		type Scene
 	} from '../automations';
+	import type { Choice } from '../parts';
 	import { list, optionRow, sectionTitle } from './styles';
 
 	let {

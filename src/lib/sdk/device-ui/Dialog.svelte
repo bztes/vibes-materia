@@ -52,14 +52,15 @@
 		cancel?: string;
 		/** Shown when there are two or more. */
 		tabs?: DialogTabDef[];
-		/** The tab shown, the first on every open. */
+		/** The tab shown. Closing resets it: the next open shows the first, or the one set with it. */
 		tab?: string;
 		/** A screen inside the dialog: Back (left) instead of Cancel, back to where it came from. */
 		onback?: () => void;
 	} = $props();
 
 	const shownTabs = $derived(tabs && tabs.length > 1 ? tabs : undefined);
-	provideDialogTab(() => (shownTabs ? (tab ?? shownTabs[0].id) : undefined));
+	const shownTab = $derived(shownTabs && (tab ?? shownTabs[0].id));
+	provideDialogTab(() => shownTab);
 
 	blockCardHeader();
 
@@ -67,10 +68,12 @@
 
 	$effect(() => {
 		if (!el) return;
-		if (open && !el.open) {
-			tab = tabs?.[0]?.id;
-			el.showModal();
-		} else if (!open && el.open) el.close();
+		if (open) {
+			if (!el.open) el.showModal();
+			return;
+		}
+		tab = undefined;
+		if (el.open) el.close();
 	});
 
 	// Open, it is a history entry: Back closes it, closing it otherwise takes the entry off.
@@ -88,7 +91,7 @@
 	function invalid(e: Event) {
 		const panel = (e.target as HTMLElement).closest<HTMLElement>('[data-dialog-tab]');
 		const id = panel?.dataset.dialogTab;
-		if (!id || id === tab) return;
+		if (!id || id === shownTab) return;
 		tab = id;
 		const form = e.currentTarget as HTMLFormElement;
 		requestAnimationFrame(() => form.reportValidity());
@@ -136,7 +139,7 @@
 		<div class="border-b border-border">
 			<div role="tablist" class="-mb-px flex justify-center gap-1 overflow-x-auto px-2">
 				{#each shownTabs as t (t.id)}
-					{const active = $derived(t.id === (tab ?? shownTabs[0].id))}
+					{const active = $derived(t.id === shownTab)}
 					<button
 						type="button"
 						role="tab"

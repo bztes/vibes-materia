@@ -1,5 +1,5 @@
 <!--
-  A device on the dashboard: its icon, beside it name and state, the state also told by the tile's
+  A device, or a part of one (parts.ts), on the dashboard: its icon, beside it name and state, the state also told by the tile's
   look (see tiles.ts). A tap opens its controls; held (or right-clicked, Shift+Enter) its settings, where the
   account may edit it. A device with one switch is switched by a tap on its icon; on any other, a
   tap on the icon opens the controls too.
@@ -113,89 +113,10 @@
 	);
 </script>
 
-{#snippet icon()}
-	{const cls = $derived([
-		'relative z-10 grid size-10 shrink-0 place-items-center rounded-full transition-[background-color,box-shadow]',
-		ICON[t.tone]
-	])}
-	{const style = $derived(tint ? `background-color: ${tint}` : undefined)}
-	{#if t.toggle}
-		{const on = $derived(!!t.toggle.on)}
-		<button
-			type="button"
-			class={[
-				...cls,
-				'cursor-pointer hover:ring-4 hover:ring-fg/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-wait disabled:opacity-60'
-			]}
-			{style}
-			aria-pressed={on}
-			aria-label={`${node.name}: turn ${on ? 'off' : 'on'}`}
-			title={on ? 'Turn off' : 'Turn on'}
-			disabled={busy}
-			onclick={() => ontoggle(!on)}
-		>
-			<Icon size={20} strokeWidth={1.75} />
-		</button>
-	{:else}
-		<!-- Nothing to switch: a tap falls through to the tile, opening its controls. -->
-		<span class={[...cls, 'pointer-events-none']} {style}>
-			<Icon size={20} strokeWidth={1.75} />
-		</span>
-	{/if}
-{/snippet}
-
-{#snippet batteryLow()}
-	<!-- On the icon's corner, so that name and state keep the tile's width. -->
-	<span
-		class={[
-			'pointer-events-none absolute -right-1 -bottom-1 z-20 grid size-5 place-items-center rounded-full border border-surface',
-			battery === 'err' ? 'bg-err text-surface' : 'bg-warn text-surface'
-		]}
-	>
-		<BatteryLow size={12} />
-		<span class="sr-only">Battery low</span>
-	</span>
-{/snippet}
-
-{#snippet label()}
-	<!-- The whole tile is this button: its ::after covers it, the icon sits above. -->
-	<button
-		type="button"
-		class="block w-full min-w-0 cursor-pointer touch-manipulation text-left select-none [-webkit-touch-callout:none] after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent"
-		{title}
-		aria-keyshortcuts={onsettings ? 'Shift+Enter' : undefined}
-		onclick={onopen}
-		{@attach onsettings ? hold(onsettings) : undefined}
-	>
-		<span
-			class={[
-				'line-clamp-2 text-sm leading-tight font-semibold wrap-anywhere',
-				t.tone === 'offline' && 'text-muted'
-			]}
-		>
-			{node.name}
-		</span>
-		<span
-			class={[
-				'mt-0.5 flex min-w-0 items-center gap-1 text-xs',
-				t.tone === 'alarm'
-					? 'font-semibold text-err'
-					: t.tone === 'warn'
-						? 'font-semibold'
-						: 'text-muted'
-			]}
-		>
-			{#if node.state === 'offline'}<WifiOff size={12} class="shrink-0" />{/if}
-			<span class="truncate">{t.status}</span>
-		</span>
-	</button>
-{/snippet}
-
 <li
 	class={[
-		'relative flex min-w-0 gap-2.5 overflow-hidden rounded-2xl border px-3 transition-colors',
+		'relative flex min-w-0 items-center gap-2.5 overflow-hidden rounded-2xl border px-3 py-2 transition-colors',
 		TILE[t.tone],
-		t.size === 'l' ? 'col-span-2 row-span-2 items-start py-3' : 'items-center py-2',
 		t.size === 'm' && 'col-span-2'
 	]}
 	style={tint
@@ -203,18 +124,83 @@
 		: undefined}
 >
 	<div class="relative shrink-0">
-		{@render icon()}
-		{#if battery !== 'neutral'}{@render batteryLow()}{/if}
+		{const cls = $derived([
+			'relative z-10 grid size-10 shrink-0 place-items-center rounded-full transition-[background-color,box-shadow]',
+			ICON[t.tone]
+		])}
+		{const style = $derived(tint ? `background-color: ${tint}` : undefined)}
+		{#if t.toggle}
+			{const on = $derived(!!t.toggle.on)}
+			<button
+				type="button"
+				class={[
+					...cls,
+					'cursor-pointer hover:ring-4 hover:ring-fg/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-wait disabled:opacity-60'
+				]}
+				{style}
+				aria-pressed={on}
+				aria-label={`${node.name}: turn ${on ? 'off' : 'on'}`}
+				title={on ? 'Turn off' : 'Turn on'}
+				disabled={busy}
+				onclick={() => ontoggle(!on)}
+			>
+				<Icon size={20} strokeWidth={1.75} />
+			</button>
+		{:else}
+			<!-- Nothing to switch: a tap falls through to the tile, opening its controls. -->
+			<span class={[...cls, 'pointer-events-none']} {style}>
+				<Icon size={20} strokeWidth={1.75} />
+			</span>
+		{/if}
+		{#if battery !== 'neutral'}
+			<!-- On the icon's corner, so that name and state keep the tile's width. -->
+			<span
+				class={[
+					'pointer-events-none absolute -right-1 -bottom-1 z-20 grid size-5 place-items-center rounded-full border border-surface',
+					battery === 'err' ? 'bg-err text-surface' : 'bg-warn text-surface'
+				]}
+			>
+				<BatteryLow size={12} />
+				<span class="sr-only">Battery low</span>
+			</span>
+		{/if}
 	</div>
 	<div class="grid min-w-0 flex-1 gap-1.5">
-		{@render label()}
+		<!-- The whole tile is this button: its ::after covers it, the icon sits above. -->
+		<button
+			type="button"
+			class="block w-full min-w-0 cursor-pointer touch-manipulation text-left select-none [-webkit-touch-callout:none] after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent"
+			{title}
+			aria-keyshortcuts={onsettings ? 'Shift+Enter' : undefined}
+			onclick={onopen}
+			{@attach onsettings ? hold(onsettings) : undefined}
+		>
+			<span
+				class={[
+					'line-clamp-2 text-sm leading-tight font-semibold wrap-anywhere',
+					t.tone === 'offline' && 'text-muted'
+				]}
+			>
+				{node.name}
+			</span>
+			<span
+				class={[
+					'mt-0.5 flex min-w-0 items-center gap-1 text-xs',
+					t.tone === 'alarm'
+						? 'font-semibold text-err'
+						: t.tone === 'warn'
+							? 'font-semibold'
+							: 'text-muted'
+				]}
+			>
+				{#if node.state === 'offline'}<WifiOff size={12} class="shrink-0" />{/if}
+				<span class="truncate">{t.status}</span>
+			</span>
+		</button>
 		{#if t.parts}
 			<!-- Status only: the switches are in the controls. -->
 			<ul
-				class={[
-					'm-0 grid list-none grid-cols-2 gap-1 p-0',
-					t.size === 'm' && 'sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none'
-				]}
+				class="m-0 grid list-none grid-cols-2 gap-1 p-0 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none"
 			>
 				{#each t.parts as p (p.ep.id)}
 					<li

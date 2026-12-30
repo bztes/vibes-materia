@@ -1,8 +1,8 @@
 <!--
   A device's settings, in tabs: rename and tag it (edit access; the dashboard can group by tags) or
-  remove it from the hub's fabric (full access), link it to other devices (devices capability),
+  remove it from the hub's fabric (full access), name and tag its parts (parts.ts), link it to other devices (devices capability),
   share it.
-  Opened with `edit(node)`.
+  Opened with `edit(node)`, for one of its parts with `edit(node, endpoint)`.
 -->
 <script lang="ts">
 	import {
@@ -16,10 +16,11 @@
 		Notice,
 		type DialogTabDef
 	} from '#sdk/device-ui';
-	import { allowed, FULL } from '../access';
-	import { shareEndpoints } from '../clusters';
+	import { tick } from 'svelte';
+	import { allowed, EDIT, FULL } from '../access';
 	import { linkGroups } from './links';
-	import { allTags, updateNode, type Node } from '../matter';
+	import { deviceTags, updateNode, type Node } from '../matter';
+	import { defaultPartName, partsOf, shareEndpoints } from '../parts';
 	import LinksEditor from './LinksEditor.svelte';
 	import SharePanel from '../sharing/SharePanel.svelte';
 	import TagsInput from '../TagsInput.svelte';
@@ -38,14 +39,17 @@
 		id: number;
 		name: string;
 		tags: string[];
+		/** Its parts the account may edit; `index`: which one, for the name it has without its own. */
+		parts: { id: number; index: number; name: string; tags: string[] }[];
 	}
 	let draft = $state<Draft>();
 	let open = $state(false);
+	let tab = $state<string>();
 	let busy = $state(false);
 	let error = $state<string>();
 	let sharing = $state<SharePanel>();
 
-	const known = $derived(allTags(nodes));
+	const known = $derived(deviceTags(nodes));
 	const editing = $derived(nodes.find((n) => n.id === draft?.id));
 	const linkable = $derived.by(() => {
 		const n = editing;
@@ -55,14 +59,40 @@
 	});
 	const tabs = $derived<DialogTabDef[]>([
 		{ id: 'general', label: 'General' },
+		...(draft?.parts.length ? [{ id: 'parts', label: 'Parts' }] : []),
 		...(linkable ? [{ id: 'links', label: 'Links' }] : []),
 		{ id: 'sharing', label: 'Sharing' }
 	]);
 
-	export function edit(n: Node) {
-		draft = { id: n.id, name: n.name, tags: [...(n.tags ?? [])] };
+	export async function edit(n: Node, part?: number) {
+		draft = {
+			id: n.id,
+			name: n.name,
+			tags: [...(n.tags ?? [])],
+			parts: partsOf(n).flatMap((ep, index) =>
+				allowed(ep.access, EDIT)
+					? [{ id: ep.id, index, name: ep.name ?? '', tags: [...(ep.tags ?? [])] }]
+					: []
+			)
+		};
+		const toPart = draft.parts.some((p) => p.id === part);
+		tab = toPart ? 'parts' : undefined;
 		open = true;
 		error = undefined;
+		if (!toPart) return;
+		await tick();
+		document.getElementById(`espm-part-${part}`)?.scrollIntoView({ block: 'nearest' });
+	}
+
+	/** Only the parts that changed, so that others' edits of the rest stay. */
+	function partChanges(d: Draft) {
+		const changed = d.parts.flatMap(({ id, name, tags }) => {
+			const ep = editing?.endpoints.find((e) => e.id === id);
+			const same =
+				name.trim() === (ep?.name ?? '') && JSON.stringify(tags) === JSON.stringify(ep?.tags ?? []);
+			return same ? [] : [[id, { name: name.trim(), tags }] as const];
+		});
+		return changed.length ? Object.fromEntries(changed) : undefined;
 	}
 
 	async function run(fn: () => Promise<unknown>, done: string) {
@@ -84,7 +114,12 @@
 		if (!d) return;
 		const name = d.name.trim();
 		void run(async () => {
-			await updateNode(d.id, { name, tags: d.tags, ...sharing?.changes() });
+			await updateNode(d.id, {
+				name,
+				tags: d.tags,
+				parts: partChanges(d),
+				...sharing?.changes()
+			});
 		}, `${name} saved.`);
 	}
 
@@ -105,6 +140,7 @@
 	submit={busy ? 'Saving…' : 'Save'}
 	submitDisabled={busy}
 	{tabs}
+	bind:tab
 >
 	{#if draft}
 		<DialogTab id="general" class="grid gap-3">
@@ -129,6 +165,31 @@
 				</ConfirmDialog>
 			{/if}
 		</DialogTab>
+		{#if draft.parts.length}
+			<DialogTab id="parts" class="grid gap-4">
+				<p class="m-0 text-sm text-muted">
+					Each part has its own card on the dashboard. Without a name or tags of its own it takes
+					the device’s.
+				</p>
+				{#each draft.parts as part (part.id)}
+					{const fallback = $derived(defaultPartName(draft.name, part.index))}
+					<fieldset
+						id="espm-part-{part.id}"
+						class="m-0 grid min-w-0 gap-2 border-0 border-t border-border/70 p-0 pt-4 text-sm"
+						aria-label={part.name || fallback}
+					>
+						<label class="grid gap-1">
+							<span class="text-muted">Name of part {part.index + 1}</span>
+							<Input maxlength={31} placeholder={fallback} bind:value={part.name} />
+						</label>
+						<div class="grid gap-1">
+							<span class="text-muted">Tags</span>
+							<TagsInput bind:tags={part.tags} {known} id="espm-part-tags-{part.id}" />
+						</div>
+					</fieldset>
+				{/each}
+			</DialogTab>
+		{/if}
 		{#if editing}
 			{#if linkable}
 				<DialogTab id="links"><LinksEditor node={editing} {nodes} /></DialogTab>

@@ -377,8 +377,46 @@ export default [
 						state: 'online',
 						online: true,
 						endpoints: [
-							{ id: 1, deviceTypes: [0x010a], on: true },
+							{ id: 1, deviceTypes: [0x010a], on: true, name: 'Terrace lights', tags: ['Terrace'] },
 							{ id: 2, deviceTypes: [0x010a], on: false }
+						]
+					},
+					{
+						id: 28,
+						name: 'Desk strip',
+						state: 'online',
+						online: true,
+						tags: ['Office'],
+						endpoints: [
+							{ id: 1, deviceTypes: [0x010a], clusters: [0x06], on: true, name: 'Monitor' },
+							{ id: 2, deviceTypes: [0x010a], clusters: [0x06], on: false },
+							{
+								id: 3,
+								deviceTypes: [0x010a],
+								clusters: [0x06],
+								on: true,
+								name: 'Coffee machine',
+								tags: ['Kitchen']
+							},
+							...[
+								[4, 45.2, 31.7],
+								[5, 0, 2.04],
+								[6, 1180, 96.31]
+							].map(([id, power, energy]) => ({
+								id,
+								deviceTypes: [0x0510],
+								clusters: [0x90, 0x91, 0x9c],
+								measures: [id - 3],
+								power,
+								energy
+							})),
+							{
+								id: 7,
+								deviceTypes: [0x0510],
+								clusters: [0x90, 0x91, 0x9c],
+								power: 1225.2,
+								energy: 130.05
+							}
 						]
 					},
 					{
