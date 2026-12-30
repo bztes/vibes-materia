@@ -45,6 +45,8 @@
 	);
 
 	function pick(v: string) {
+		if (v === picked) return;
+		draft.saved = undefined;
 		if (v.startsWith(SCENE)) {
 			draft.type = 'scene';
 			draft.scene = v.slice(SCENE.length);
@@ -53,6 +55,16 @@
 			draft.target = v;
 			draft.pickedArg = undefined;
 		}
+	}
+
+	function pickCommand(id: string) {
+		draft.saved = undefined;
+		draft.picked = id;
+		draft.pickedArg = undefined;
+	}
+	function pickArg(v: number) {
+		draft.saved = undefined;
+		draft.pickedArg = v;
 	}
 
 	const { ep, available, command, param, arg } = $derived(resolved);
@@ -64,7 +76,7 @@
 		<div class={panel}>
 			{#if param && arg !== undefined && !param.options}
 				<Dial
-					bind:value={() => arg, (v) => (draft.pickedArg = v)}
+					bind:value={() => arg, pickArg}
 					min={param.min}
 					max={param.max}
 					step={param.step ?? 1}
@@ -80,7 +92,7 @@
 							class={choice(command === c.id)}
 							aria-pressed={command === c.id}
 							title={c.label}
-							onclick={() => ((draft.picked = c.id), (draft.pickedArg = undefined))}
+							onclick={() => pickCommand(c.id)}
 						>
 							{c.label}
 						</button>
@@ -94,7 +106,7 @@
 								type="button"
 								class={choice(arg === o.value)}
 								aria-pressed={arg === o.value}
-								onclick={() => (draft.pickedArg = o.value)}
+								onclick={() => pickArg(o.value)}
 							>
 								{o.label}
 							</button>

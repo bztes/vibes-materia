@@ -13,6 +13,7 @@
 		known = [],
 		max = Infinity,
 		chips = false,
+		disabled = false,
 		id
 	}: {
 		tags: string[];
@@ -21,6 +22,8 @@
 		max?: number;
 		/** Shows the suggestions as buttons too. */
 		chips?: boolean;
+		/** Only shows the tags. */
+		disabled?: boolean;
 		/** Unique per page: names the suggestion list. */
 		id: string;
 	} = $props();
@@ -54,16 +57,18 @@
 	})}
 >
 	{#each tags as tag (tag)}
-		<span class={badge({ tone: 'accent', class: 'pr-1 pl-2.5' })}>
+		<span class={badge({ tone: 'accent', class: disabled ? undefined : 'pr-1 pl-2.5' })}>
 			{tag}
-			<button
-				type="button"
-				class="grid size-4 place-items-center rounded-full hover:bg-accent/15"
-				aria-label="Remove tag {tag}"
-				onclick={() => (tags = tags.filter((t) => t !== tag))}
-			>
-				×
-			</button>
+			{#if !disabled}
+				<button
+					type="button"
+					class="grid size-4 place-items-center rounded-full hover:bg-accent/15"
+					aria-label="Remove tag {tag}"
+					onclick={() => (tags = tags.filter((t) => t !== tag))}
+				>
+					×
+				</button>
+			{/if}
 		</span>
 	{/each}
 	<input
@@ -71,8 +76,9 @@
 		class="h-6 min-w-24 flex-1 border-0 bg-transparent px-1 text-sm outline-none placeholder:text-muted/70"
 		list={id}
 		maxlength={MAX_TAG_LEN}
-		placeholder={full ? '' : tags.length ? 'Add tag…' : 'Add tags…'}
+		placeholder={full || disabled ? '' : tags.length ? 'Add tag…' : 'Add tags…'}
 		aria-label="Tags"
+		{disabled}
 		bind:value={text}
 		onblur={() => add()}
 		{onkeydown}
@@ -83,7 +89,7 @@
 		{/each}
 	</datalist>
 </label>
-{#if chips && suggested.length && !full}
+{#if chips && !disabled && suggested.length && !full}
 	<div class="flex flex-wrap gap-2">
 		{#each suggested as tag (tag)}
 			<Button size="sm" onclick={() => add(tag)}><Plus size={14} />{tag}</Button>

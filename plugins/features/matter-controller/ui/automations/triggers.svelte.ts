@@ -1,6 +1,7 @@
 /**
  * What starts an automation, one form per kind: the picks of its editor (TimedTrigger, ButtonTrigger,
- * SensorTrigger) and the trigger they make, `value` (none while incomplete).
+ * SensorTrigger), the trigger they make, `value` (none while incomplete), and `picks`, which tells
+ * whether something was changed.
  */
 import {
 	EVERY_DAY,
@@ -24,6 +25,7 @@ export class TimedForm {
 	days = $state(EVERY_DAY);
 	/** `YYYY-MM-DD`, for once. */
 	day = $state('');
+	readonly picks = $derived(JSON.stringify([this.once, this.minute, this.days, this.day]));
 	readonly at = $derived(this.day ? fromLocal(this.day, this.minute) : 0);
 	readonly value: TriggerBody | undefined = $derived.by(() => {
 		if (this.once) return this.at > Date.now() / 1000 ? { type: 'once', at: this.at } : undefined;
@@ -58,6 +60,7 @@ const MULTI_PRESS = 0x10;
 export class ButtonForm {
 	button = $state('');
 	picked = $state<Gesture>('press');
+	readonly picks = $derived(JSON.stringify([this.button, this.picked]));
 	readonly #lists: () => Lists;
 	/** The button can't tell a double press. */
 	readonly noDouble = $derived.by(() => {
@@ -92,6 +95,9 @@ export class SensorForm {
 	/** Undefined: the watch's suggestion. */
 	pickedThreshold = $state<number>();
 	forMinutes = $state(0);
+	readonly picks = $derived(
+		JSON.stringify([this.sensor, this.pickedWatch, this.cmp, this.pickedThreshold, this.forMinutes])
+	);
 	readonly #lists: () => Lists;
 	readonly ep = $derived.by(() => this.#lists().sensors.find((s) => s.key === this.sensor)?.ep);
 	readonly watches = $derived(this.ep ? watchesFor(this.ep) : []);

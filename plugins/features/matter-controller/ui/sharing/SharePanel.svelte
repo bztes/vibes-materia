@@ -27,7 +27,7 @@
 	import Info from '@lucide/svelte/icons/info';
 	import { Avatar, Badge, Button, can, Select, ItemText, Section } from '#sdk/device-ui';
 	import { untrack } from 'svelte';
-	import { allowed, FULL, KIND_CAP } from '../access';
+	import { allowed, FULL, KIND_CAP, shareLine } from '../access';
 	import { directory } from './directory.svelte';
 	import ShareList from './ShareList.svelte';
 	import SharingRow from './SharingRow.svelte';
@@ -64,6 +64,9 @@
 				: undefined
 		};
 	}
+
+	/** The dialog's Sharing line, with what is picked here before it is saved. */
+	export const line = () => shareLine({ ...item, share });
 
 	const mayGiveAway = $derived(can(KIND_CAP[kind].name));
 	const ownerName = $derived(

@@ -305,7 +305,7 @@
 	<AutomationDialog
 		rule={editing}
 		{lists}
-		knownTags={tags}
+		knownTags={allTags(rules.current?.rules ?? [])}
 		now={rules.current?.clock.now}
 		onclose={() => (editing = undefined)}
 		onsaved={saved}

@@ -4,9 +4,10 @@
   (TimedTrigger, ButtonTrigger, SensorTrigger), an action (ActionEditor), who it is shared with –
   and Back or Done return; below them its name and tags. A new one walks through it first: what
   starts it, its first action, then the overview with Add. Up to `MAX_ACTIONS` actions run in order.
-  Only what the account may use is offered. An existing one the account may run has Run on the
-  overview: its actions once now, the dialog stays open (`onran`). It also says when it last ran
-  and, if the hub can't run it, why.
+  Only what the account may use is offered; what is saved stays, and is only sent, once changed.
+  Shared only to view or run, When and Then are plain lines without screens. An existing one the
+  account may run has Run on the overview: its actions once now, the dialog stays open (`onran`).
+  It also says when it last ran and, if the hub can't run it, why.
 -->
 <script lang="ts">
 	import Play from '@lucide/svelte/icons/play';
@@ -31,11 +32,11 @@
 	import NavRow from './NavRow.svelte';
 	import ScreenHeading from './ScreenHeading.svelte';
 	import SharePanel from '../sharing/SharePanel.svelte';
-	import { allowed, EDIT, FULL, RUN, shareLine } from '../access';
+	import { allowed, EDIT, FULL, RUN } from '../access';
 	import SensorTrigger from './SensorTrigger.svelte';
 	import TagsInput from '../TagsInput.svelte';
 	import TimedTrigger from './TimedTrigger.svelte';
-	import { MAX_ACTIONS, draftOf, editable, resolve, type Draft } from './drafts';
+	import { MAX_ACTIONS, draftOf, editable, isEmpty, resolve, type Draft } from './drafts';
 	import { MAX_RULE_TAGS, agoText, type Rule } from '../automations';
 	import { ButtonForm, SensorForm, TimedForm } from './triggers.svelte';
 	import { KINDS, actionText, kindOf, whenText, type Kind, type Lists } from './describe';
@@ -87,13 +88,16 @@
 			: kind === 'value'
 				? new SensorForm(t0, () => lists)
 				: new ButtonForm(t0, () => lists);
-	const trigger = $derived(form.value);
+	const picks0 = untrack(() => form.picks);
+	const triggerChanged = $derived(!start || form.picks !== picks0);
+	/** The saved one until changed, also if the form can't show it (a time that has passed, no access). */
+	const trigger = $derived(t0 && t0.type !== 'unknown' && !triggerChanged ? t0 : form.value);
 
+	const shown = start?.actions.filter(editable) ?? [];
 	let drafts = $state<Draft[]>(
-		untrack(() => {
-			const shown = start?.actions.filter(editable) ?? [];
-			return shown.length ? shown.map((a) => draftOf(a, lists)) : [draftOf(undefined, lists)];
-		})
+		untrack(() =>
+			shown.length ? shown.map((a) => draftOf(a, lists)) : [draftOf(undefined, lists)]
+		)
 	);
 	/** Kept as they are. */
 	const hidden = start?.actions.filter((a) => !editable(a)) ?? [];
@@ -113,6 +117,9 @@
 	const resolved = $derived(drafts.map((d) => resolve(d, lists, held)));
 	const canAdd = $derived(drafts.length + hidden.length < MAX_ACTIONS);
 	const actionReady = $derived(resolved.every((r) => r.action));
+	const actionsChanged = $derived(
+		!start || JSON.stringify(resolved.map((r) => r.action)) !== JSON.stringify(shown)
+	);
 	const index = $derived(
 		Math.max(
 			0,
@@ -152,8 +159,11 @@
 	const back = $derived.by(() => {
 		if (screen === 'overview' || (guided && screen === 'when')) return undefined;
 		return () => {
-			error = undefined;
-			screen = guided ? 'when' : 'overview';
+			if (guided) return show('when');
+			// An added action left without picking anything is dropped.
+			if (screen === 'action' && drafts.length > 1 && isEmpty(drafts[index]))
+				return removeAction(drafts[index].id);
+			show('overview');
 		};
 	});
 
@@ -217,15 +227,14 @@
 
 	function save() {
 		if (!trigger || !actionReady) return;
-		const actions = [...resolved.map((r) => r.action!), ...hidden];
-		// A new time for a one-off: it runs again.
-		const enabled = trigger.type === 'once' ? true : undefined;
+		// Only what changed: the hub checks the access to what it is sent, and refuses a time that has passed.
 		const body = {
 			name: name.trim(),
 			tags,
-			enabled,
-			trigger,
-			actions
+			// A new time for a one-off: it runs again.
+			enabled: triggerChanged && trigger.type === 'once' ? true : undefined,
+			trigger: triggerChanged ? trigger : undefined,
+			actions: actionsChanged ? [...resolved.map((r) => r.action!), ...hidden] : undefined
 		};
 		void run(
 			async () => {
@@ -278,10 +287,10 @@
 			>
 				<ScreenHeading text="What should happen?" hint={guided ? 'Step 2 of 2' : undefined} />
 				<ActionEditor bind:draft={drafts[i]} resolved={resolved[i]} {lists} />
-				{#if drafts.length > 1 && !readOnly}
+				{#if drafts.length > 1}
 					<Button
 						variant="ghost"
-						class="mt-auto justify-self-center text-err hover:text-err"
+						class="mt-auto self-center text-err hover:text-err"
 						onclick={() => removeAction(d.id)}
 					>
 						<Trash2 size={16} /> Remove this action
@@ -313,7 +322,7 @@
 						value={whenSummary}
 						placeholder="Not set yet"
 						warn
-						onclick={() => show('when')}
+						onclick={readOnly ? undefined : () => show('when')}
 					/>
 				</div>
 			</Section>
@@ -327,7 +336,7 @@
 							value={action && actionText(action, lists)}
 							placeholder="Pick a device or scene"
 							warn
-							onclick={() => show('action', d.id)}
+							onclick={readOnly ? undefined : () => show('action', d.id)}
 						/>
 					{/each}
 					{#if canAdd && !readOnly}
@@ -348,7 +357,13 @@
 				</label>
 				<div class="grid content-start gap-1.5">
 					<SectionTitle as="span">Tags</SectionTitle>
-					<TagsInput bind:tags known={knownTags} max={MAX_RULE_TAGS} id="espm-rule-tags" />
+					<TagsInput
+						bind:tags
+						known={knownTags}
+						max={MAX_RULE_TAGS}
+						disabled={readOnly}
+						id="espm-rule-tags"
+					/>
 				</div>
 			</section>
 
@@ -357,7 +372,7 @@
 					<NavRow
 						icon={Users}
 						label="Sharing"
-						value={shareLine(start)}
+						value={sharing?.line()}
 						onclick={() => show('sharing')}
 					/>
 					<NavRow label="Last run" value={start.lastRun ? agoText(start.lastRun, now) : 'Never'}>

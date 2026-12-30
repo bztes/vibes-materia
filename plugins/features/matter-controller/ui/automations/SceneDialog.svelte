@@ -33,7 +33,7 @@
 	import NavRow from './NavRow.svelte';
 	import ScreenHeading from './ScreenHeading.svelte';
 	import SharePanel from '../sharing/SharePanel.svelte';
-	import { allowed, FULL, shareLine } from '../access';
+	import { allowed, FULL } from '../access';
 	import {
 		deviceGroups,
 		endpointName,
@@ -75,6 +75,8 @@
 	let name = $state('');
 	let sharing = $state<SharePanel>();
 	let rows = $state<Row[]>([]);
+	/** The members as the form opened with them, to tell whether they were changed. */
+	let members0 = '';
 	let screen = $state<Screen>('overview');
 	/** A new one, walked through until its overview. */
 	let guided = $state(false);
@@ -110,6 +112,7 @@
 			brightness: m.level ? levelToPercent(m.level) : undefined,
 			mireds: m.colorTemperature
 		}));
+		members0 = JSON.stringify(members());
 	}
 
 	/** Add an endpoint as it is now, or take it out again. */
@@ -178,11 +181,13 @@
 	function save() {
 		const id = editing?.id;
 		const body = { name: name.trim(), members: members() };
+		// Members only if changed: the hub checks the access to all it is sent.
+		const changed = JSON.stringify(body.members) !== members0;
 		void run(async () => {
 			if (!id) return api('/api/v1/controller/scenes', { body });
 			await api(`/api/v1/controller/scenes/${id}`, {
 				method: 'PUT',
-				body: { ...body, ...sharing?.changes() }
+				body: { ...body, members: changed ? body.members : undefined, ...sharing?.changes() }
 			});
 		});
 	}
@@ -352,7 +357,7 @@
 					<NavRow
 						icon={Users}
 						label="Sharing"
-						value={shareLine(editing)}
+						value={sharing?.line()}
 						onclick={() => show('sharing')}
 					/>
 				</div>
