@@ -1,5 +1,11 @@
 # vibes-espmatter
 
+## 0.19.2
+
+### Patch Changes
+
+- [`87fb9e9`](https://github.com/bztes/vibes-materia/commit/87fb9e9791a5e9ed2e796baf2d477b3dac781244) Thanks [@bztes](https://github.com/bztes)! - Allowing development devices such as Tasmota is now a switch in the hub's settings
+
 ## 0.19.1
 
 ### Patch Changes
