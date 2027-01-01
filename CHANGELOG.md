@@ -1,5 +1,15 @@
 # vibes-espmatter
 
+## 0.19.0
+
+### Minor Changes
+
+- [`d5c2dab`](https://github.com/bztes/vibes-materia/commit/d5c2dab336e56a57693c86472f530d3ca5e18af8) Thanks [@bztes](https://github.com/bztes)! - The device web interface can be installed as an app
+
+### Patch Changes
+
+- [`d5c2dab`](https://github.com/bztes/vibes-materia/commit/d5c2dab336e56a57693c86472f530d3ca5e18af8) Thanks [@bztes](https://github.com/bztes)! - The device web interface is a SvelteKit app
+
 ## 0.18.0
 
 ### Minor Changes
