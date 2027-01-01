@@ -38,9 +38,8 @@ const g = globalThis as unknown as {
 const seen = (g.__espmRunnersSeen ??= new Map<string, number>());
 const outboxes = (g.__espmRunnerOutbox ??= new Map<string, Outbox>());
 
-/** Emits `change` whenever a runner registers or changes, and `ready` when one may take builds. */
-export const runnerEvents: EventEmitter = (g.__espmRunnerEvents ??=
-	new EventEmitter().setMaxListeners(0));
+/** Emits `ready` when a runner may take builds. */
+export const runnerEvents: EventEmitter = (g.__espmRunnerEvents ??= new EventEmitter());
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
@@ -93,10 +92,7 @@ export async function registerRunner(r: Runner, report: RunnerReport) {
 		.where(eq(runner.id, r.id));
 	const was = runnerOnline(r.id);
 	seen.set(r.id, lastSeen.getTime());
-	if (!was || report.concurrency !== r.concurrency) {
-		runnerEvents.emit('change');
-		runnerEvents.emit('ready');
-	}
+	if (!was || report.concurrency !== r.concurrency) runnerEvents.emit('ready');
 }
 
 /** A deleted runner: offline at once, its open poll answers empty. */
@@ -108,7 +104,6 @@ export function forgetRunner(id: string) {
 		o.current = undefined;
 		o.wake?.();
 	}
-	runnerEvents.emit('change');
 }
 
 /** A runner's poll: waits up to HOLD_MS for commands. */
@@ -134,17 +129,4 @@ export async function pollRunner(id: string, signal: AbortSignal): Promise<Runne
 	const taken = o.commands.splice(0);
 	for (const c of taken) c.sent?.();
 	return taken.map((c) => c.command);
-}
-
-/** Resolves on the next runner change (or after `ms`). */
-export function waitForRunners(ms = 15000): Promise<void> {
-	return new Promise((resolve) => {
-		const done = () => {
-			clearTimeout(timer);
-			runnerEvents.off('change', done);
-			resolve();
-		};
-		const timer = setTimeout(done, ms);
-		runnerEvents.on('change', done);
-	});
 }

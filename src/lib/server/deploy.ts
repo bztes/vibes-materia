@@ -17,6 +17,7 @@ import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { resolve } from '#lib/core/engine.ts';
 import type { FirmwareConfig } from '#lib/core/model.ts';
 import { canPull, matterOta } from '#lib/core/platform.ts';
+import { OPEN_DEPLOY_STATES } from '#lib/types.ts';
 import { db } from './db/index.ts';
 import {
 	build,
@@ -28,8 +29,6 @@ import {
 } from './db/schema.ts';
 import type { DeviceContext, DeviceRow } from './devices.ts';
 import { deviceConnection, deviceFetch } from './tunnel/core.ts';
-
-export const OPEN_STATES: DeployState[] = ['pending', 'downloading', 'installing'];
 
 const same = (a: string, b: string) => {
 	const x = Buffer.from(a);
@@ -127,7 +126,7 @@ export async function createDeployment(
 			and(
 				eq(deployment.deviceId, deviceId),
 				eq(deployment.slot, slot),
-				inArray(deployment.state, OPEN_STATES)
+				inArray(deployment.state, OPEN_DEPLOY_STATES)
 			)
 		);
 	const [row] = await db
@@ -202,7 +201,7 @@ export async function pendingPull(deviceId: string, slot: string, running: numbe
 				eq(deployment.deviceId, deviceId),
 				eq(deployment.slot, slot),
 				inArray(deployment.method, ['pull', 'hub']),
-				inArray(deployment.state, OPEN_STATES)
+				inArray(deployment.state, OPEN_DEPLOY_STATES)
 			)
 		)
 		.orderBy(desc(deployment.createdAt))
@@ -271,7 +270,7 @@ export async function report(
 			and(
 				eq(deployment.deviceId, dev.id),
 				eq(deployment.slot, input.slot),
-				inArray(deployment.state, OPEN_STATES)
+				inArray(deployment.state, OPEN_DEPLOY_STATES)
 			)
 		);
 	for (const d of open) {

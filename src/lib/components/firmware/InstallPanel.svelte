@@ -4,15 +4,24 @@
 	import Radio from '@lucide/svelte/icons/radio';
 	import Usb from '@lucide/svelte/icons/usb';
 	import { resolve } from '$app/paths';
-	import type { DeployMethod } from '#lib/types.ts';
-	import { buildState, listBuilds } from '#lib/remote/builds.remote.ts';
+	import { OPEN_DEPLOY_STATES, type DeployMethod } from '#lib/types.ts';
 	import { deploy, deployments, cancelDeployment } from '#lib/remote/deploy.remote.ts';
 	import { resolve as resolveConfig } from '#lib/core/engine.ts';
 	import type { DeviceSettings } from '#lib/core/model.ts';
 	import type { getDevice } from '#lib/remote/devices.remote.ts';
-	import { Badge, Button, button, Card, Notice, relativeTime, Select } from '#lib/ui/index.ts';
+	import {
+		Badge,
+		Button,
+		button,
+		Card,
+		Notice,
+		PolledQuery,
+		relativeTime,
+		Select
+	} from '#lib/ui/index.ts';
 	import ChangeFirmwareDialog from './ChangeFirmwareDialog.svelte';
 	import UsbFlasher from './UsbFlasher.svelte';
+	import { followBuild, followBuilds } from './builds.ts';
 
 	let {
 		device,
@@ -25,11 +34,15 @@
 
 	const fw = $derived(resolveConfig(device.firmware.config));
 	let changing = $state(false);
-	const builds = $derived(
-		(await listBuilds(device.firmware.id)).filter((b) => b.status === 'success')
-	);
+	const allBuilds = followBuilds(() => device.firmware.id);
+	const builds = $derived(((await allBuilds.latest) ?? []).filter((b) => b.status === 'success'));
 	let picked = $state<string>();
 	const selected = $derived(picked ?? builds[0]?.id);
+	const followed = followBuild(() => selected);
+	const updates = new PolledQuery(
+		() => deployments(device.id),
+		(rows) => (rows.some((d) => OPEN_DEPLOY_STATES.includes(d.state)) ? 2000 : 8000)
+	);
 	let error = $state('');
 	let usbSlot = $state<string>();
 
@@ -100,7 +113,7 @@
 			title="Install"
 			description="Builds of {device.firmware.name}. Build new versions on the firmware’s page."
 		>
-			{const s = $derived(selected ? await buildState(selected) : null)}
+			{const s = $derived(await followed.latest)}
 			{#if !s}
 				<p class="text-sm text-muted">No finished build of {device.firmware.name} yet.</p>
 			{:else}
@@ -216,7 +229,7 @@
 	</div>
 
 	<Card title="Updates" flush>
-		{const list = $derived(await deployments(device.id))}
+		{const list = $derived((await updates.latest) ?? [])}
 		{#if !list.length}<p class="px-5 py-4 text-sm text-muted">
 				Nothing installed from here yet.
 			</p>{/if}
@@ -233,7 +246,7 @@
 					{#if d.message}<span class="text-xs text-muted">{d.message}</span>{/if}
 					<span class="flex items-center justify-between text-xs text-muted">
 						{relativeTime(d.updatedAt)}
-						{#if ['pending', 'downloading', 'installing'].includes(d.state)}
+						{#if OPEN_DEPLOY_STATES.includes(d.state)}
 							<Button
 								variant="link"
 								size="sm"

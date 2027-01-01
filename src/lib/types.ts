@@ -1,6 +1,8 @@
 /** Types shared by server and browser. */
 
 export type BuildStatus = 'queued' | 'running' | 'success' | 'failed' | 'cancelled';
+/** Not finished yet. */
+export const OPEN_BUILD_STATES: BuildStatus[] = ['queued', 'running'];
 
 export interface FlashPart {
 	file: string;
@@ -37,3 +39,5 @@ export interface SlotArtifacts {
 export type DeployMethod = 'usb' | 'pull' | 'hub' | 'push';
 export type DeployState =
 	'pending' | 'downloading' | 'installing' | 'done' | 'failed' | 'superseded';
+/** Not finished yet. */
+export const OPEN_DEPLOY_STATES: DeployState[] = ['pending', 'downloading', 'installing'];

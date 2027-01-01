@@ -12,16 +12,13 @@ import {
 	enqueueBuild,
 	getBuild,
 	logTail,
-	queuePosition,
-	waitForChange
+	queuePosition
 } from '#lib/server/builds/queue.ts';
 import { otaMethod } from '#lib/server/deploy.ts';
 import { ownedFirmware } from '#lib/server/devices.ts';
 import { normalize } from '#lib/core/engine.ts';
 import { getFirmware, listFirmwares } from './firmware.remote.ts';
 import { uuid } from './schemas.ts';
-
-const FINAL = new Set(['success', 'failed', 'cancelled']);
 
 export const canBuild = query(async () => {
 	requireUser();
@@ -48,6 +45,8 @@ export const cancelBuild = command(uuid, async (id) => {
 	if (!b) error(404, 'Build not found');
 	await ownedFirmware(b.firmwareId);
 	await cancel(id);
+	void buildState(id).refresh();
+	void listBuilds(b.firmwareId).refresh();
 });
 
 export const deleteBuild = command(uuid, async (id) => {
@@ -82,9 +81,10 @@ export const listBuilds = query(uuid, async (firmwareId) => {
 		.limit(15);
 });
 
-async function snapshot(id: string) {
+/** A build with its log tail; null once it is deleted. */
+export const buildState = query(uuid, async (id) => {
 	const b = await getBuild(id);
-	if (!b) return;
+	if (!b) return null;
 	await ownedFirmware(b.firmwareId);
 	const config = normalize(b.config);
 	return {
@@ -105,15 +105,4 @@ async function snapshot(id: string) {
 		queuePosition: b.status === 'queued' ? await queuePosition(id) : undefined,
 		log: await logTail(id)
 	};
-}
-export type BuildSnapshot = NonNullable<Awaited<ReturnType<typeof snapshot>>>;
-
-/** Build state and log tail, streamed until the build is finished or deleted. */
-export const buildState = query.live(uuid, async function* (id) {
-	while (true) {
-		const s = await snapshot(id);
-		yield s ?? null;
-		if (!s || FINAL.has(s.status)) return;
-		await waitForChange(id);
-	}
 });

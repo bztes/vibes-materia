@@ -5,18 +5,11 @@
 	import Hammer from '@lucide/svelte/icons/hammer';
 	import Square from '@lucide/svelte/icons/square';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
-	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
-	import {
-		buildState,
-		cancelBuild,
-		canBuild,
-		deleteBuild,
-		listBuilds,
-		startBuild
-	} from '#lib/remote/builds.remote.ts';
+	import { cancelBuild, canBuild, deleteBuild, startBuild } from '#lib/remote/builds.remote.ts';
 	import { Badge, Button, Card, Notice, button, relativeTime } from '#lib/ui/index.ts';
 	import BuildLog from './BuildLog.svelte';
+	import { followBuild, followBuilds, isOpen } from './builds.ts';
 
 	let {
 		firmwareId,
@@ -30,10 +23,12 @@
 		nextVersion: number;
 	} = $props();
 
-	const builds = $derived(await listBuilds(firmwareId));
+	const list = followBuilds(() => firmwareId);
+	const builds = $derived((await list.latest) ?? []);
 	const runnerReady = $derived(await canBuild());
 	let picked = $state<string>();
 	const selected = $derived(picked ?? builds[0]?.id);
+	const followed = followBuild(() => selected);
 	let error = $state('');
 	let starting = $state(false);
 
@@ -68,7 +63,6 @@
 			await deleteBuild(id);
 			// Don't fall back to a list that may still hold the deleted build.
 			picked = builds.find((b) => b.id !== id)?.id;
-			await listBuilds(firmwareId).refresh();
 		} catch (e) {
 			error = e instanceof Error ? e.message : String(e);
 		} finally {
@@ -76,12 +70,6 @@
 			confirmDelete = false;
 		}
 	}
-
-	// The history shows the status too: refresh it when the selected build changes state.
-	const status = $derived(selected ? buildState(selected).current?.status : undefined);
-	$effect(() => {
-		if (status) untrack(() => void listBuilds(firmwareId).refresh());
-	});
 
 	const why = $derived(
 		blocked ??
@@ -118,7 +106,7 @@
 			{#if why}<Notice tone={blocked ? 'err' : 'info'}>{why}</Notice>{/if}
 			{#if error}<div class="mt-3"><Notice tone="err">{error}</Notice></div>{/if}
 
-			{const s = $derived(selected ? await buildState(selected) : null)}
+			{const s = $derived(await followed.latest)}
 			{#if s}
 				<div class={['grid grid-cols-1 gap-4', why || error ? 'mt-4' : '']}>
 					<div class="flex flex-wrap items-center gap-3">
@@ -133,7 +121,7 @@
 								? ` · took ${Math.round((+s.finishedAt - +s.startedAt) / 1000)} s`
 								: ''}
 						</span>
-						{#if s.status === 'running' || s.status === 'queued'}
+						{#if isOpen(s)}
 							<Button size="sm" variant="ghost" class="ml-auto" onclick={() => cancelBuild(s.id)}>
 								<Square size={14} />Cancel
 							</Button>

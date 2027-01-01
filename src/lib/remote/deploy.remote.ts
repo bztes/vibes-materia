@@ -9,13 +9,13 @@ import {
 	createDeployment,
 	deploymentsOf,
 	otaMethod,
-	OPEN_STATES,
 	release,
 	setDeploymentState
 } from '#lib/server/deploy.ts';
 import { getBuild } from '#lib/server/builds/queue.ts';
 import { ownedDevice } from '#lib/server/devices.ts';
 import { normalize } from '#lib/core/engine.ts';
+import { OPEN_DEPLOY_STATES } from '#lib/types.ts';
 import { getDevice } from './devices.remote.ts';
 import { uuid } from './schemas.ts';
 
@@ -44,7 +44,7 @@ export const deploy = command(
 			if (blocked) error(400, blocked);
 			row = await release(buildId, dev, slot, ota);
 		}
-		void deployments(deviceId).reconnect();
+		void deployments(deviceId).refresh();
 		return { id: row.id };
 	}
 );
@@ -64,7 +64,7 @@ export const reportUsb = command(
 		if (!d) error(404, 'Deployment not found');
 		await ownedDevice(d.deviceId);
 		await setDeploymentState(id, ok ? 'done' : 'failed', message);
-		void deployments(d.deviceId).reconnect();
+		void deployments(d.deviceId).refresh();
 		void getDevice(d.deviceId).refresh();
 	}
 );
@@ -73,23 +73,13 @@ export const cancelDeployment = command(uuid, async (id) => {
 	const [d] = await db.select().from(deployment).where(eq(deployment.id, id));
 	if (!d) error(404, 'Deployment not found');
 	await ownedDevice(d.deviceId);
-	if (OPEN_STATES.includes(d.state)) await setDeploymentState(id, 'superseded', 'Cancelled.');
-	void deployments(d.deviceId).reconnect();
+	if (OPEN_DEPLOY_STATES.includes(d.state))
+		await setDeploymentState(id, 'superseded', 'Cancelled.');
+	void deployments(d.deviceId).refresh();
 });
 
-/** Deployments of a device, refreshed every few seconds while one is open. */
-export const deployments = query.live(uuid, async function* (deviceId) {
+/** Deployments of a device, newest first. */
+export const deployments = query(uuid, async (deviceId) => {
 	await ownedDevice(deviceId);
-	let last = '';
-	while (true) {
-		const rows = await deploymentsOf(deviceId);
-		const key = JSON.stringify(rows);
-		if (key !== last) {
-			last = key;
-			yield rows;
-		}
-		await new Promise((r) =>
-			setTimeout(r, rows.some((r) => OPEN_STATES.includes(r.state)) ? 2000 : 8000)
-		);
-	}
+	return deploymentsOf(deviceId);
 });

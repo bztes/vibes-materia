@@ -20,7 +20,6 @@
 		listUsers,
 		resetPasskeys,
 		saveServerSettings,
-		runnerStatus,
 		setEmail,
 		setRunnerEnabled,
 		updateUser
@@ -35,6 +34,7 @@
 		Field,
 		Input,
 		Notice,
+		PolledQuery,
 		relativeTime,
 		Select,
 		Toggle
@@ -128,7 +128,10 @@
 		idle: { label: 'idle', tone: 'neutral' },
 		building: { label: 'building', tone: 'accent' }
 	} as const;
-	const statuses = runnerStatus();
+	const polledRunners = new PolledQuery(
+		() => (tab === 'runners' ? listRunners() : undefined),
+		() => 3000
+	);
 	let addingRunner = $state(false);
 	let runnerName = $state('');
 	let runnerToken = $state<{ name: string; token: string }>();
@@ -300,7 +303,7 @@
 		</Card>
 		<SmtpCard />
 	{:else if tab === 'runners'}
-		{const runners = $derived(await listRunners())}
+		{const runners = $derived((await polledRunners.latest) ?? [])}
 		<Card
 			title="Build runners"
 			description="Where firmware is compiled. Without one, devices can be configured but not built."
@@ -342,8 +345,7 @@
 			{/if}
 			<div class="grid gap-3">
 				{#each runners as r (r.id)}
-					{const rs = $derived(statuses.current?.[r.id])}
-					{const st = $derived(STATUS[rs?.status ?? 'offline'])}
+					{const st = $derived(STATUS[r.status])}
 					<div class="rounded-xl border border-border p-4">
 						<div class="flex flex-wrap items-center gap-3">
 							<Server size={18} class="text-muted" />
@@ -351,13 +353,13 @@
 								<div class="font-semibold">
 									{r.name}
 									<Badge tone={st.tone}>
-										{st.label}{#if rs?.status === 'building'}
-											· {rs.busy}/{r.concurrency}{/if}
+										{st.label}{#if r.status === 'building'}
+											· {r.busy}/{r.concurrency}{/if}
 									</Badge>
 								</div>
 								<div class="truncate font-mono text-xs text-muted">
 									{#if r.lastSeen}
-										ESP-IDF {r.idfVersion} · {r.concurrency} at a time{#if rs?.status === 'offline'}
+										ESP-IDF {r.idfVersion} · {r.concurrency} at a time{#if r.status === 'offline'}
 											· last seen {r.lastSeen.toLocaleString()}{/if}
 									{:else}
 										never connected

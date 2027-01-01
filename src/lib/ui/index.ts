@@ -29,4 +29,5 @@ export {
 	optionCard,
 	select
 } from '#sdk/device-ui';
+export { PolledQuery } from './polled-query.svelte';
 export { relativeTime } from './time';

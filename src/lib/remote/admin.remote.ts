@@ -13,8 +13,7 @@ import {
 	forgetRunner,
 	newRunnerToken,
 	runnerEvents,
-	runnerOnline,
-	waitForRunners
+	runnerOnline
 } from '#lib/server/builds/runners.ts';
 import { getSetting, setSetting, type SmtpSettings } from '#lib/server/settings.ts';
 import { exportSetup, importSetup } from '#lib/server/setup.ts';
@@ -145,14 +144,28 @@ export const saveServerSettings = command(
 	}
 );
 
+type RunnerStatus = 'disabled' | 'offline' | 'idle' | 'building';
+
+/** The build runners and what each is doing right now. */
 export const listRunners = query(async () => {
 	requireAdmin();
 	const columns = getTableColumns(runner);
 	const { id, name, idfVersion, concurrency, enabled, lastSeen, createdAt } = columns;
-	return db
+	const rows = await db
 		.select({ id, name, idfVersion, concurrency, enabled, lastSeen, createdAt })
 		.from(runner)
 		.orderBy(asc(runner.createdAt));
+	return rows.map((r) => {
+		const busy = runningOn(r.id);
+		const status: RunnerStatus = !r.enabled
+			? 'disabled'
+			: !runnerOnline(r.id)
+				? 'offline'
+				: busy
+					? 'building'
+					: 'idle';
+		return { ...r, status, busy };
+	});
 });
 
 const runnerId = v.pipe(v.string(), v.uuid());
@@ -164,7 +177,6 @@ export const addRunner = command(
 		requireAdmin();
 		const { token, tokenHash } = newRunnerToken();
 		await db.insert(runner).values({ name, tokenHash });
-		runnerEvents.emit('change');
 		void listRunners().refresh();
 		return { token };
 	}
@@ -175,7 +187,6 @@ export const setRunnerEnabled = command(
 	async ({ id, enabled }) => {
 		requireAdmin();
 		await db.update(runner).set({ enabled }).where(eq(runner.id, id));
-		runnerEvents.emit('change');
 		runnerEvents.emit('ready');
 		void listRunners().refresh();
 	}
@@ -188,34 +199,6 @@ export const deleteRunner = command(runnerId, async (id) => {
 	dropRunnerJobs(id);
 	forgetRunner(id);
 	void listRunners().refresh();
-});
-
-export type RunnerStatus = 'disabled' | 'offline' | 'idle' | 'building';
-
-async function runnerStatuses() {
-	const rows = await db.select().from(runner);
-	return Object.fromEntries(
-		rows.map((r) => {
-			const busy = runningOn(r.id);
-			const status: RunnerStatus = !r.enabled
-				? 'disabled'
-				: !runnerOnline(r.id)
-					? 'offline'
-					: busy
-						? 'building'
-						: 'idle';
-			return [r.id, { status, busy }];
-		})
-	);
-}
-
-/** What every runner is doing right now, by id. */
-export const runnerStatus = query.live(async function* () {
-	requireAdmin();
-	while (true) {
-		yield await runnerStatuses();
-		await waitForRunners();
-	}
 });
 
 /** A user's locations, firmwares and devices, as a file to import elsewhere. */

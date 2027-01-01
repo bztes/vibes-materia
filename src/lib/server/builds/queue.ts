@@ -2,16 +2,15 @@
  * Firmware builds. Queued in the database, run on enabled, online runners (one build per
  * concurrency slot), each board slot of a firmware in turn (radios first). A build has nothing of a
  * device: devices get their settings in their own configuration partition. The log goes to
- * `DATA_DIR/builds/<id>/build.log` and – while running – to listeners (`buildState` live query).
+ * `DATA_DIR/builds/<id>/build.log`; while the build runs, its tail is kept in memory (`logTail`).
  *
  * Runners keep a workspace per firmware and slot, so rebuilds are incremental.
  */
 import { createHash } from 'node:crypto';
-import { EventEmitter } from 'node:events';
-import { createWriteStream, readFileSync, type WriteStream } from 'node:fs';
+import { createWriteStream, readFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, notInArray } from 'drizzle-orm';
 import { DATA_DIR } from '$app/env/private';
 import { assemble, type SourceRef } from '#lib/core/assemble.ts';
 import { normalize } from '#lib/core/engine.ts';
@@ -19,6 +18,7 @@ import { generate } from '#lib/core/generate.ts';
 import { hasErrors, validate } from '#lib/core/validate.ts';
 import { db } from '#lib/server/db/index.ts';
 import { build, firmware, runner, type SlotArtifacts } from '#lib/server/db/schema.ts';
+import { OPEN_BUILD_STATES } from '#lib/types.ts';
 import { buildDeviceUi, uiSpec } from './device-ui.ts';
 import { dropWorkspace, runJob, type Runner } from './runner.ts';
 import { runnerEvents, runnerOnline } from './runners.ts';
@@ -29,24 +29,22 @@ const LOG_TAIL = 400;
 export const readSource = ({ dir, file }: SourceRef) =>
 	readFileSync(path.resolve(dir, 'firmware', file), 'utf8');
 
-interface Live {
+interface Running {
+	runnerId: string;
+	/** The log's tail. */
 	lines: string[];
-	emitter: EventEmitter;
-	file: WriteStream;
 	abort: AbortController;
 }
 
 interface State {
 	started: boolean;
-	running: Map<string, { runnerId: string; live: Live }>;
+	running: Map<string, Running>;
 	pumping: boolean;
 }
 
 // Survives Vite HMR in development.
 const g = globalThis as unknown as { __espmBuilder?: State };
 const state: State = (g.__espmBuilder ??= { started: false, running: new Map(), pumping: false });
-const changes = new EventEmitter();
-changes.setMaxListeners(0);
 
 export const buildsDir = () => path.resolve(DATA_DIR, 'builds');
 export const artifactDir = (id: string) => path.join(buildsDir(), path.basename(id));
@@ -104,36 +102,18 @@ export async function enqueueBuild(firmwareId: string, userId: string) {
 export async function cancelBuild(id: string) {
 	const running = state.running.get(id);
 	if (running) {
-		running.live.abort.abort();
+		running.abort.abort();
 		return;
 	}
 	await db
 		.update(build)
 		.set({ status: 'cancelled', finishedAt: new Date() })
 		.where(and(eq(build.id, id), eq(build.status, 'queued')));
-	notify(id);
-}
-
-function notify(id: string) {
-	changes.emit(id);
-}
-
-/** Resolves on the next change of a build (or after `ms`). */
-export function waitForChange(id: string, ms = 15000): Promise<void> {
-	return new Promise((resolve) => {
-		const done = () => {
-			clearTimeout(timer);
-			changes.off(id, done);
-			resolve();
-		};
-		const timer = setTimeout(done, ms);
-		changes.on(id, done);
-	});
 }
 
 export async function logTail(id: string): Promise<string[]> {
-	const live = state.running.get(id)?.live;
-	if (live) return live.lines.slice(-LOG_TAIL);
+	const running = state.running.get(id);
+	if (running) return running.lines.slice(-LOG_TAIL);
 	const text = await fs.readFile(path.join(artifactDir(id), 'build.log'), 'utf8').catch(() => '');
 	return text.split('\n').filter(Boolean).slice(-LOG_TAIL);
 }
@@ -174,60 +154,42 @@ async function pump() {
 async function start(row: typeof build.$inferSelect, r: Runner) {
 	const dir = artifactDir(row.id);
 	await fs.mkdir(dir, { recursive: true });
-	const live: Live = {
-		lines: [],
-		emitter: new EventEmitter(),
-		file: createWriteStream(path.join(dir, 'build.log')),
-		abort: new AbortController()
-	};
-	state.running.set(row.id, { runnerId: r.id, live });
-	runnerEvents.emit('change');
+	const lines: string[] = [];
+	const abort = new AbortController();
+	state.running.set(row.id, { runnerId: r.id, lines, abort });
 	await db
 		.update(build)
 		.set({ status: 'running', startedAt: new Date(), runnerId: r.id })
 		.where(eq(build.id, row.id));
-	notify(row.id);
 
-	let pending = false;
+	const file = createWriteStream(path.join(dir, 'build.log'));
 	const log = (line: string) => {
-		live.lines.push(line);
-		if (live.lines.length > LOG_TAIL * 2) live.lines.splice(0, LOG_TAIL);
-		live.file.write(line + '\n');
-		if (!pending) {
-			pending = true;
-			setTimeout(() => ((pending = false), notify(row.id)), 250);
-		}
+		lines.push(line);
+		if (lines.length > LOG_TAIL * 2) lines.splice(0, LOG_TAIL);
+		file.write(line + '\n');
 	};
-
-	void run(row, r, log, live.abort.signal)
-		.then(async (slots) => {
-			await db
-				.update(build)
-				.set({ status: 'success', slots, step: null, finishedAt: new Date() })
-				.where(eq(build.id, row.id));
+	const finish = async () => {
+		let result: Partial<typeof build.$inferInsert>;
+		try {
+			result = { status: 'success', slots: await run(row, r, log, abort.signal) };
 			log('✔ Build finished.');
-		})
-		.catch(async (err: unknown) => {
-			const cancelled = live.abort.signal.aborted;
-			const message = cancelled ? 'Cancelled.' : err instanceof Error ? err.message : String(err);
-			log(`✘ ${message}`);
-			await db
-				.update(build)
-				.set({
-					status: cancelled ? 'cancelled' : 'failed',
-					error: message,
-					step: null,
-					finishedAt: new Date()
-				})
-				.where(eq(build.id, row.id));
-		})
-		.finally(() => {
-			live.file.end();
-			state.running.delete(row.id);
-			notify(row.id);
-			runnerEvents.emit('change');
-			void pump();
-		});
+		} catch (err) {
+			const cancelled = abort.signal.aborted;
+			const error = cancelled ? 'Cancelled.' : err instanceof Error ? err.message : String(err);
+			result = { status: cancelled ? 'cancelled' : 'failed', error };
+			log(`✘ ${error}`);
+		}
+		// The log is complete before the build is: nobody asks for it again after that.
+		await new Promise((done) => file.end(done));
+		await db
+			.update(build)
+			.set({ ...result, step: null, finishedAt: new Date() })
+			.where(eq(build.id, row.id));
+	};
+	void finish().finally(() => {
+		state.running.delete(row.id);
+		void pump();
+	});
 }
 
 interface FlasherArgs {
@@ -378,7 +340,7 @@ export async function deleteBuild(id: string) {
 	if (state.running.has(id)) throw new BuildError('Cancel the build first');
 	const [row] = await db
 		.delete(build)
-		.where(and(eq(build.id, id), inArray(build.status, ['success', 'failed', 'cancelled'])))
+		.where(and(eq(build.id, id), notInArray(build.status, OPEN_BUILD_STATES)))
 		.returning({ id: build.id });
 	if (!row) throw new BuildError('Cancel the build first');
 	await fs.rm(artifactDir(id), { recursive: true, force: true });
