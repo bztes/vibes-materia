@@ -99,17 +99,13 @@ export default defineFeature({
 			]
 		},
 		{
-			type: 'select',
-			key: 'attestation',
-			label: 'Device certificates',
-			help: 'Pairing checks that a device is a certified product. Real products (IKEA, Eve, …) are checked against the CSA’s registry (DCL, needs internet while pairing); development devices (Tasmota, esp-matter examples, own builds) carry test certificates, which anyone can make.',
-			default: 'dcl',
-			options: [
-				{ value: 'dcl', label: 'Certified products (CSA DCL)' },
-				{ value: 'any', label: 'Certified products and development devices (e.g. Tasmota)' },
-				{ value: 'test', label: 'Development devices only (test certificates)' }
-			],
-			advanced: true
+			type: 'boolean',
+			key: 'testDevices',
+			label: 'Allow development devices',
+			help: 'E.g. Tasmota, esp-matter examples and own builds. Pairing checks that a device is a certified product (IKEA, Eve, …) in the CSA’s registry, which needs internet. Development devices carry test certificates instead, which anyone can make.',
+			default: false,
+			advanced: true,
+			perDevice: true
 		},
 		{
 			type: 'number',
@@ -176,17 +172,17 @@ export default defineFeature({
 				ESPM_CTRL_FABRIC_ID: Number(settings.fabricId),
 				ESPM_CTRL_MAX_NODES: Number(settings.maxNodes),
 				ESPM_CTRL_NTP: cfg('ntpServer'),
-				ESPM_CTRL_TEST_DEVICES: settings.attestation === 'any',
+				ESPM_CTRL_TEST_DEVICES: cfg('testDevices'),
 				ESPM_CTRL_OTA: ota,
 				ESPM_CTRL_OTA_AUTO: settings.deviceUpdates === 'auto'
 			})
 			.sdkconfig({
 				CONFIG_ESP_MATTER_CONTROLLER_ENABLE: true,
 				CONFIG_ESP_MATTER_COMMISSIONER_ENABLE: true,
-				// Which root certificates (PAAs) a device's attestation must chain to. esp-matter's
-				// default is the test store, which rejects every real product ("PAA not found").
-				CONFIG_DCL_ATTESTATION_TRUST_STORE: settings.attestation !== 'test',
-				CONFIG_TEST_ATTESTATION_TRUST_STORE: settings.attestation === 'test',
+				// Root certificates (PAAs) from the CSA's registry. The test ones are built in anyway:
+				// TrustStore in espm_controller.cpp adds them if the device's setting allows it.
+				CONFIG_DCL_ATTESTATION_TRUST_STORE: true,
+				CONFIG_TEST_ATTESTATION_TRUST_STORE: false,
 				// Builds connectedhomeip's src/controller (DeviceCommissioner, fabric remover …).
 				CONFIG_ENABLE_CHIP_CONTROLLER_BUILD: true,
 				CONFIG_CHIP_PROJECT_CONFIG: 'main/espm_chip_config.h',

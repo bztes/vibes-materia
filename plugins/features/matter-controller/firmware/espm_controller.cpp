@@ -957,6 +957,20 @@ static void on_commissioned(chip::ScopedNodeId peer)
     discover(s_nodes.back());
 }
 
+/** Root certificates of certified products (CSA registry) and, if allowed, of development devices. */
+class TrustStore : public chip::Credentials::AttestationTrustStore {
+    CHIP_ERROR GetProductAttestationAuthorityCert(const chip::ByteSpan &skid,
+                                                  chip::MutableByteSpan &cert) const override
+    {
+        if (ESPM_CTRL_TEST_DEVICES) {
+            CHIP_ERROR err =
+                chip::Credentials::GetTestAttestationTrustStore()->GetProductAttestationAuthorityCert(skid, cert);
+            if (err != CHIP_ERROR_CA_CERT_NOT_FOUND) return err;
+        }
+        return chip::Credentials::get_attestation_trust_store()->GetProductAttestationAuthorityCert(skid, cert);
+    }
+};
+
 /** What went wrong, in the user's terms: the device was found and accepted the code by now. */
 static const char *failure_text(chip::Controller::CommissioningStage stage,
                                 std::optional<chip::Credentials::AttestationVerificationResult> attestation)
@@ -965,17 +979,12 @@ static const char *failure_text(chip::Controller::CommissioningStage stage,
     using chip::Credentials::AttestationVerificationResult;
     if (attestation && *attestation != AttestationVerificationResult::kSuccess) {
         if (*attestation == AttestationVerificationResult::kPaaNotFound)
-#if CONFIG_TEST_ATTESTATION_TRUST_STORE
-            return "the device's certificate isn't a test certificate – set the hub's \"Device certificates\" "
-                   "to certified products";
-#else
-            return "the device's certificate isn't in the CSA's registry, or the hub couldn't reach it "
-                   "(internet access)"
-#if !ESPM_CTRL_TEST_DEVICES
-                   " – for Tasmota and other development devices, allow them in the hub's \"Device certificates\""
-#endif
-                ;
-#endif
+            return ESPM_CTRL_TEST_DEVICES
+                       ? "the device's certificate isn't in the CSA's registry, or the hub couldn't reach it "
+                         "(internet access)"
+                       : "the device's certificate isn't in the CSA's registry, or the hub couldn't reach it "
+                         "(internet access) – for Tasmota and the like, turn on \"Allow development devices\" in "
+                         "the hub's settings";
         return "the device's certificate was rejected";
     }
     switch (stage) {
@@ -1002,20 +1011,6 @@ static void on_failed(chip::ScopedNodeId, CHIP_ERROR err, chip::Controller::Comm
              s_pair_error);
 }
 
-#if ESPM_CTRL_TEST_DEVICES
-/** Root certificates of development devices (built in), then of certified products (CSA registry). */
-class AnyTrustStore : public chip::Credentials::AttestationTrustStore {
-    CHIP_ERROR GetProductAttestationAuthorityCert(const chip::ByteSpan &skid,
-                                                  chip::MutableByteSpan &cert) const override
-    {
-        CHIP_ERROR err =
-            chip::Credentials::GetTestAttestationTrustStore()->GetProductAttestationAuthorityCert(skid, cert);
-        if (err != CHIP_ERROR_CA_CERT_NOT_FOUND) return err;
-        return chip::Credentials::get_attestation_trust_store()->GetProductAttestationAuthorityCert(skid, cert);
-    }
-};
-#endif
-
 void espm_controller_start()
 {
     load();
@@ -1024,11 +1019,9 @@ void espm_controller_start()
         auto &client = controller::matter_controller_client::get_instance();
         client.init(112233, ESPM_CTRL_FABRIC_ID, 5580);
         client.setup_commissioner();
-#if ESPM_CTRL_TEST_DEVICES
-        static const AnyTrustStore store;
+        static const TrustStore store;
         static chip::Credentials::DefaultDACVerifier verifier(&store);
         client.get_commissioner()->SetDeviceAttestationVerifier(&verifier);
-#endif
         if (espm_ota_provider_start) espm_ota_provider_start();
         chip::DeviceLayer::SystemLayer().StartTimer(chip::System::Clock::Seconds32(5), tick, nullptr);
     });
