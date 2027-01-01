@@ -1,4 +1,4 @@
-<!-- An item of a `TitleMenu`: a link with `href`, else a button. -->
+<!-- An item of a menu (in a `Popover`): a link with `href`, else a button. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 
@@ -22,7 +22,6 @@
 </script>
 
 {#if href}
-	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a hash route of the device web interface -->
 	<a role="menuitem" {href} aria-current={current ? 'page' : undefined} class={cls} {onclick}>
 		{@render children()}
 	</a>

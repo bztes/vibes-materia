@@ -13,7 +13,8 @@ import { MAIN } from './model';
 
 export { ESP_MATTER_VERSION };
 export const IDF_VERSION = 'v5.4.2';
-export const UI_FILE = 'ui.html.gz';
+/** The device web interface: files in `main/` that the firmware embeds and serves (espm_http.cpp). */
+export const UI_FILES = ['ui.html.gz', 'ui_icon.png'] as const;
 
 export interface GeneratedSlot {
 	slot: string;
@@ -23,7 +24,7 @@ export interface GeneratedSlot {
 	framework: 'esp-idf' | 'esp-matter';
 	flashFirst: boolean;
 	files: Record<string, string>;
-	/** The device web interface must be compiled into `main/ui.html.gz`. */
+	/** The device web interface (`UI_FILES`) must be put into `main/`. */
 	needsUi: boolean;
 	/** Where the device configuration goes (Matter slots). */
 	configPartition?: { offset: number; size: number };
@@ -365,7 +366,7 @@ export function generateSlot(
 	const embeds = table
 		? flashedOverWire(a).map((f) => ({ slot: f.slot.id, file: embeddedSlotFile(f.slot.id) }))
 		: [];
-	const embedFiles = [...(needsUi ? [UI_FILE] : []), ...embeds.map((e) => e.file)];
+	const embedFiles = [...(needsUi ? UI_FILES : []), ...embeds.map((e) => e.file)];
 	const runtime = Object.values(fw.defines).some((v) => v instanceof CExpr);
 	files['main/espm_config.h'] = [
 		`// ${header}`,
@@ -447,7 +448,7 @@ the device itself.
 idf.py build
 idf.py -p /dev/ttyACM0 flash monitor
 \`\`\`
-${needsUi ? `\n\`main/${UI_FILE}\` (the device web interface) is compiled by the app; builds started from the app include it.\n` : ''}`;
+${needsUi ? `\nThe device web interface (${UI_FILES.map((f) => `\`main/${f}\``).join(', ')}) is compiled by the app; builds started from the app include it.\n` : ''}`;
 
 	return {
 		slot: slot.id,

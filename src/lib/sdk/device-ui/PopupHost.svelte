@@ -1,17 +1,9 @@
-<!-- The page's one popup (`openPopup()`), rendered once at the root; closes when the route changes. -->
+<!-- The page's one popup (`openPopup()`), rendered once at the root. -->
 <script lang="ts">
-	import { untrack } from 'svelte';
 	import Dialog from './Dialog.svelte';
 	import { popup } from './popup.svelte';
-	import { route } from './route.svelte';
 
 	const shown = $derived(popup.current);
-
-	$effect(() => {
-		void route.path;
-		void route.query.toString();
-		untrack(() => popup.close());
-	});
 </script>
 
 {#if shown}

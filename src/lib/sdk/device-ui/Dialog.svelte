@@ -8,7 +8,7 @@
   screen inside the dialog) a Back button takes Cancel's place.
   With `tabs`, a tab strip under the title: wrap each tab's content in `DialogTab`. All tabs stay
   rendered (hidden), so one Save sends them all; a field that fails validation shows its tab.
-  While open it is a history entry of its own: Back closes it.
+  Back closes it, as does going to another page.
 -->
 <script lang="ts">
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
@@ -18,7 +18,7 @@
 	import { tv } from 'tailwind-variants';
 	import { blockCardHeader } from './card-header.svelte';
 	import { provideDialogTab, type DialogTabDef } from './dialog-tab.svelte';
-	import { openLayer } from './layers';
+	import { closeOnBack } from './close-on-back.svelte';
 
 	let {
 		open = $bindable(false),
@@ -76,10 +76,7 @@
 		if (el.open) el.close();
 	});
 
-	// Open, it is a history entry: Back closes it, closing it otherwise takes the entry off.
-	$effect(() => {
-		if (open) return openLayer(closed);
-	});
+	closeOnBack(() => open, closed);
 
 	function closed() {
 		if (!open) return;
@@ -98,7 +95,7 @@
 	}
 
 	const dialog = tv({
-		base: 'm-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-card border border-border bg-surface text-fg shadow-xl backdrop:bg-black/40 backdrop:backdrop-blur-sm max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0',
+		base: 'm-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-card border border-border bg-surface text-fg shadow-xl backdrop:bg-black/40 backdrop:backdrop-blur-sm max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:pt-[env(safe-area-inset-top)] max-sm:pb-[env(safe-area-inset-bottom)]',
 		variants: { wide: { true: 'max-w-2xl' } }
 	});
 </script>

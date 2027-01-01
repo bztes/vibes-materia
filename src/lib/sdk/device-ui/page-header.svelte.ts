@@ -7,17 +7,16 @@ export interface PageHeader {
 	actions: Snippet[];
 }
 
-/** For the shell: widgets of the page may put actions into its header. */
+/** For the root layout: widgets of the page may put actions into its header. */
 export function providePageHeader(): PageHeader {
 	const header = $state<PageHeader>({ actions: [] });
 	setContext(KEY, header);
 	return header;
 }
 
-/** Puts `actions` (e.g. a "+") into the page's header while the widget is shown; false if there is none. */
-export function pageHeader(actions: Snippet): boolean {
-	const header = getContext<PageHeader | undefined>(KEY);
-	if (!header) return false;
+/** Puts `actions` (e.g. a "+") into the page's header while the widget is shown. */
+export function pageHeader(actions: Snippet): void {
+	const header = getContext<PageHeader>(KEY);
 	// Untracked: another widget's actions coming or going doesn't concern this one.
 	$effect(() => {
 		untrack(() => header.actions.push(actions));
@@ -27,5 +26,4 @@ export function pageHeader(actions: Snippet): boolean {
 				if (i >= 0) header.actions.splice(i, 1);
 			});
 	});
-	return true;
 }

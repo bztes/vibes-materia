@@ -31,6 +31,10 @@ export function loadCatalog(): Promise<void> {
 	return pending;
 }
 
+/** The history page of a device; ids have slashes. */
+export const historyHref = (device: string) =>
+	`#/history/${device.split('/').map(encodeURIComponent).join('/')}`;
+
 /** The catalog's entry for this device or a paired one; load the catalog first. */
 export const catalogDevice = (ref: DeviceRef) =>
 	catalog.current?.devices.find((d) => (ref.own ? d.own : Number(d.node) === ref.node));

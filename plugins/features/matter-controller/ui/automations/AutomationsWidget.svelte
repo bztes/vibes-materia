@@ -1,14 +1,14 @@
 <!--
   Automations the account may see (its own and those shared with it), run by the hub
   (espm_automations.cpp): a time (repeating or once), a button of a Matter switch or a sensor
-  value controls devices or scenes. Without a kind (`?kind=<slug>`, or the `kind` prop) the page
+  value controls devices or scenes. Without a kind (`#/automations/<slug>`) the page
   shows a tile per kind and the next timed runs (AutomationsOverview); with one, its list, a card
-  per tag (buttons: per device whose button starts them). `?view=week` shows the timed ones as the
+  per tag (buttons: per device whose button starts them). `#/automations/week` shows the timed ones as the
   coming week (UpcomingView), opened from the overview's Upcoming row. A row is kept to its name
   and what it does; the rest (last run) is in AutomationDialog, opened by a tap on it, where it is
   made, edited and run.
   Only what the account may control is offered. A plain widget: it draws its own cards (Card); the "+" (AddMenu, the same on every
-  page of the controller) goes into the page header, without one (a preview) above the cards.
+  page of the controller) goes into the page header.
 -->
 <script lang="ts">
 	import {
@@ -18,7 +18,6 @@
 		errorText,
 		Notice,
 		pageHeader,
-		route,
 		Toggle,
 		BackLink
 	} from '#sdk/device-ui';
@@ -43,17 +42,13 @@
 	} from './describe';
 	import { hubClock } from './schedule';
 
-	let { kind: fixed }: { kind?: Kind } = $props();
+	let { view }: { /** From the address: a kind's slug, or `week`. */ view?: string } = $props();
 
 	/** The week view of the timed ones, from the overview. */
-	const week = $derived(!fixed && route.query.get('view') === 'week');
+	const week = $derived(view === 'week');
 	/** The kind's list, or none: the overview. The week view lists the timed ones. */
-	const kind = $derived(
-		fixed ?? (week ? 'timed' : KINDS.find((k) => k.slug === route.query.get('kind'))?.id)
-	);
-	const listHref = $derived(`#${route.path}`);
-	const weekHref = $derived(`#${route.path}?view=week`);
-	const kindHref = (k: Kind) => `#${route.path}?kind=${KINDS.find((d) => d.id === k)!.slug}`;
+	const kind = $derived(week ? 'timed' : KINDS.find((k) => k.slug === view)?.id);
+	const kindHref = (k: Kind) => `#/automations/${KINDS.find((d) => d.id === k)!.slug}`;
 
 	const data = new AutomationData();
 	const { rules, nodes } = data;
@@ -163,8 +158,7 @@
 	const canControl = $derived(targets && !missing);
 	const kindDef = $derived(KINDS.find((k) => k.id === kind) ?? KINDS[0]);
 
-	/** No page header (a preview): the "+" goes above the cards. */
-	const inHeader = pageHeader(add);
+	pageHeader(add);
 </script>
 
 {#snippet add()}
@@ -212,9 +206,7 @@
 {/snippet}
 
 {#snippet back()}
-	{#if !fixed}
-		<BackLink href={listHref}>Automations</BackLink>
-	{/if}
+	<BackLink href="#/automations">Automations</BackLink>
 {/snippet}
 
 {#if rules.current && nodes.current && week}
@@ -235,14 +227,13 @@
 	</div>
 {:else if rules.current && nodes.current && !kind}
 	<div class="grid gap-4">
-		{#if !inHeader}<div class="flex justify-end">{@render add()}</div>{/if}
 		{#if status && !editing}<Notice tone={status.tone}>{status.text}</Notice>{/if}
 		<AutomationsOverview
 			rules={rules.current.rules}
 			{lists}
 			clock={rules.current.clock}
 			{kindHref}
-			{weekHref}
+			weekHref="#/automations/week"
 			onedit={(rule) => (editing = rule)}
 		/>
 	</div>
@@ -250,17 +241,7 @@
 	<div class="grid gap-4">
 		{@render back()}
 		<h2 class="text-lg font-semibold">{kindDef.plural}</h2>
-		<!-- Above the cards: the hub's unset clock, adding. -->
-		{#if (timed && !rules.current.clock.synced) || !inHeader}
-			<div class="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
-				{#if timed && !rules.current.clock.synced}
-					<div class="flex-1">
-						<Notice tone="warn">{CLOCK_UNSET}</Notice>
-					</div>
-				{/if}
-				{#if !inHeader}{@render add()}{/if}
-			</div>
-		{/if}
+		{#if timed && !rules.current.clock.synced}<Notice tone="warn">{CLOCK_UNSET}</Notice>{/if}
 		{#if status && !editing}<Notice tone={status.tone}>{status.text}</Notice>{/if}
 
 		<div class="grid items-start gap-4 sm:grid-cols-2">

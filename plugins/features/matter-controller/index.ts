@@ -476,6 +476,7 @@ export default defineFeature({
 				tab: 'Accounts',
 				wide: true,
 				plain: true,
+				paths: ['[account]', 'group/[group]'],
 				order: 30,
 				access: 'admin',
 				props: { automations: settings.automations === true }
@@ -699,12 +700,13 @@ export default defineFeature({
 				path: '/automations',
 				order: 2
 			});
-			// One widget: a tile per kind of automation, opening its list (`?kind=`).
+			// One widget: a tile per kind of automation, opening its list (`#/automations/<kind>`), or the week.
 			out.ui({
 				page: 'automations',
 				file: 'automations/AutomationsWidget.svelte',
 				title: 'Automations',
 				plain: true,
+				paths: ['[view]'],
 				order: 1,
 				access: 'account'
 			});

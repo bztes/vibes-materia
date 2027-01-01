@@ -161,6 +161,7 @@ export default defineFeature({
 			title: 'History',
 			wide: true,
 			plain: true,
+			paths: ['[...device]'],
 			order: 1,
 			access: 'account'
 		});

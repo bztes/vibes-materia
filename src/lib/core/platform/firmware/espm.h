@@ -242,8 +242,8 @@ int espm_tokens_user(const char *token);
 void espm_tokens_forget(int user);
 #endif
 
-/** Serve a gzipped page at `uri` (the web interface). */
-void espm_http_page(const char *uri, const uint8_t *start, const uint8_t *end);
+/** Serve an embedded file at `uri`, to anybody. `encoding`: how it is compressed (`gzip`), or null. */
+void espm_http_file(const char *uri, const char *type, const char *encoding, const uint8_t *start, const uint8_t *end);
 #endif
 
 // ---------------------------------------------------------------------------------------------

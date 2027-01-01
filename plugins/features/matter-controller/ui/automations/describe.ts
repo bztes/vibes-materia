@@ -19,7 +19,7 @@ import {
 import type { Choice } from '../parts';
 import { watchesFor } from './watches';
 
-/** What starts automations, a list each (`?kind=<slug>`, its tile on the automations page names it
+/** What starts automations, a list each (`#/automations/<slug>`, its tile on the automations page names it
  *  `plural`): a time (repeating or once), a button or a sensor. */
 export type Kind = 'timed' | 'button' | 'value';
 export const KINDS: {

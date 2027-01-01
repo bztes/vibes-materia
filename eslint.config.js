@@ -34,6 +34,16 @@ export default defineConfig(
 		}
 	},
 	{
+		// The device web interface: hash routes, nothing to resolve.
+		files: [
+			'device-ui/**',
+			'plugins/**/ui/**',
+			'src/lib/core/platform/ui/**',
+			'src/lib/sdk/device-ui/**'
+		],
+		rules: { 'svelte/no-navigation-without-resolve': 'off' }
+	},
+	{
 		// Override or add rule settings here, such as:
 		// 'svelte/button-has-type': 'error'
 		rules: {}

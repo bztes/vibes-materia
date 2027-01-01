@@ -49,6 +49,6 @@ export default defineConfig({
 	test: {
 		expect: { requireAssertions: true },
 		environment: 'node',
-		include: ['src/**/*.{test,spec}.{js,ts}', 'plugins/**/*.{test,spec}.{js,ts}']
+		include: ['{src,device-ui/src}/**/*.{test,spec}.{js,ts}', 'plugins/**/*.{test,spec}.{js,ts}']
 	}
 });

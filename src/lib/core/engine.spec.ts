@@ -306,6 +306,7 @@ describe('device', () => {
 		expect(main.files['sdkconfig.defaults']).toContain('CONFIG_ENABLE_OTA_REQUESTOR=y');
 		expect(main.files['sdkconfig.defaults']).toContain('CONFIG_IDF_TARGET="esp32c6"');
 		expect(main.needsUi).toBe(true);
+		expect(main.files['main/CMakeLists.txt']).toContain('EMBED_FILES "ui.html.gz" "ui_icon.png"');
 		expect(a.api.some((r) => r.path.startsWith('/api/v1/peripherals/'))).toBe(true);
 	});
 

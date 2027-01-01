@@ -72,7 +72,6 @@
 		{#if unsynced}<Notice tone="warn">{CLOCK_UNSET}</Notice>{/if}
 		<ul class="flex snap-x gap-3 overflow-x-auto pb-1">
 			<li class="w-40 shrink-0 snap-start">
-				<!-- eslint-disable svelte/no-navigation-without-resolve -- a hash route of the device web interface -->
 				<a
 					href={weekHref}
 					class="group grid h-full w-full content-between gap-2 rounded-2xl border border-accent/30 bg-accent-soft p-4 text-accent transition-colors hover:border-accent/60"
@@ -86,7 +85,6 @@
 						/>
 					</span>
 				</a>
-				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			</li>
 			{#if !unsynced}
 				{#each next as run, i (i)}
@@ -124,7 +122,6 @@
 		<div class="grid gap-2 sm:grid-cols-3 sm:gap-3">
 			{#each KINDS as k (k.id)}
 				{const c = $derived(counts[k.id])}
-				<!-- eslint-disable svelte/no-navigation-without-resolve -- a hash route of the device web interface -->
 				<a
 					href={kindHref(k.id)}
 					class="group flex items-center gap-3 rounded-2xl border border-border bg-surface p-3 text-fg shadow-card transition-colors hover:bg-surface-2"
@@ -142,7 +139,6 @@
 						class="shrink-0 text-muted transition-transform group-hover:translate-x-0.5"
 					/>
 				</a>
-				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			{/each}
 		</div>
 	</Section>

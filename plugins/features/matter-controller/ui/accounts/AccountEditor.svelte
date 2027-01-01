@@ -172,7 +172,6 @@
 		{:else}
 			<p class="px-4 py-3 text-sm text-muted sm:px-5">
 				No groups yet.
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a hash route of the device web interface -->
 				<a href={groupHref('new')} class="font-medium text-accent">Make one</a> – e.g. “Parents” and “Kids”
 				– to share with several accounts at once.
 			</p>

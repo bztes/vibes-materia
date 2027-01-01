@@ -402,29 +402,56 @@ void espm_route(httpd_method_t method, const char *uri, espm_handler_t handler, 
     s_routes->push_back({method, uri, handler, access, ctx});
 }
 
-struct Page {
+struct File {
+    const char *uri, *type, *encoding;
     const uint8_t *start, *end;
 };
 
-static esp_err_t page_handler(httpd_req_t *req)
+static esp_err_t file_handler(httpd_req_t *req)
 {
-    auto *page = static_cast<Page *>(req->user_ctx);
-    httpd_resp_set_type(req, "text/html; charset=utf-8");
-    httpd_resp_set_hdr(req, "Content-Encoding", "gzip");
+    auto *file = static_cast<File *>(req->user_ctx);
+    httpd_resp_set_type(req, file->type);
+    if (file->encoding) httpd_resp_set_hdr(req, "Content-Encoding", file->encoding);
     httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
-    return httpd_resp_send(req, (const char *)page->start, page->end - page->start);
+    return httpd_resp_send(req, (const char *)file->start, file->end - file->start);
 }
 
-static std::vector<std::pair<const char *, Page *>> s_pages;
+static std::vector<File> s_files;
 
-void espm_http_page(const char *uri, const uint8_t *start, const uint8_t *end)
+void espm_http_file(const char *uri, const char *type, const char *encoding, const uint8_t *start, const uint8_t *end)
 {
-    s_pages.push_back({uri, new Page{start, end}});
+    s_files.push_back({uri, type, encoding, start, end});
 }
 
 #if ESPM_UI
 extern const uint8_t ui_start[] asm("_binary_ui_html_gz_start");
 extern const uint8_t ui_end[] asm("_binary_ui_html_gz_end");
+extern const uint8_t icon_start[] asm("_binary_ui_icon_png_start");
+extern const uint8_t icon_end[] asm("_binary_ui_icon_png_end");
+
+/**
+ * GET /manifest.webmanifest: lets browsers install the web interface as an app. Made here, as the
+ * name is the device's (one firmware, many devices).
+ */
+static esp_err_t manifest(httpd_req_t *req)
+{
+    cJSON *json = cJSON_CreateObject();
+    cJSON_AddStringToObject(json, "name", ESPM_DEVICE_NAME);
+    cJSON_AddStringToObject(json, "id", "/");
+    cJSON_AddStringToObject(json, "start_url", "/");
+    cJSON_AddStringToObject(json, "display", "standalone");
+    cJSON *icons = cJSON_AddArrayToObject(json, "icons");
+    // The same picture as it is and for systems that cut it to their own shape.
+    for (const char *purpose : {"any", "maskable"}) {
+        cJSON *icon = cJSON_CreateObject();
+        cJSON_AddStringToObject(icon, "src", "/icon.png");
+        cJSON_AddStringToObject(icon, "sizes", "512x512");
+        cJSON_AddStringToObject(icon, "type", "image/png");
+        cJSON_AddStringToObject(icon, "purpose", purpose);
+        cJSON_AddItemToArray(icons, icon);
+    }
+    return espm_send_json(req, json);
+}
 
 static void add_identity(cJSON *json, int user)
 {
@@ -550,7 +577,9 @@ static esp_err_t logout(httpd_req_t *req)
 void espm_http_start()
 {
 #if ESPM_UI
-    espm_http_page("/", ui_start, ui_end);
+    espm_http_file("/", "text/html; charset=utf-8", "gzip", ui_start, ui_end);
+    espm_http_file("/icon.png", "image/png", nullptr, icon_start, icon_end);
+    espm_route(HTTP_GET, "/manifest.webmanifest", manifest, ESPM_PUBLIC);
     espm_route(HTTP_POST, "/api/v1/auth/login", login, ESPM_PUBLIC);
 #if ESPM_USERS
     espm_route(HTTP_POST, "/api/v1/auth/link", link_login, ESPM_PUBLIC);
@@ -560,7 +589,7 @@ void espm_http_start()
 #endif
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.server_port = 80;
-    config.max_uri_handlers = s_routes->size() + s_pages.size() + 2;
+    config.max_uri_handlers = s_routes->size() + s_files.size() + 2;
     config.uri_match_fn = httpd_uri_match_wildcard;
     config.stack_size = 8192;
     config.lru_purge_enable = true;
@@ -576,12 +605,12 @@ void espm_http_start()
         uri.user_ctx = &route;
         httpd_register_uri_handler(s_server, &uri);
     }
-    for (auto &[path, page] : s_pages) {
+    for (auto &file : s_files) {
         httpd_uri_t uri = {};
-        uri.uri = path;
+        uri.uri = file.uri;
         uri.method = HTTP_GET;
-        uri.handler = page_handler;
-        uri.user_ctx = page;
+        uri.handler = file_handler;
+        uri.user_ctx = &file;
         httpd_register_uri_handler(s_server, &uri);
     }
     httpd_uri_t opt = {};

@@ -1,6 +1,6 @@
 /**
  * Talking to the device's REST API from a widget. Runs in the browser, served by the ESP itself
- * (or mocked by /dev/ui). The token is the one the login screen stored.
+ * (or mocked in the previews). The token is the one the login screen stored.
  */
 const TOKEN_KEY = 'espm-token';
 
@@ -31,7 +31,11 @@ export class ApiError extends Error {
 }
 
 let unauthorized = () => {};
-export const onUnauthorized = (fn: () => void) => (unauthorized = fn);
+/** Calls `fn` when the device turns the token down. Returns a function that stops this. */
+export function onUnauthorized(fn: () => void): () => void {
+	unauthorized = fn;
+	return () => (unauthorized = () => {});
+}
 
 /** Call a route. Objects are sent as JSON. */
 export async function api<T = unknown>(

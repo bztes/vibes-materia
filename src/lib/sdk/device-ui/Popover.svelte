@@ -1,9 +1,10 @@
 <!--
   A panel next to an `anchor` element, on the side with room (preferred `placement` first), above
   everything (top layer). Centered with a backdrop when no side fits; a `Dialog` on phones.
-  Closes on a click outside or Escape. Content is only rendered while open.
+  Closes on a click outside, Escape or going to another page. Content is only rendered while open.
 -->
 <script lang="ts">
+	import { onNavigate } from '$app/navigation';
 	import type { Snippet } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { tv } from 'tailwind-variants';
@@ -37,6 +38,10 @@
 		left: 'right',
 		right: 'left'
 	};
+
+	onNavigate(({ shallow }) => {
+		if (!shallow) open = false;
+	});
 
 	const narrow = new MediaQuery('max-width: 639px');
 	let el = $state<HTMLElement>();

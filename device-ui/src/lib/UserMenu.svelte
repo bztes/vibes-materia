@@ -1,35 +1,24 @@
 <!--
-  The user menu in the header: the account (`#/account`), the pages marked `menu` (the admin page) and logging out; a
-  click on an item closes it.
+  The user menu in the header: the account (`#/account`), the pages marked `menu` (the admin page) and logging out.
 -->
 <script lang="ts">
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import UserRound from '@lucide/svelte/icons/user-round';
-	import { Avatar, MenuItem, Popover, roleName, session } from '#sdk/device-ui';
-	import type { ShellPage } from './types';
+	import { page } from '$app/state';
+	import { Avatar, MenuItem, Popover, roleName, type Session } from '#sdk/device-ui';
+	import { logout } from './auth';
 
-	let {
-		pages,
-		current,
-		onAccount,
-		accounts,
-		onlogout
-	}: {
-		/** The pages marked `menu`. */
-		pages: ShellPage[];
-		/** The page shown now. */
-		current: ShellPage | undefined;
-		/** The account page is shown now. */
-		onAccount: boolean;
-		/** A hub with accounts. */
-		accounts: boolean;
-		onlogout: () => void;
-	} = $props();
+	let { session }: { session: Session } = $props();
 
 	let open = $state(false);
 	let anchor = $state<HTMLElement>();
-	const here = $derived(onAccount || (!!current && pages.includes(current)));
-	const role = $derived(accounts ? roleName(session.caps) || 'User' : 'Account');
+	const pages = $derived(page.data.pages?.filter((p) => p.menu) ?? []);
+	const current = $derived(page.data.current);
+	const onAccount = $derived(page.route.id === '/(app)/account');
+	const here = $derived(onAccount || !!current?.menu);
+	const role = $derived(
+		page.data.device.kind === 'hub' ? roleName(session.caps) || 'User' : 'Account'
+	);
 </script>
 
 <div class="flex" bind:this={anchor}>
@@ -55,28 +44,21 @@
 		<h2 class="truncate text-sm font-medium">{session.user}</h2>
 		<span class="shrink-0 text-xs text-muted">{role}</span>
 	</header>
-	<!-- Keys on an item click it too. -->
-	<!-- svelte-ignore a11y_click_events_have_key_events -->
-	<div
-		role="menu"
-		tabindex="-1"
-		class="grid gap-0.5 p-1"
-		onclick={(e) => (e.target as Element).closest('[role=menuitem]') && (open = false)}
-	>
+	<div role="menu" tabindex="-1" class="grid gap-0.5 p-1">
 		<MenuItem href="#/account" current={onAccount}>
 			<UserRound size={16} class="shrink-0 {onAccount ? 'text-accent' : 'text-muted'}" />Account
 		</MenuItem>
-		{#each pages as page (page.id)}
-			{const on = $derived(page === current)}
-			<MenuItem href="#{page.path}" current={on}>
-				{#if page.icon}
-					<page.icon size={16} class={['shrink-0', on ? 'text-accent' : 'text-muted']} />
+		{#each pages as p (p.id)}
+			{const on = $derived(p.id === current?.id)}
+			<MenuItem href="#{p.path}" current={on}>
+				{#if p.icon}
+					<p.icon size={16} class={['shrink-0', on ? 'text-accent' : 'text-muted']} />
 				{/if}
-				<span class="truncate">{page.title}</span>
+				<span class="truncate">{p.title}</span>
 			</MenuItem>
 		{/each}
 		<div class="my-0.5 border-t border-border"></div>
-		<MenuItem onclick={onlogout}>
+		<MenuItem onclick={logout}>
 			<LogOut size={16} class="shrink-0 text-muted" />Log out
 		</MenuItem>
 	</div>

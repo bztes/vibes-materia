@@ -103,8 +103,7 @@
 			.join(' · ');
 	};
 
-	/** No page header (a preview): the "+" goes above the list. */
-	const inHeader = pageHeader(add);
+	pageHeader(add);
 </script>
 
 {#snippet add()}
@@ -112,19 +111,14 @@
 {/snippet}
 
 {#if nodes.current}
-	{#if searchable || !inHeader}
-		<div class="mb-3 flex flex-wrap items-center gap-2">
-			{#if searchable}
-				<Input
-					class="flex-1"
-					type="search"
-					placeholder="Search name, product or tag…"
-					aria-label="Search devices"
-					bind:value={filter}
-				/>
-			{/if}
-			{#if !inHeader}<div class="ml-auto">{@render add()}</div>{/if}
-		</div>
+	{#if searchable}
+		<Input
+			class="mb-3"
+			type="search"
+			placeholder="Search name, product or tag…"
+			aria-label="Search devices"
+			bind:value={filter}
+		/>
 	{/if}
 	<ul class="grid gap-2">
 		{#each shown as n (n.id)}

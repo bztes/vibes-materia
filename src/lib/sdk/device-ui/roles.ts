@@ -2,7 +2,7 @@ import type { Capability, CapabilityDef } from '../types';
 
 /**
  * The capabilities of this hub (`admin` and those its features declare), in the order to show:
- * the features', then `admin`. Filled by `registerCapabilities` before the shell mounts.
+ * the features', then `admin`. Filled by `registerCapabilities` before the app starts.
  */
 export const CAPABILITIES: Capability[] = [];
 

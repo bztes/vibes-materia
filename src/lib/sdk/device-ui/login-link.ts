@@ -9,9 +9,7 @@ export interface LoginToken {
  * The address to open: on this page's own origin, where the login will count. The token is in the
  * hash, which browsers don't send, so link previews of messengers don't use it up.
  */
-export const loginUrl = (token: string) =>
-	`${location.origin}${location.pathname}#/login?token=${token}`;
+export const loginUrl = (token: string) => `${location.origin}${location.pathname}#/login/${token}`;
 
 /** The token in what somebody pasted: a login link or the token alone. */
-export const loginToken = (text: string) =>
-	/(?:^|[?&]token=)([0-9a-f]{32})$/.exec(text.trim())?.[1];
+export const loginToken = (text: string) => /(?:^|\/)([0-9a-f]{32})$/.exec(text.trim())?.[1];

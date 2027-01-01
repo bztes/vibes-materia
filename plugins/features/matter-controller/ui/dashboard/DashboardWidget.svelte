@@ -82,8 +82,7 @@
 	let deviceDialog = $state<DeviceDialog>();
 	let controls = $state<ControlsDialog>();
 
-	/** No page header (a preview): the "+" goes above the groups. */
-	const inHeader = pageHeader(add);
+	pageHeader(add);
 
 	const refreshAll = () => Promise.all([scenes?.refresh(), nodes.refresh()]);
 
@@ -128,8 +127,6 @@
 {#snippet sceneTiles(list: Scene[])}
 	<SceneTiles scenes={list} onedit={(s) => sceneDialog?.edit(s)} onactivated={refreshAll} />
 {/snippet}
-
-{#if !inHeader}<div class="mb-3 flex justify-end">{@render add()}</div>{/if}
 
 {#if list.length}
 	<div class="grid gap-6">

@@ -1,0 +1,7 @@
+@import 'tailwindcss' source(none);
+@import '../../src/lib/sdk/device-ui/theme.css';
+
+@source '.';
+@source '../../src/lib/sdk/device-ui';
+@source '../../src/lib/core/platform/ui';
+@source '../../plugins/**/ui/**/*.{svelte,ts}';

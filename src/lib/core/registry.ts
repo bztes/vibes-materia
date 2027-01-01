@@ -7,7 +7,7 @@
  *   plugins/external/<repo>/<id>/index.ts  plugins of an external repository (feature or peripheral)
  *
  * A plugin folder may have `firmware/` (C/C++ files it names in `contribute`), `ui/` (Svelte widgets
- * of the device web interface) and `stories.ts` (widget previews for /dev/ui).
+ * of the device web interface) and `stories.ts` (widget previews: `pnpm dev:ui`).
  */
 import type { BoardDef, FeatureDef, PluginDef, PeripheralDef } from '#sdk';
 

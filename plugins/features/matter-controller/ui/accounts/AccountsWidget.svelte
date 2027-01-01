@@ -5,9 +5,11 @@
   (SharePanel); the pages here show what each gets (SharedWith). Nobody gives more than they have,
   nor edits an account or group that may do more (the hub checks too). Accounts have no passwords:
   the hub makes login links that work once, for the admin to pass on.
-  A plain widget: the lists, or one account's or group's page (`?account=<id>|new`, `?group=<id>|new`).
+  A plain widget: the lists, or one account's or group's page (`#/admin/accounts/<id>|new`,
+  `#/admin/accounts/group/<id>|new`).
 -->
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Plus from '@lucide/svelte/icons/plus';
 	import {
@@ -19,7 +21,6 @@
 		Notice,
 		Poll,
 		roleName,
-		route,
 		type LoginToken,
 		BackLink,
 		ItemText,
@@ -37,10 +38,16 @@
 	import type { Node } from '../matter';
 
 	let {
-		automations: withAutomations = false
+		automations: withAutomations = false,
+		account: accountParam,
+		group: groupParam
 	}: {
 		/** The hub has scenes and automations to show what is shared. */
 		automations?: boolean;
+		/** The account to edit, from the address: its id or `new`. */
+		account?: string;
+		/** The group to edit, likewise. */
+		group?: string;
 	} = $props();
 
 	// The directory the sharing dialogs use too; kept fresh while the page is open.
@@ -73,13 +80,11 @@
 	/** A login link to pass on. */
 	let login = $state<{ name: string; link: LoginToken }>();
 
-	const listHref = $derived(`#${route.path}`);
-	const accountHref = (id: number | 'new') => `#${route.path}?account=${id}`;
-	const groupHref = (id: number | 'new') => `#${route.path}?group=${id}`;
-	const back = () => (location.hash = listHref);
+	const listHref = '#/admin/accounts';
+	const accountHref = (id: number | 'new') => `${listHref}/${id}`;
+	const groupHref = (id: number | 'new') => `${listHref}/group/${id}`;
+	const back = () => void goto(listHref);
 
-	const accountParam = $derived(route.query.get('account') ?? undefined);
-	const groupParam = $derived(route.query.get('group') ?? undefined);
 	const accounts = $derived(dir.current?.accounts ?? []);
 	const groups = $derived(dir.current?.groups ?? []);
 
@@ -131,12 +136,10 @@
 </script>
 
 {#snippet newLink(href: string, label: string)}
-	<!-- eslint-disable svelte/no-navigation-without-resolve -- a hash route of the device web interface -->
 	<a {href} class={button({ variant: 'primary', size: 'sm' })}>
 		<Plus size={14} />
 		{label}
 	</a>
-	<!-- eslint-enable svelte/no-navigation-without-resolve -->
 {/snippet}
 
 {#if page}
@@ -197,12 +200,10 @@
 						{#each groups as g (g.id)}
 							{const count = $derived(g.members?.length ?? 0)}
 							<li>
-								<!-- eslint-disable svelte/no-navigation-without-resolve -- a hash route of the device web interface -->
 								<a
 									href={groupHref(g.id)}
 									class="flex items-center gap-3 px-4 py-3 text-fg hover:bg-surface-2 sm:px-5"
 								>
-									<!-- eslint-enable svelte/no-navigation-without-resolve -->
 									<Avatar name={g.name} group />
 									<ItemText
 										name={g.name}
@@ -241,7 +242,6 @@
 						{const open = $derived(editable(a))}
 						{const caps = $derived(capsOf(a))}
 						<li>
-							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a hash route of the device web interface -->
 							<svelte:element
 								this={open ? 'a' : 'div'}
 								href={open ? accountHref(a.id) : undefined}

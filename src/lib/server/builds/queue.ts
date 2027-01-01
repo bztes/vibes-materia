@@ -8,23 +8,26 @@
  */
 import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { createWriteStream, type WriteStream } from 'node:fs';
+import { createWriteStream, readFileSync, type WriteStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { DATA_DIR } from '$app/env/private';
-import { assemble } from '#lib/core/assemble.ts';
+import { assemble, type SourceRef } from '#lib/core/assemble.ts';
 import { normalize } from '#lib/core/engine.ts';
-import { generate, UI_FILE } from '#lib/core/generate.ts';
+import { generate } from '#lib/core/generate.ts';
 import { hasErrors, validate } from '#lib/core/validate.ts';
 import { db } from '#lib/server/db/index.ts';
 import { build, firmware, runner, type SlotArtifacts } from '#lib/server/db/schema.ts';
 import { buildDeviceUi, uiSpec } from './device-ui.ts';
 import { dropWorkspace, runJob, type Runner } from './runner.ts';
 import { runnerEvents, runnerOnline } from './runners.ts';
-import { loadFirmware } from './sources.ts';
 
 const LOG_TAIL = 400;
+
+/** A firmware source of a plugin (or the platform). */
+export const readSource = ({ dir, file }: SourceRef) =>
+	readFileSync(path.resolve(dir, 'firmware', file), 'utf8');
 
 interface Live {
 	lines: string[];
@@ -243,9 +246,8 @@ async function run(
 	const [fw] = await db.select().from(firmware).where(eq(firmware.id, row.firmwareId));
 	if (!fw) throw new Error('The firmware was deleted.');
 	const a = assemble(normalize(row.config), { version: row.version, buildId: row.id });
-	const read = await loadFirmware(a.firmware.flatMap((f) => f.sources));
 	// Slots another one embeds are built before it; then those flashed first.
-	const generated = generate(a, read, row.version);
+	const generated = generate(a, readSource, row.version);
 	const embedded = new Set(generated.flatMap((p) => p.embeds.map((e) => e.slot)));
 	const projects = generated.sort(
 		(x, y) =>
@@ -267,12 +269,10 @@ async function run(
 			files[`main/${e.file}`] = await fs.readFile(
 				path.join(artifactDir(row.id), e.slot, 'app.bin')
 			);
-		if (project.needsUi)
-			files[`main/${UI_FILE}`] = await buildDeviceUi(
-				uiSpec(a),
-				path.resolve(DATA_DIR, 'cache', 'device-ui'),
-				log
-			);
+		if (project.needsUi) {
+			const ui = await buildDeviceUi(uiSpec(a), log);
+			for (const [name, content] of Object.entries(ui)) files[`main/${name}`] = content;
+		}
 		// The runner uploads its build directory's images here.
 		const upload = path.join(artifactDir(row.id), `.runner-${project.slot}`);
 		await fs.rm(upload, { recursive: true, force: true });

@@ -4,7 +4,7 @@
 	import { Loading, Notice, Spinner, Stat } from '#sdk/device-ui';
 	import Chart from './Chart.svelte';
 	import RangePicker from './RangePicker.svelte';
-	import { catalog, loadCatalog } from './catalog.svelte';
+	import { catalog, historyHref, loadCatalog } from './catalog.svelte';
 	import { stats, valueText } from './kinds';
 	import { Loaded } from './load.svelte';
 	import { Range } from './range.svelte';
@@ -96,9 +96,8 @@
 	{/if}
 
 	{#if pageLink}
-		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a hash route of the device web interface -->
 		<a
-			href="#/history?{new URLSearchParams({ device: id })}"
+			href={historyHref(id)}
 			class="mx-auto mt-4 flex w-fit items-center gap-1.5 text-sm text-accent hover:underline"
 		>
 			<ChartLine size={15} class="shrink-0" />All values of this device

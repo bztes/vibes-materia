@@ -1,17 +1,18 @@
-<!-- The history page, not listed: `?device=` (a device's dialog, a value's popup) shows its charts. -->
+<!-- The history page, not listed: `#/history/<device>` (from a device's dialog, a value's popup) shows its charts. -->
 <script lang="ts">
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
-	import { Loading, Notice, route } from '#sdk/device-ui';
+	import { Loading, Notice } from '#sdk/device-ui';
 	import HistoryView from './HistoryView.svelte';
 	import { catalog, loadCatalog } from './catalog.svelte';
+
+	let { device: id }: { /** The device's id, from the address. */ device?: string } = $props();
 
 	$effect(() => void loadCatalog());
 
 	const devices = $derived(catalog.current?.devices ?? []);
-	const linked = $derived(route.query.get('device'));
 	// The only device needs no link to pick it.
 	const device = $derived(
-		devices.find((d) => d.id === linked) ?? (devices.length === 1 ? devices[0] : undefined)
+		devices.find((d) => d.id === id) ?? (devices.length === 1 ? devices[0] : undefined)
 	);
 </script>
 

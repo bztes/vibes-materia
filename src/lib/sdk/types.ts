@@ -312,6 +312,12 @@ export interface UiWidget {
 	tab?: string;
 	/** Shown at the full width without a card and title (e.g. the dashboard's devices). */
 	plain?: boolean;
+	/**
+	 * Addresses below its page (and tab) it has something for, as SvelteKit routes: on
+	 * `#/admin/accounts/group/2` a widget with `group/[group]` gets the prop `group: '2'`;
+	 * `[...name]` takes slashes too. Other addresses are not found.
+	 */
+	paths?: string[];
 	props?: Record<string, unknown>;
 	order?: number;
 	/**

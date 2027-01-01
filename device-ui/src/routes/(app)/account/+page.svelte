@@ -21,23 +21,17 @@
 		api,
 		errorText,
 		roleName,
-		session,
 		type LoginToken,
 		SectionCard,
 		SettingRow
 	} from '#sdk/device-ui';
+	import { logout } from '#device-ui/lib/auth.ts';
+	import type { PageProps } from './$types';
 
-	let {
-		name,
-		accounts,
-		onlogout
-	}: {
-		/** The hub's or device's name. */
-		name: string;
-		/** A hub with accounts. */
-		accounts: boolean;
-		onlogout: () => void;
-	} = $props();
+	let { data }: PageProps = $props();
+
+	const session = $derived(data.session);
+	const accounts = $derived(data.device.kind === 'hub');
 
 	/** The built-in admin has a password instead, set in the app. */
 	const links = $derived(accounts && session.id !== 0);
@@ -76,7 +70,7 @@
 		<Avatar name={session.user} size="xl" solid class="ring-4 ring-accent-soft" />
 		<div class="grid min-w-0 gap-1">
 			<h1 class="truncate text-xl font-semibold tracking-tight">{session.user}</h1>
-			<p class="text-sm text-muted">Logged in to {name}</p>
+			<p class="text-sm text-muted">Logged in to {data.device.name}</p>
 		</div>
 		{#if accounts}
 			<Badge tone="accent" class="sm:ml-auto">{roleName(session.caps) || 'User'}</Badge>
@@ -150,7 +144,7 @@
 		>
 			E.g. after losing a phone; this browser stays logged in
 		</SettingRow>
-		<SettingRow icon={LogOut} title="Log out" tone="err" onclick={onlogout}>
+		<SettingRow icon={LogOut} title="Log out" tone="err" onclick={logout}>
 			On this browser
 		</SettingRow>
 	</Panel>

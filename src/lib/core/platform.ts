@@ -164,7 +164,7 @@ const ACCOUNT_EXAMPLE = {
 	groups: [1]
 };
 
-/** A login link: the web interface opens it as `#/login?token=…`. */
+/** A login link: the web interface opens it as `#/login/<token>`. */
 const LINK_EXAMPLE = { token: '9f2c41d0…', expiresIn: 86400 };
 
 const GROUP_EXAMPLE = { id: 1, name: 'Parents', caps: ['devices', 'scenes'], members: [3] };

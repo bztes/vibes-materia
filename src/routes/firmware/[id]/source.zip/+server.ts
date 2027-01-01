@@ -2,7 +2,7 @@ import { strToU8, zipSync } from 'fflate';
 import { slug } from '#sdk';
 import { assemble } from '#lib/core/assemble.ts';
 import { generate } from '#lib/core/generate.ts';
-import { loadFirmware } from '#lib/server/builds/sources.ts';
+import { readSource } from '#lib/server/builds/queue.ts';
 import { ownedFirmware } from '#lib/server/devices.ts';
 import type { RequestHandler } from './$types';
 
@@ -10,9 +10,8 @@ import type { RequestHandler } from './$types';
 export const GET: RequestHandler = async ({ params }) => {
 	const fw = await ownedFirmware(params.id);
 	const a = assemble(fw.config, { version: fw.nextVersion, buildId: 'export' });
-	const read = await loadFirmware(a.firmware.flatMap((f) => f.sources));
 	const files: Record<string, Uint8Array> = {};
-	for (const p of generate(a, read, fw.nextVersion))
+	for (const p of generate(a, readSource, fw.nextVersion))
 		for (const [name, content] of Object.entries(p.files))
 			files[`${p.slot}/${name}`] = strToU8(content);
 	const zip = zipSync(files, { level: 6 });

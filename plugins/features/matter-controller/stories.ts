@@ -302,7 +302,7 @@ export default [
 	{
 		name: 'Devices',
 		component: DashboardWidget,
-		// The shell preview's dashboard: scenes as with automations on, Morning in Living room.
+		// The previews' dashboard: scenes as with automations on, Morning in Living room.
 		props: { scenes: true },
 		wide: true,
 		plain: true,
@@ -566,6 +566,7 @@ export default [
 		tab: 'Accounts',
 		wide: true,
 		plain: true,
+		paths: ['[account]', 'group/[group]'],
 		props: { automations: true },
 		api: {
 			'/api/v1/auth/accounts': ACCOUNTS,
@@ -697,20 +698,21 @@ export default [
 		page: 'automations',
 		component: AutomationsWidget,
 		plain: true,
+		paths: ['[view]'],
 		api: AUTOMATIONS_API
 	},
 	...(
 		[
 			['timed', 'Timed'],
-			['button', 'Buttons'],
-			['value', 'Sensors']
+			['buttons', 'Buttons'],
+			['sensors', 'Sensors']
 		] as const
-	).map(([kind, name]) => ({
+	).map(([view, name]) => ({
 		name,
 		page: 'automations',
 		component: AutomationsWidget,
 		plain: true,
-		props: { kind },
+		props: { view },
 		api: AUTOMATIONS_API
 	})),
 	{
@@ -718,7 +720,7 @@ export default [
 		page: 'automations',
 		component: AutomationsWidget,
 		plain: true,
-		props: { kind: 'button' },
+		props: { view: 'buttons' },
 		api: {
 			'/api/v1/controller/automations': { clock: { synced: false }, max: 32, rules: [] },
 			'/api/v1/controller/scenes': { max: 16, scenes: [] },

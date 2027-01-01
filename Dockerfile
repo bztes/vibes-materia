@@ -30,6 +30,10 @@ COPY --from=build /app/package.json ./
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=build /app/build ./build
 COPY --from=build /app/server.js ./
+# Sources of the firmware and the device web UI, for firmware builds.
+COPY --from=build /app/device-ui ./device-ui
+COPY --from=build /app/plugins ./plugins
+COPY --from=build /app/src/lib ./src/lib
 # Migrations are applied on server start.
 COPY --from=build /app/drizzle ./drizzle
 

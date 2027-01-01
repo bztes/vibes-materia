@@ -176,7 +176,15 @@ export const spotStories: SpotStory[] = [
 ];
 
 export default [
-	{ name: 'History', component: HistoryPage, page: 'history', wide: true, plain: true, api }
+	{
+		name: 'History',
+		component: HistoryPage,
+		page: 'history',
+		wide: true,
+		plain: true,
+		paths: ['[...device]'],
+		api
+	}
 ] satisfies Story[];
 
 /** What the history page shows of a device. */
