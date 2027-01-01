@@ -102,10 +102,11 @@ export default defineFeature({
 			type: 'select',
 			key: 'attestation',
 			label: 'Device certificates',
-			help: 'Pairing checks that a device is a certified product. Real products (IKEA, Eve, …) are checked against the CSA’s registry (DCL, needs internet while pairing); development devices (esp-matter examples, own builds) carry test certificates.',
+			help: 'Pairing checks that a device is a certified product. Real products (IKEA, Eve, …) are checked against the CSA’s registry (DCL, needs internet while pairing); development devices (Tasmota, esp-matter examples, own builds) carry test certificates, which anyone can make.',
 			default: 'dcl',
 			options: [
 				{ value: 'dcl', label: 'Certified products (CSA DCL)' },
+				{ value: 'any', label: 'Certified products and development devices (e.g. Tasmota)' },
 				{ value: 'test', label: 'Development devices only (test certificates)' }
 			],
 			advanced: true
@@ -159,14 +160,23 @@ export default defineFeature({
 		if (settings.automations) out.capability(SCENES, AUTOMATIONS);
 		out
 			.firmware()
-			.source('espm_controller.cpp', 'espm_controller.h', 'espm_links.cpp', 'espm_ble_fix.c')
+			.source(
+				'espm_controller.cpp',
+				'espm_controller.h',
+				'espm_links.cpp',
+				'espm_ble_fix.c',
+				'espm_mdns_fix.c'
+			)
 			// Without these, pairing over BLE fails right after connecting (see espm_ble_fix.c).
 			.link('-Wl,--wrap=ble_gattc_exchange_mtu', '-Wl,--wrap=peer_find')
+			// Without these, devices on the network aren't found (see espm_mdns_fix.c).
+			.link('-Wl,--wrap=mdns_query_async_new', '-Wl,--wrap=mdns_lookup_delegated_service')
 			.include('"espm_controller.h"')
 			.define({
 				ESPM_CTRL_FABRIC_ID: Number(settings.fabricId),
 				ESPM_CTRL_MAX_NODES: Number(settings.maxNodes),
 				ESPM_CTRL_NTP: cfg('ntpServer'),
+				ESPM_CTRL_TEST_DEVICES: settings.attestation === 'any',
 				ESPM_CTRL_OTA: ota,
 				ESPM_CTRL_OTA_AUTO: settings.deviceUpdates === 'auto'
 			})
