@@ -1,5 +1,11 @@
 # vibes-espmatter
 
+## 0.19.1
+
+### Patch Changes
+
+- [`04e6dbc`](https://github.com/bztes/vibes-materia/commit/04e6dbcab1701f7ae90960b8bf6900c80d4d4652) Thanks [@bztes](https://github.com/bztes)! - Fix pairing of devices already on the network, and add an option to allow development devices such as Tasmota
+
 ## 0.19.0
 
 ### Minor Changes
