@@ -1,5 +1,13 @@
 # vibes-espmatter
 
+## 0.19.3
+
+### Patch Changes
+
+- [`68e4471`](https://github.com/bztes/vibes-materia/commit/68e4471b4621f25501e5cea1f9f0d84960ace6a9) Thanks [@bztes](https://github.com/bztes)! - The app no longer freezes while building or after opening several devices
+
+- [`d365109`](https://github.com/bztes/vibes-materia/commit/d36510957bde5203e767eb2295e741016a90d1e0) Thanks [@bztes](https://github.com/bztes)! - Builds use the new board after switching to one with another chip
+
 ## 0.19.2
 
 ### Patch Changes
