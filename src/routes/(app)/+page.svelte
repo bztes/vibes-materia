@@ -12,6 +12,7 @@
 	import { listDevices } from '#lib/remote/devices.remote.ts';
 	import { createFirmware, listFirmwares } from '#lib/remote/firmware.remote.ts';
 	import { listLocations } from '#lib/remote/locations.remote.ts';
+	import { buildTone } from '#lib/components/firmware/builds.ts';
 	import LocationDialog from '#lib/components/LocationDialog.svelte';
 	import NewDeviceDialog from '#lib/components/NewDeviceDialog.svelte';
 	import {
@@ -76,14 +77,6 @@
 	let busy = $state(false);
 
 	const boardName = (id: string) => boards.find(id)?.name ?? id;
-	const buildTone = (status?: string) =>
-		status === 'success'
-			? 'ok'
-			: status === 'failed'
-				? 'err'
-				: status === 'running' || status === 'queued'
-					? 'info'
-					: 'neutral';
 	/** Device firmware state: not installed, outdated, current. */
 	const installState = (d: (typeof devices)[number]) =>
 		!d.running
@@ -216,7 +209,7 @@
 									</div>
 								</a>
 								{#if f.errors}<Badge tone="err">{f.errors} error{f.errors > 1 ? 's' : ''}</Badge>
-								{:else if f.latestBuild}<Badge tone={buildTone(f.latestBuild.status)}>
+								{:else if f.latestBuild}<Badge tone={buildTone[f.latestBuild.status]}>
 										v{f.latestBuild.version}
 										{f.latestBuild.status}
 									</Badge>

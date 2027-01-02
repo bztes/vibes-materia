@@ -2,6 +2,15 @@ import { buildState, listBuilds } from '#lib/remote/builds.remote.ts';
 import { OPEN_BUILD_STATES, type BuildStatus } from '#lib/types.ts';
 import { PolledQuery } from '#lib/ui/index.ts';
 
+/** Badge tone of each status. */
+export const buildTone = {
+	queued: 'info',
+	running: 'info',
+	success: 'ok',
+	failed: 'err',
+	cancelled: 'neutral'
+} as const satisfies Record<BuildStatus, string>;
+
 export const isOpen = (b: { status: BuildStatus }) => OPEN_BUILD_STATES.includes(b.status);
 
 /** The builds of a firmware, followed while one of them is open. */

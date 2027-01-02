@@ -86,7 +86,6 @@ export const buildState = query(uuid, async (id) => {
 	const b = await getBuild(id);
 	if (!b) return null;
 	await ownedFirmware(b.firmwareId);
-	const config = normalize(b.config);
 	return {
 		id: b.id,
 		firmwareId: b.firmwareId,
@@ -97,7 +96,7 @@ export const buildState = query(uuid, async (id) => {
 		slots: Object.entries(b.slots).map(([slot, artifacts]) => ({
 			slot,
 			...artifacts,
-			ota: otaMethod(config, slot)
+			ota: otaMethod(normalize(b.config), slot)
 		})),
 		createdAt: b.createdAt,
 		startedAt: b.startedAt,

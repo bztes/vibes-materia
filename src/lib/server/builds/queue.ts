@@ -286,6 +286,11 @@ async function collect(
 	log: (l: string) => void
 ): Promise<SlotArtifacts> {
 	const args = JSON.parse((await read('flasher_args.json')).toString('utf8')) as FlasherArgs;
+	const { chip } = args.extra_esptool_args;
+	if (chip !== project.target)
+		throw new Error(
+			`${project.name}: the runner built for ${chip} instead of ${project.target}. Update the runner.`
+		);
 	const slotDir = path.join(dest, project.slot);
 	await fs.mkdir(slotDir, { recursive: true });
 	const parts = [];
@@ -314,7 +319,7 @@ async function collect(
 	return {
 		name: project.name,
 		board: project.board,
-		chip: args.extra_esptool_args.chip,
+		chip,
 		flashFirst: project.flashFirst,
 		viaMain: project.wired,
 		flashMode: args.flash_settings.flash_mode,
@@ -337,7 +342,6 @@ export async function getBuild(id: string) {
 
 /** Delete a finished build with its artifacts. */
 export async function deleteBuild(id: string) {
-	if (state.running.has(id)) throw new BuildError('Cancel the build first');
 	const [row] = await db
 		.delete(build)
 		.where(and(eq(build.id, id), notInArray(build.status, OPEN_BUILD_STATES)))

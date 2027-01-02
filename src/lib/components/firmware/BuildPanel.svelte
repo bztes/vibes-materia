@@ -9,7 +9,7 @@
 	import { cancelBuild, canBuild, deleteBuild, startBuild } from '#lib/remote/builds.remote.ts';
 	import { Badge, Button, Card, Notice, button, relativeTime } from '#lib/ui/index.ts';
 	import BuildLog from './BuildLog.svelte';
-	import { followBuild, followBuilds, isOpen } from './builds.ts';
+	import { buildTone, followBuild, followBuilds, isOpen } from './builds.ts';
 
 	let {
 		firmwareId,
@@ -31,14 +31,6 @@
 	const followed = followBuild(() => selected);
 	let error = $state('');
 	let starting = $state(false);
-
-	const statusTone = {
-		queued: 'info',
-		running: 'info',
-		success: 'ok',
-		failed: 'err',
-		cancelled: 'neutral'
-	} as const;
 
 	async function build() {
 		error = '';
@@ -111,7 +103,7 @@
 				<div class={['grid grid-cols-1 gap-4', why || error ? 'mt-4' : '']}>
 					<div class="flex flex-wrap items-center gap-3">
 						<span class="text-base font-semibold">Version {s.version}</span>
-						<Badge tone={statusTone[s.status]}>
+						<Badge tone={buildTone[s.status]}>
 							{s.status}{s.status === 'queued' && s.queuePosition
 								? ` · #${s.queuePosition}`
 								: ''}{s.status === 'running' && s.step ? ` · ${s.step}` : ''}
@@ -237,7 +229,7 @@
 						<span class="font-medium">Version {b.version}</span>
 						<span class="flex items-center gap-2 text-xs text-muted">
 							{relativeTime(b.createdAt)}
-							<Badge tone={statusTone[b.status]}>{b.status}</Badge>
+							<Badge tone={buildTone[b.status]}>{b.status}</Badge>
 						</span>
 					</button>
 				</li>

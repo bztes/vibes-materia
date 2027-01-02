@@ -14,7 +14,7 @@ export class PolledQuery<T> {
 
 	constructor(query: () => RemoteQuery<T> | undefined, interval: (value: T) => number | undefined) {
 		this.#query = $derived(query());
-		this.#interval = $derived(this.#query?.ready ? interval(this.#query.current as T) : undefined);
+		this.#interval = $derived(this.#query?.ready ? interval(this.#query.current) : undefined);
 		$effect(() => {
 			const q = this.#query;
 			const ms = this.#interval;
@@ -30,6 +30,6 @@ export class PolledQuery<T> {
 	/** To `await`: the first value, then the latest one – a failed refresh keeps it. */
 	get latest(): T | PromiseLike<T> | undefined {
 		const q = this.#query;
-		return q?.ready ? (q.current as T) : q;
+		return q?.ready ? q.current : q;
 	}
 }

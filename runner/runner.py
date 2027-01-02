@@ -11,6 +11,7 @@ Environment: RUNNER_TOKEN, APP_URL, RUNNER_CONCURRENCY (required), RUNNER_DATA.
 """
 
 import base64
+import functools
 import json
 import os
 import queue
@@ -85,6 +86,7 @@ def call(method, path, body=None, raw=None, timeout=30):
     return json.loads(text) if text else None
 
 
+@functools.cache
 def idf_version():
     out = subprocess.run(['idf.py', '--version'], capture_output=True, text=True).stdout
     m = re.search(r'v\d+\.\d+(\.\d+)?\S*', out)
@@ -109,15 +111,34 @@ def write_if_changed(path, data):
         f.write(data)
 
 
+def drop_outdated(ws):
+    """
+    Removes what earlier builds left that no longer fits: the build directory, which only works for
+    the chip and ESP-IDF it was made with (CMake caches both; `.built-for` tells them), and
+    sdkconfig, which is derived from sdkconfig.defaults.
+    """
+    build, stamp = os.path.join(ws, 'build'), os.path.join(ws, '.built-for')
+    sdk, defaults = os.path.join(ws, 'sdkconfig'), os.path.join(ws, 'sdkconfig.defaults')
+    with open(defaults) as f:
+        target = re.search(r'^CONFIG_IDF_TARGET="(.+)"$', f.read(), re.M).group(1)
+    wanted = f'{target}, ESP-IDF {idf_version()}\n'.encode()
+    built_for = None
+    if os.path.exists(stamp):
+        with open(stamp, 'rb') as f:
+            built_for = f.read()
+    if built_for != wanted and os.path.isdir(build):
+        shutil.rmtree(build)
+    if os.path.exists(sdk) and (built_for != wanted or os.path.getmtime(defaults) > os.path.getmtime(sdk)):
+        os.remove(sdk)
+    write_if_changed(stamp, wanted)
+
+
 def write_workspace(ws, files, emit):
     emit('Reusing workspace.' if os.path.isdir(ws)
          else 'New workspace – the first build downloads esp-matter and takes a while.')
     for name, data in files.items():
         write_if_changed(safe_join(ws, name), data)
-    # sdkconfig is derived from sdkconfig.defaults: regenerate when those change.
-    sdk, defaults = os.path.join(ws, 'sdkconfig'), os.path.join(ws, 'sdkconfig.defaults')
-    if os.path.exists(sdk) and os.path.exists(defaults) and os.path.getmtime(defaults) > os.path.getmtime(sdk):
-        os.remove(sdk)
+    drop_outdated(ws)
     main = os.path.join(ws, 'main')
     for entry in os.listdir(main) if os.path.isdir(main) else []:
         if f'main/{entry}' not in files:
