@@ -1,5 +1,11 @@
 # vibes-espmatter
 
+## 0.19.5
+
+### Patch Changes
+
+- [`70a5b8d`](https://github.com/bztes/vibes-materia/commit/70a5b8daa87dc6cded5c8590c4b6b6c5a74bba82) Thanks [@bztes](https://github.com/bztes)! - The Hoymiles inverter peripheral connects to HM and HERF inverters, and tells when its radio module doesn't send.
+
 ## 0.19.4
 
 ### Patch Changes
