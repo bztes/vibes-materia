@@ -1,5 +1,11 @@
 # vibes-espmatter
 
+## 0.19.4
+
+### Patch Changes
+
+- [`9f21c22`](https://github.com/bztes/vibes-materia/commit/9f21c22eb59ec91ec00eab46165d18c3bc8d5f35) Thanks [@bztes](https://github.com/bztes)! - Switching to a board with another chip works without updating the runner
+
 ## 0.19.3
 
 ### Patch Changes
