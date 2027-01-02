@@ -46,7 +46,7 @@ static EspmEnergyAttrs *s_energy;
 static hoy_values_t s_values;     // last measurements; asleep: no power, the energy stays
 static int64_t s_answered_at = 0; // µs, 0: never
 static bool s_online = false;
-static bool s_radio_ok = true; // the module answers
+static const char *s_radio_problem; // null: the radio works, as far as we know
 
 /** The power limit, in W. */
 enum limit_state_t { LIMIT_OK, LIMIT_PENDING, LIMIT_FAILED };
@@ -191,14 +191,15 @@ static uint32_t clock_time()
     return espm_time_valid() ? time(nullptr) : 1767268800 + esp_timer_get_time() / SECOND;
 }
 
-/** Ask for data, and again for what got lost. */
-static HoyAnswer ask(hoy_data_t what)
+/** Ask for data, and again for what got lost. `reached`: how far the best request got. */
+static HoyAnswer ask(hoy_data_t what, hoy_sent_t *reached = nullptr)
 {
     uint8_t frame[HOY_MAX_FRAME];
     const size_t n = hoy_request_data(frame, s_inverter, s_dtu, what, clock_time());
-    HoyAnswer answer(s_inverter, s_dtu, frame[0]);
+    HoyAnswer answer(s_inverter, frame[0]);
     for (int tries = 0; tries < 5 && answer.empty(); tries++) {
-        s_radio->send(frame, n);
+        const hoy_sent_t sent = s_radio->send(frame, n);
+        if (reached && sent > *reached) *reached = sent;
         listen(answer, 500);
     }
     for (int tries = 0; tries < 5 && !answer.empty() && answer.missing(); tries++) {
@@ -239,7 +240,7 @@ static void update_limit()
     if (pending) {
         uint8_t frame[HOY_MAX_FRAME];
         const size_t n = hoy_request_limit(frame, s_inverter, s_dtu, *s_model, wanted, permanent);
-        HoyAnswer answer(s_inverter, s_dtu, frame[0]);
+        HoyAnswer answer(s_inverter, frame[0]);
         s_radio->send(frame, n);
         listen(answer, 2000);
         const bool ok = !answer.empty();
@@ -265,6 +266,16 @@ static void update_limit()
     }
 }
 
+/** What an unanswered request tells about the radio; null: nothing, the inverter may just sleep. */
+static const char *radio_problem(hoy_sent_t reached)
+{
+    switch (reached) {
+    case HOY_NOT_SENT: return "the radio module doesn't send: check its enable wire (CE / FCSB) and its power supply";
+    case HOY_HEARD: return "the inverter hears us, but its answers don't arrive: move the radio module closer to it";
+    default: return nullptr;
+    }
+}
+
 static void task(void *)
 {
     while (!espm_time_valid() && esp_timer_get_time() < CLOCK_US) vTaskDelay(pdMS_TO_TICKS(500));
@@ -273,9 +284,10 @@ static void task(void *)
         // Setting the module up again helps if it lost its power.
         if (!s_answered_at || unanswered) {
             const bool ok = s_radio->begin();
-            espm_locked([&] { s_radio_ok = ok; });
             if (!ok) {
-                ESP_LOGE(TAG, "The radio module doesn't answer: check the wiring");
+                static const char *const PROBLEM = "the radio module doesn't answer: check the wiring";
+                espm_locked([&] { s_radio_problem = PROBLEM; });
+                ESP_LOGE(TAG, "%s", PROBLEM);
                 vTaskDelay(pdMS_TO_TICKS(10000));
                 continue;
             }
@@ -284,11 +296,15 @@ static void task(void *)
         const int64_t started = esp_timer_get_time();
         if (!s_online) s_radio->wake();
         hoy_values_t v;
-        const HoyAnswer answer = ask(HOY_VALUES);
+        hoy_sent_t reached = HOY_NOT_SENT;
+        const HoyAnswer answer = ask(HOY_VALUES, &reached);
         const bool answered = answer.decode(*s_model, v);
+        const char *problem = answer.missing() ? radio_problem(reached) : nullptr; // with little sun answers are short
+        if (problem) ESP_LOGW(TAG, "%s", problem);
         const int64_t now = esp_timer_get_time();
         bool changed = answered;
         espm_locked([&] {
+            s_radio_problem = problem;
             if (answered) {
                 // Waking up, the inverter may say 0 for a moment; the meter never runs backwards.
                 if (s_values.total > v.total) v.total = s_values.total;
@@ -331,7 +347,8 @@ static esp_err_t get_state(httpd_req_t *req)
 {
     hoy_values_t v;
     int64_t at;
-    bool online, radio;
+    bool online;
+    const char *radio;
     double limit;
     int rated;
     limit_state_t limit_state;
@@ -339,7 +356,7 @@ static esp_err_t get_state(httpd_req_t *req)
         v = s_values;
         at = s_answered_at;
         online = s_online;
-        radio = s_radio_ok;
+        radio = s_radio_problem;
         limit = s_limit;
         rated = s_rated;
         limit_state = s_limit_state;
@@ -368,9 +385,9 @@ static esp_err_t get_state(httpd_req_t *req)
     cJSON_AddStringToObject(json, "limitState", STATES[limit_state]);
     if (at) cJSON_AddNumberToObject(json, "age", (esp_timer_get_time() - at) / SECOND);
     const char *problem = s_setup_problem ? s_setup_problem
-                          : !radio ? "the radio module doesn't answer: check the wiring"
-                          : !at  ? "no answer from the inverter yet: it only answers while the sun shines"
-                                 : nullptr;
+                          : radio ? radio
+                          : !at   ? "no answer from the inverter yet: it only answers while the sun shines and within radio range"
+                                  : nullptr;
     if (problem) cJSON_AddStringToObject(json, "problem", problem);
     return espm_send_json(req, json);
 }

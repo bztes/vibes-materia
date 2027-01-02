@@ -147,14 +147,20 @@ size_t hoy_request_channel(uint8_t *out, uint64_t inverter, uint64_t dtu, uint8_
     return finish(out, 14);
 }
 
+static bool has_id(const uint8_t *at, uint64_t serial)
+{
+    uint8_t id[4];
+    put32(id, serial);
+    return !memcmp(at, id, 4);
+}
+
+bool hoy_is_to(const uint8_t *frame, size_t n, uint64_t dtu) { return n >= 9 && has_id(frame + 5, dtu); }
+
 void HoyAnswer::add(const uint8_t *frame, size_t n)
 {
-    // Command, inverter, DTU, part number, data …, checksum.
+    // Command, inverter, DTU (HM, HERF: the inverter again), part number, data …, checksum.
     if (n < 12 || n > HOY_MAX_FRAME || crc8(frame, n - 1) != frame[n - 1]) return;
-    uint8_t ids[8];
-    put32(ids, m_inverter);
-    put32(ids + 4, m_dtu);
-    if (frame[0] != m_command || memcmp(frame + 1, ids, 8)) return;
+    if (frame[0] != m_command || !has_id(frame + 1, m_inverter)) return;
     const int id = frame[9] & 0x7F;
     if (id < 1 || id > MAX_PARTS) return;
     m_len[id - 1] = n - 11;

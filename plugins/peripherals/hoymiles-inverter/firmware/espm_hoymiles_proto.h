@@ -56,12 +56,15 @@ size_t hoy_request_part(uint8_t *out, uint64_t inverter, uint64_t dtu, uint8_t i
 /** HMS/HMT: "listen on `channel`" (EU band, 860 MHz + channel × 250 kHz). */
 size_t hoy_request_channel(uint8_t *out, uint64_t inverter, uint64_t dtu, uint8_t channel);
 
+/** Whether an HMS/HMT inverter's frame is to us. HM and HERF name themselves twice instead. */
+bool hoy_is_to(const uint8_t *frame, size_t n, uint64_t dtu);
+
 /** Collects the parts of an answer. */
 class HoyAnswer {
 public:
     /** To a request frame: its first byte, the command, comes back with bit 7 set. */
-    HoyAnswer(uint64_t inverter, uint64_t dtu, uint8_t command) : m_inverter(inverter), m_dtu(dtu), m_command(command | 0x80) {}
-    /** A received frame. Ignored if broken, or not from our inverter to us. */
+    HoyAnswer(uint64_t inverter, uint8_t command) : m_inverter(inverter), m_command(command | 0x80) {}
+    /** A received frame. Ignored if broken, or not from our inverter. That it is to us, the radio checks. */
     void add(const uint8_t *frame, size_t n);
     bool empty() const { return m_seen == 0; }
     /** The part to ask for again, 0: complete. */
@@ -77,7 +80,7 @@ private:
     /** Joins the parts and checks the checksum: the length without it, 0: broken. */
     size_t join(uint8_t *out) const;
     static constexpr int MAX_PARTS = 12;
-    uint64_t m_inverter, m_dtu;
+    uint64_t m_inverter;
     uint8_t m_command;
     uint8_t m_data[MAX_PARTS][HOY_MAX_FRAME];
     uint8_t m_len[MAX_PARTS] = {};

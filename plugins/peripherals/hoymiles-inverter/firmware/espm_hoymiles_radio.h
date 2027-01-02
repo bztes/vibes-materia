@@ -13,6 +13,13 @@ struct hoy_pins_t {
     int miso;   // nRF24 only
 };
 
+/** How far a request got, as the module tells. */
+enum hoy_sent_t {
+    HOY_NOT_SENT, // the module takes commands but doesn't send: its select pin or its power
+    HOY_SENT,
+    HOY_HEARD, // the inverter acknowledged it (nRF24 only)
+};
+
 class HoyRadio {
 public:
     virtual ~HoyRadio() = default;
@@ -21,7 +28,7 @@ public:
     /** Before asking an inverter that doesn't answer: call it to our channel. */
     virtual void wake() {}
     /** Send a frame and listen for the answer from then on. */
-    virtual void send(const uint8_t *frame, size_t n) = 0;
+    virtual hoy_sent_t send(const uint8_t *frame, size_t n) = 0;
     /** A received frame's length, 0: none. Call at least every millisecond or two while waiting. */
     virtual size_t receive(uint8_t *frame) = 0;
     /** Transmit power, 0 (lowest) to POWERS - 1. */

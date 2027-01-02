@@ -66,7 +66,7 @@ public:
 
     void power(int level) override { write(RF_SETUP, 0x20 | level << 1); } // 250 kbit/s
 
-    void send(const uint8_t *frame, size_t n) override
+    hoy_sent_t send(const uint8_t *frame, size_t n) override
     {
         set(m_pins.select, 0);
         write(CONFIG, TX);
@@ -76,7 +76,7 @@ public:
         m_channel = (m_channel + 1) % N_CHANNELS;
         write(RF_CH, CHANNELS[m_channel]);
 
-        bool acknowledged = false;
+        bool sent = false, acknowledged = false;
         m_slot = esp_timer_get_time();
         for (int i = 0; i < 2 * N_CHANNELS && !acknowledged; i++) {
             if (i) wait_until(m_slot += SLOT_US);
@@ -87,6 +87,7 @@ public:
             uint8_t status = 0;
             while (!(status & 0x30) && esp_timer_get_time() - m_slot < SLOT_US) status = command(NOP);
             set(m_pins.select, 0);
+            sent |= status & 0x30; // acknowledged or not
             acknowledged = status & 0x20;
         }
         m_synced = acknowledged;
@@ -97,6 +98,7 @@ public:
         write(EN_RXADDR, 0x02);
         write(CONFIG, RX);
         set(m_pins.select, 1);
+        return acknowledged ? HOY_HEARD : sent ? HOY_SENT : HOY_NOT_SENT;
     }
 
     size_t receive(uint8_t *frame) override
@@ -263,14 +265,15 @@ public:
         vTaskDelay(pdMS_TO_TICKS(10));
     }
 
-    void send(const uint8_t *frame, size_t n) override
+    hoy_sent_t send(const uint8_t *frame, size_t n) override
     {
-        transmit(frame, n, WORK_CHANNEL);
+        const bool sent = transmit(frame, n, WORK_CHANNEL);
         go(GO_STANDBY, STANDBY);
         clear_flags();
         write(FIFO_CTL, read(FIFO_CTL) & ~0x05); // FIFO to receive
         write(FIFO_CLR, 0x02);
         go(GO_RX, RECEIVING);
+        return sent ? HOY_SENT : HOY_NOT_SENT;
     }
 
     size_t receive(uint8_t *frame) override
@@ -282,7 +285,7 @@ public:
         read_fifo(frame, n);
         clear_flags();
         write(FIFO_CLR, 0x02);
-        return n;
+        return hoy_is_to(frame, n, m_dtu) ? n : 0; // unlike the nRF24, the module takes every frame
     }
 
 private:
@@ -297,7 +300,8 @@ private:
     static constexpr uint8_t WORK_CHANNEL = 20;  // 865 MHz
     static constexpr uint8_t START_CHANNEL = 32; // 868 MHz
 
-    void transmit(const uint8_t *frame, size_t n, uint8_t channel)
+    /** False: the module didn't send. */
+    bool transmit(const uint8_t *frame, size_t n, uint8_t channel)
     {
         clear_flags();
         go(GO_SLEEP, SLEEP);
@@ -310,9 +314,11 @@ private:
         write_fifo(frame, n);
         write(MODE_CTL, GO_TX);
         // 20 kbit/s with error correction: up to about 60 ms.
-        for (int i = 0; i < 100 && !(read(INT_CLR1) & 0x08); i++) vTaskDelay(pdMS_TO_TICKS(1));
+        bool sent = false;
+        for (int i = 0; i < 100 && !(sent = read(INT_CLR1) & 0x08); i++) vTaskDelay(pdMS_TO_TICKS(1));
         clear_flags();
         go(GO_SLEEP, SLEEP);
+        return sent;
     }
 
     bool go(uint8_t command, uint8_t state)
