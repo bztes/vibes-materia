@@ -4,7 +4,8 @@
  * device: devices get their settings in their own configuration partition. The log goes to
  * `DATA_DIR/builds/<id>/build.log`; while the build runs, its tail is kept in memory (`logTail`).
  *
- * Runners keep a workspace per firmware and slot, so rebuilds are incremental.
+ * Runners keep a workspace per firmware, slot and chip, so rebuilds are incremental. (ESP-IDF can't
+ * switch the chip of a build directory.)
  */
 import { createHash } from 'node:crypto';
 import { createWriteStream, readFileSync } from 'node:fs';
@@ -12,6 +13,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { and, asc, eq, inArray, notInArray } from 'drizzle-orm';
 import { DATA_DIR } from '$app/env/private';
+import { chipIds } from '#sdk';
 import { assemble, type SourceRef } from '#lib/core/assemble.ts';
 import { normalize } from '#lib/core/engine.ts';
 import { generate } from '#lib/core/generate.ts';
@@ -235,6 +237,7 @@ async function run(
 			const ui = await buildDeviceUi(uiSpec(a), log);
 			for (const [name, content] of Object.entries(ui)) files[`main/${name}`] = content;
 		}
+		dropWorkspace(r, sharedWorkspaceName(fw.id, project.slot));
 		// The runner uploads its build directory's images here.
 		const upload = path.join(artifactDir(row.id), `.runner-${project.slot}`);
 		await fs.rm(upload, { recursive: true, force: true });
@@ -243,7 +246,7 @@ async function run(
 				r,
 				{
 					id: `${row.id}-${project.slot}`,
-					workspace: workspaceName(fw.id, project.slot),
+					workspace: workspaceName(fw.id, project.slot, project.target),
 					files,
 					dir: upload
 				},
@@ -268,7 +271,10 @@ async function run(
 /** A Matter device's app with the Matter OTA header, next to its app.bin. */
 const MATTER_OTA_FILE = 'matter.ota';
 
-const workspaceName = (firmwareId: string, slot: string) => `${firmwareId}-${slot}`;
+const workspaceName = (firmwareId: string, slot: string, target: string) =>
+	`${firmwareId}-${slot}-${target}`;
+/** The workspace of a slot from when all chips shared one. */
+const sharedWorkspaceName = (firmwareId: string, slot: string) => `${firmwareId}-${slot}`;
 
 /** Copies a slot's images from the runner's artifacts (`read`: a file of its build directory). */
 async function collect(
@@ -288,9 +294,7 @@ async function collect(
 	const args = JSON.parse((await read('flasher_args.json')).toString('utf8')) as FlasherArgs;
 	const { chip } = args.extra_esptool_args;
 	if (chip !== project.target)
-		throw new Error(
-			`${project.name}: the runner built for ${chip} instead of ${project.target}. Update the runner.`
-		);
+		throw new Error(`${project.name}: the runner built for ${chip} instead of ${project.target}.`);
 	const slotDir = path.join(dest, project.slot);
 	await fs.mkdir(slotDir, { recursive: true });
 	const parts = [];
@@ -360,5 +364,9 @@ export async function deleteBuildsOf(firmwareIds: string[]) {
 	const online = (await enabledRunners()).filter((r) => runnerOnline(r.id));
 	for (const id of firmwareIds)
 		for (const slot of ['main', 'radio'])
-			for (const r of online) dropWorkspace(r, workspaceName(id, slot));
+			for (const name of [
+				sharedWorkspaceName(id, slot),
+				...chipIds.map((target) => workspaceName(id, slot, target))
+			])
+				for (const r of online) dropWorkspace(r, name);
 }
